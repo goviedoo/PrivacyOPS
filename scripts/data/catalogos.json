@@ -1,0 +1,343 @@
+{
+  "fuente": "RAT_Actualizado_Ley_21719_2026-10-19.xlsx",
+  "finalidades": [
+    {
+      "nombre": "Gestión de nómina y remuneraciones",
+      "baseSugerida": "Ejecución de contrato y obligación legal",
+      "admiteExcepcionSensible": true,
+      "plazoSugerido": "Vigencia del contrato + plazo legal laboral/previsional (referencial: 5 años)",
+      "nota": "Código del Trabajo, normativa previsional"
+    },
+    {
+      "nombre": "Reclutamiento y selección",
+      "baseSugerida": "Medidas precontractuales (a solicitud del titular)",
+      "admiteExcepcionSensible": false,
+      "plazoSugerido": "Duración del proceso; banco de CV solo con consentimiento (referencial: 6-12 meses)",
+      "nota": "Postulantes no seleccionados"
+    },
+    {
+      "nombre": "Gestión de clientes y contratos",
+      "baseSugerida": "Ejecución de contrato",
+      "admiteExcepcionSensible": false,
+      "plazoSugerido": "Vigencia del contrato + plazo de prescripción (referencial: 5 años)",
+      "nota": null
+    },
+    {
+      "nombre": "Facturación y cobranza",
+      "baseSugerida": "Ejecución de contrato y obligación legal",
+      "admiteExcepcionSensible": true,
+      "plazoSugerido": "Plazo tributario/contable (referencial: 6 años)",
+      "nota": "Normativa tributaria (SII)"
+    },
+    {
+      "nombre": "Cumplimiento tributario y contable",
+      "baseSugerida": "Obligación legal",
+      "admiteExcepcionSensible": true,
+      "plazoSugerido": "Plazo legal tributario (referencial: 6 años)",
+      "nota": null
+    },
+    {
+      "nombre": "Prevención de lavado de activos y financiamiento del terrorismo",
+      "baseSugerida": "Obligación legal",
+      "admiteExcepcionSensible": true,
+      "plazoSugerido": "Plazo legal (referencial: 5 años)",
+      "nota": "Normativa UAF"
+    },
+    {
+      "nombre": "Gestión de proveedores y contratistas",
+      "baseSugerida": "Ejecución de contrato",
+      "admiteExcepcionSensible": false,
+      "plazoSugerido": "Vigencia del contrato + prescripción (referencial: 5 años)",
+      "nota": null
+    },
+    {
+      "nombre": "Atención de reclamos, consultas y soporte",
+      "baseSugerida": "Ejecución de contrato",
+      "admiteExcepcionSensible": false,
+      "plazoSugerido": "Hasta resolver el caso + prescripción (referencial: 2-5 años)",
+      "nota": null
+    },
+    {
+      "nombre": "Marketing directo y publicidad",
+      "baseSugerida": "Consentimiento",
+      "admiteExcepcionSensible": false,
+      "plazoSugerido": "Hasta revocación del consentimiento",
+      "nota": "Opt-in verificable"
+    },
+    {
+      "nombre": "Envío de newsletter y comunicaciones comerciales",
+      "baseSugerida": "Consentimiento",
+      "admiteExcepcionSensible": false,
+      "plazoSugerido": "Hasta revocación del consentimiento",
+      "nota": null
+    },
+    {
+      "nombre": "Perfilamiento comercial y segmentación",
+      "baseSugerida": "Consentimiento",
+      "admiteExcepcionSensible": false,
+      "plazoSugerido": "Hasta revocación del consentimiento",
+      "nota": "Evaluar EIPD"
+    },
+    {
+      "nombre": "Cookies y analítica web",
+      "baseSugerida": "Consentimiento",
+      "admiteExcepcionSensible": false,
+      "plazoSugerido": "Según vigencia de la cookie (referencial: 13 meses)",
+      "nota": "Banner de cookies"
+    },
+    {
+      "nombre": "Videovigilancia y control de acceso físico",
+      "baseSugerida": "Interés legítimo",
+      "admiteExcepcionSensible": false,
+      "plazoSugerido": "Referencial: 30-90 días",
+      "nota": "Test de ponderación y señalética"
+    },
+    {
+      "nombre": "Registro de visitas",
+      "baseSugerida": "Interés legítimo",
+      "admiteExcepcionSensible": false,
+      "plazoSugerido": "Referencial: 12 meses",
+      "nota": null
+    },
+    {
+      "nombre": "Seguridad de la información y prevención de fraude",
+      "baseSugerida": "Interés legítimo",
+      "admiteExcepcionSensible": false,
+      "plazoSugerido": "Referencial: 12-24 meses (logs)",
+      "nota": "Test de ponderación"
+    },
+    {
+      "nombre": "Encuestas de satisfacción",
+      "baseSugerida": "Interés legítimo",
+      "admiteExcepcionSensible": false,
+      "plazoSugerido": "Referencial: 24 meses",
+      "nota": "Anonimizar cuando sea posible"
+    },
+    {
+      "nombre": "Control de asistencia y jornada",
+      "baseSugerida": "Obligación legal",
+      "admiteExcepcionSensible": true,
+      "plazoSugerido": "Plazo laboral (referencial: 5 años)",
+      "nota": null
+    },
+    {
+      "nombre": "Salud ocupacional y seguridad laboral",
+      "baseSugerida": "Obligación legal",
+      "admiteExcepcionSensible": true,
+      "plazoSugerido": "Plazo legal (referencial: hasta 20 años según normativa de riesgos)",
+      "nota": "Datos de salud: acceso restringido"
+    },
+    {
+      "nombre": "Evaluación de desempeño",
+      "baseSugerida": "Ejecución de contrato",
+      "admiteExcepcionSensible": false,
+      "plazoSugerido": "Vigencia del contrato (referencial: 5 años)",
+      "nota": null
+    },
+    {
+      "nombre": "Defensa judicial y reclamos",
+      "baseSugerida": "Formulación, ejercicio o defensa de reclamos",
+      "admiteExcepcionSensible": true,
+      "plazoSugerido": "Hasta término del litigio + prescripción",
+      "nota": null
+    },
+    {
+      "nombre": "Investigación y análisis estadístico",
+      "baseSugerida": "Consentimiento",
+      "admiteExcepcionSensible": false,
+      "plazoSugerido": "Según protocolo (anonimizar al término)",
+      "nota": null
+    },
+    {
+      "nombre": "Otra finalidad (definir)",
+      "baseSugerida": "Por definir (analizar caso a caso)",
+      "admiteExcepcionSensible": false,
+      "plazoSugerido": "Por definir",
+      "nota": null
+    }
+  ],
+  "categoriasDato": [
+    {
+      "nombre": "Identificación (nombre, RUT, firma)",
+      "tipo": "PERSONAL",
+      "ejemplos": "Nombre, RUT, nacionalidad, estado civil"
+    },
+    {
+      "nombre": "Contacto (correo, teléfono, dirección)",
+      "tipo": "PERSONAL",
+      "ejemplos": "Correo, teléfono, domicilio"
+    },
+    {
+      "nombre": "Laborales y profesionales",
+      "tipo": "PERSONAL",
+      "ejemplos": "Cargo, CV, antecedentes laborales"
+    },
+    {
+      "nombre": "Académicos",
+      "tipo": "PERSONAL",
+      "ejemplos": "Títulos, certificados"
+    },
+    {
+      "nombre": "Económicos y financieros",
+      "tipo": "PERSONAL",
+      "ejemplos": "Remuneración, cuentas, deudas (verificar si aplica régimen especial)"
+    },
+    {
+      "nombre": "Transaccionales / consumo",
+      "tipo": "PERSONAL",
+      "ejemplos": "Compras, historial de servicios"
+    },
+    {
+      "nombre": "Imagen y voz (fotos, video)",
+      "tipo": "PERSONAL",
+      "ejemplos": "Videovigilancia, grabaciones"
+    },
+    {
+      "nombre": "Datos de navegación / dispositivo",
+      "tipo": "PERSONAL",
+      "ejemplos": "IP, cookies, ID de dispositivo"
+    },
+    {
+      "nombre": "Geolocalización",
+      "tipo": "ESPECIAL",
+      "ejemplos": "Ubicación en tiempo real o histórica"
+    },
+    {
+      "nombre": "Datos de salud",
+      "tipo": "SENSIBLE",
+      "ejemplos": "Licencias, exámenes, condición médica"
+    },
+    {
+      "nombre": "Datos biométricos",
+      "tipo": "SENSIBLE",
+      "ejemplos": "Huella, reconocimiento facial"
+    },
+    {
+      "nombre": "Datos genéticos / perfil biológico",
+      "tipo": "SENSIBLE",
+      "ejemplos": null
+    },
+    {
+      "nombre": "Origen étnico o racial",
+      "tipo": "SENSIBLE",
+      "ejemplos": null
+    },
+    {
+      "nombre": "Afiliación sindical, política o social",
+      "tipo": "SENSIBLE",
+      "ejemplos": "Cuota sindical, militancia"
+    },
+    {
+      "nombre": "Convicciones religiosas, ideológicas o filosóficas",
+      "tipo": "SENSIBLE",
+      "ejemplos": null
+    },
+    {
+      "nombre": "Vida sexual, orientación sexual o identidad de género",
+      "tipo": "SENSIBLE",
+      "ejemplos": null
+    },
+    {
+      "nombre": "Datos de niños, niñas y adolescentes",
+      "tipo": "ESPECIAL",
+      "ejemplos": "Régimen reforzado (verificar edad y consentimiento)"
+    },
+    {
+      "nombre": "Datos de infracciones / antecedentes penales",
+      "tipo": "ESPECIAL",
+      "ejemplos": "Régimen especial (verificar fuente legal)"
+    }
+  ],
+  "categoriasTitular": [
+    {
+      "nombre": "Clientes",
+      "vulnerable": false
+    },
+    {
+      "nombre": "Trabajadores",
+      "vulnerable": false
+    },
+    {
+      "nombre": "Candidatos / postulantes",
+      "vulnerable": false
+    },
+    {
+      "nombre": "Proveedores y contratistas",
+      "vulnerable": false
+    },
+    {
+      "nombre": "Visitantes",
+      "vulnerable": false
+    },
+    {
+      "nombre": "Usuarios web / app",
+      "vulnerable": false
+    },
+    {
+      "nombre": "Accionistas / socios",
+      "vulnerable": false
+    },
+    {
+      "nombre": "Niños, niñas y adolescentes",
+      "vulnerable": true
+    },
+    {
+      "nombre": "Pacientes / beneficiarios",
+      "vulnerable": false
+    },
+    {
+      "nombre": "Otros",
+      "vulnerable": false
+    }
+  ],
+  "reglas": [
+    {
+      "clave": "factor.sensible",
+      "valor": 3
+    },
+    {
+      "clave": "factor.regimen_especial",
+      "valor": 2
+    },
+    {
+      "clave": "factor.titular_vulnerable",
+      "valor": 3
+    },
+    {
+      "clave": "factor.decisiones_automatizadas",
+      "valor": 3
+    },
+    {
+      "clave": "factor.gran_escala",
+      "valor": 2
+    },
+    {
+      "clave": "factor.ia",
+      "valor": 1
+    },
+    {
+      "clave": "factor.transferencia_internacional",
+      "valor": 2
+    },
+    {
+      "clave": "factor.datos_terceros",
+      "valor": 1
+    },
+    {
+      "clave": "factor.encargados",
+      "valor": 1
+    },
+    {
+      "clave": "riesgo.medio_desde",
+      "valor": 3
+    },
+    {
+      "clave": "riesgo.alto_desde",
+      "valor": 6
+    },
+    {
+      "clave": "rat.vigencia_meses",
+      "valor": 12
+    }
+  ]
+}

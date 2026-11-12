@@ -1,0 +1,33 @@
+{
+  "name": "rat-privacy-ops",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "vitest run",
+    "db:migrate": "prisma migrate deploy && npm run db:triggers",
+    "db:seed": "tsx --env-file=.env scripts/import-catalogos.ts && tsx --env-file=.env scripts/seed-admin.ts",
+    "db:triggers": "tsx --env-file=.env scripts/apply-triggers.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.3",
+    "bcryptjs": "^3.0.3",
+    "jose": "^6.2.15",
+    "next": "15.5.29",
+    "react": "19.1.1",
+    "react-dom": "19.1.1"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^3.0.0",
+    "@types/node": "^22.19.1",
+    "@types/react": "^19.1.12",
+    "@types/react-dom": "^19.1.9",
+    "mysql2": "^3.24.6",
+    "prisma": "6.19.3",
+    "tsx": "^4.20.6",
+    "typescript": "5.9.3",
+    "vitest": "^3.2.7"
+  }
+}

@@ -1,0 +1,330 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ---- Enums cerrados (valores de hojas Listas / SPEC §2-3) ----
+
+enum EstadoRegistro {
+  BORRADOR
+  EN_REVISION
+  APROBADO
+  DESACTIVADO
+}
+
+enum EstadoActividad {
+  ACTIVA
+  EN_DISENO
+  SUSPENDIDA
+  FINALIZADA
+  DADA_DE_BAJA
+}
+
+enum BaseLicitud {
+  CONSENTIMIENTO
+  OBLIGACION_LEGAL
+  OBLIGACIONES_ECONOMICAS
+  CONTRATO_PRECONTRACTUAL
+  INTERES_LEGITIMO
+  EJERCICIO_DERECHOS
+  CONSENTIMIENTO_SENSIBLE
+  EXCEPCION_SENSIBLE
+  NNA_REPRESENTANTE
+  OTRA_FUENTE_LEGAL
+  PENDIENTE_INFORMAR
+  PENDIENTE_VALIDAR
+}
+
+enum EstadoBaseLicitud {
+  SUGERIDO
+  REVISADO
+}
+
+enum EstadoInfoLicitud {
+  INFORMADO
+  NORMALIZADO
+  PROPUESTO
+  VALIDADO_CON_EVIDENCIA
+  PENDIENTE
+}
+
+enum TipoDato {
+  PERSONAL
+  ESPECIAL
+  SENSIBLE
+}
+
+enum OrigenDatos {
+  TITULAR
+  TERCEROS
+  PUBLICO
+  INTERNO
+  OTRO
+}
+
+enum SiNoPendiente {
+  SI
+  NO
+  PENDIENTE
+}
+
+enum MecanismoTransferencia {
+  PAIS_NIVEL_ADECUADO
+  GARANTIAS_CLAUSULAS
+  NORMAS_CORPORATIVAS
+  CONSENTIMIENTO_EXCEPCION
+  NO_APLICA
+  PENDIENTE
+}
+
+enum MedioInformacion {
+  AVISO_WEB
+  CLAUSULA_CONTRACTUAL
+  FORMULARIO
+  CARTEL_FISICO
+  OTRO
+  PENDIENTE
+}
+
+enum RolTercero {
+  ENCARGADO
+  DESTINATARIO
+  CORRESPONSABLE
+}
+
+enum ContratoTercero {
+  FIRMADO
+  EN_NEGOCIACION
+  NO_EXISTE
+  NO_APLICA
+  PENDIENTE
+}
+
+enum RolUsuario {
+  ADMIN
+  AUDITOR
+}
+
+// ---- Catálogos ----
+
+model CatalogoFinalidad {
+  id                      Int                     @id @default(autoincrement())
+  nombre                  String                  @unique
+  baseSugerida            String                  @db.Text
+  admiteExcepcionSensible Boolean
+  plazoSugerido           String                  @db.Text
+  nota                    String?                 @db.Text
+  rats                    Rat[]
+  bases                   CatalogoFinalidadBase[]
+}
+
+// Bases sugeridas por finalidad, en orden (cat_finalidad_base). La primera es la sugerencia.
+model CatalogoFinalidadBase {
+  finalidadId Int
+  finalidad   CatalogoFinalidad @relation(fields: [finalidadId], references: [id])
+  base        BaseLicitud
+  orden       Int
+
+  @@id([finalidadId, base])
+  @@unique([finalidadId, orden])
+}
+
+model CatalogoCategoriaDato {
+  id       Int      @id @default(autoincrement())
+  nombre   String   @unique
+  tipo     TipoDato
+  ejemplos String?  @db.Text
+  rats     Rat[]
+}
+
+model CatalogoCategoriaTitular {
+  id         Int     @id @default(autoincrement())
+  nombre     String  @unique
+  vulnerable Boolean
+  rats       Rat[]
+}
+
+// ---- RAT ----
+
+model Rat {
+  id                          String                    @id @db.VarChar(20)
+  estadoRegistro              EstadoRegistro            @default(BORRADOR)
+  estadoActividad             EstadoActividad           @default(ACTIVA)
+  proceso                     String                    @db.Text
+  subproceso                  String?                   @db.Text
+  actividad                   String                    @db.Text
+  descripcion                 String                    @db.Text
+  areaPropietaria             String                    @db.Text
+  responsableFila             String?                   @db.Text
+  finalidadId                 Int
+  finalidad                   CatalogoFinalidad         @relation(fields: [finalidadId], references: [id])
+  finalidadEspecifica         String?                   @db.Text
+  baseLicitudConfirmada       BaseLicitud?
+  estadoBaseLicitud           EstadoBaseLicitud         @default(SUGERIDO)
+  baseRevisadaPor             String?                   @db.VarChar(120)
+  baseRevisadaAt              DateTime?
+  fundamentoLicitud           String?                   @db.Text
+  evidenciaLicitud            String?                   @db.Text
+  estadoInfoLicitud           EstadoInfoLicitud         @default(PENDIENTE)
+  categoriaTitularId          Int
+  categoriaTitular            CatalogoCategoriaTitular  @relation(fields: [categoriaTitularId], references: [id])
+  categoriaDatoMaxId          Int
+  categoriaDatoMax            CatalogoCategoriaDato     @relation(fields: [categoriaDatoMaxId], references: [id])
+  categoriasDatosDetalle      String?                   @db.Text
+  origenDatos                 OrigenDatos
+  mecanismoObtencion          String?                   @db.Text
+  operaciones                 String?                   @db.Text
+  sistemas                    String?                   @db.Text
+  decisionesAutomatizadas     SiNoPendiente             @default(PENDIENTE)
+  granEscala                  SiNoPendiente             @default(PENDIENTE)
+  usaIA                       SiNoPendiente             @default(PENDIENTE)
+  intervienenTerceros         SiNoPendiente             @default(PENDIENTE)
+  transferenciaInternacional  SiNoPendiente             @default(PENDIENTE)
+  encargadosDetalle           String?                   @db.Text
+  paisesDestino               String?                   @db.Text
+  mecanismoTransferencia      MecanismoTransferencia?
+  plazoConservacionConfirmado String?                   @db.Text
+  fundamentoPlazo             String?                   @db.Text
+  medidasSeguridad            String?                   @db.Text
+  evidenciaSeguridad          String?                   @db.Text
+  medioInformacion            MedioInformacion
+  referenciaAviso             String?                   @db.Text
+  canalDerechos               String?                   @db.Text
+  referenciaEipd              String?                   @db.Text
+  fechaUltimaRevision         DateTime?                 @db.Date
+  validadoPorCargo            String?                   @db.Text
+  observaciones               String?                   @db.Text
+  motivoDesactivacion         String?                   @db.Text
+  motivoRetornoBorrador       String?                   @db.Text
+  desactivadoAt               DateTime?
+  desactivadoPorId            Int?
+  desactivadoPor              Usuario?                  @relation(fields: [desactivadoPorId], references: [id])
+  createdAt                   DateTime                  @default(now())
+  updatedAt                   DateTime                  @updatedAt
+  terceros                    Tercero[]
+  cambiosEstado               CambioEstado[]
+  licitudConsentimiento       LicitudConsentimiento?
+  licitudInteresLegitimo      LicitudInteresLegitimo?
+  licitudContrato             LicitudContrato?
+  licitudFuenteLegal          LicitudFuenteLegal?
+  licitudExcepcionSensible    LicitudExcepcionSensible?
+  licitudNna                  LicitudNna?
+
+  @@index([estadoRegistro])
+}
+
+// ---- Subtablas de licitud: una por base (regla R2: a lo más una por RAT, la de la base confirmada) ----
+
+model LicitudConsentimiento {
+  ratId           String    @id @db.VarChar(20)
+  rat             Rat       @relation(fields: [ratId], references: [id], onDelete: Cascade)
+  formaObtencion  String    @db.Text
+  fechaObtencion  DateTime?
+  evidenciaRef    String    @db.Text
+  canalRevocacion String?   @db.Text
+}
+
+model LicitudInteresLegitimo {
+  ratId                String    @id @db.VarChar(20)
+  rat                  Rat       @relation(fields: [ratId], references: [id], onDelete: Cascade)
+  interesInvocado      String    @db.Text
+  ponderacionRef       String    @db.Text
+  resultadoPonderacion String    @db.Text
+  mecanismoOposicion   String?   @db.Text
+  fechaPonderacion     DateTime?
+}
+
+model LicitudContrato {
+  ratId            String  @id @db.VarChar(20)
+  rat              Rat     @relation(fields: [ratId], references: [id], onDelete: Cascade)
+  contratoRef      String  @db.Text
+  esPrecontractual Boolean @default(false)
+}
+
+model LicitudFuenteLegal {
+  ratId      String @id @db.VarChar(20)
+  rat        Rat    @relation(fields: [ratId], references: [id], onDelete: Cascade)
+  tipoFuente String @db.VarChar(60)
+  normaRef   String @db.Text
+}
+
+model LicitudExcepcionSensible {
+  ratId       String @id @db.VarChar(20)
+  rat         Rat    @relation(fields: [ratId], references: [id], onDelete: Cascade)
+  causalArt16 String @db.Text
+  normaRef    String @db.Text
+}
+
+model LicitudNna {
+  ratId                  String  @id @db.VarChar(20)
+  rat                    Rat     @relation(fields: [ratId], references: [id], onDelete: Cascade)
+  consentiente           String  @db.VarChar(120)
+  verificacionEdadMetodo String  @db.Text
+  evidenciaRef           String? @db.Text
+}
+
+model Tercero {
+  id                     Int                     @id @default(autoincrement())
+  ratId                  String                  @db.VarChar(20)
+  rat                    Rat                     @relation(fields: [ratId], references: [id])
+  rol                    RolTercero
+  nombre                 String                  @db.Text
+  funcion                String?                 @db.Text
+  paisDestino            String?                 @db.Text
+  mecanismoTransferencia MecanismoTransferencia?
+  contrato               ContratoTercero?
+
+  @@index([ratId])
+}
+
+// ---- Usuarios, reglas y trazabilidad ----
+
+model Usuario {
+  id            Int            @id @default(autoincrement())
+  email         String         @unique
+  nombre        String
+  passwordHash  String
+  rol           RolUsuario
+  rats          Rat[] // RAT que este usuario desactivó
+  cambiosEstado CambioEstado[]
+  auditLogs     AuditLog[]
+}
+
+model Regla {
+  id    Int    @id @default(autoincrement())
+  clave String @unique
+  valor Float
+}
+
+model AuditLog {
+  id             Int             @id @default(autoincrement())
+  usuarioId      Int?
+  usuario        Usuario?        @relation(fields: [usuarioId], references: [id])
+  accion         String
+  entidad        String
+  entidadId      String          @db.VarChar(20)
+  detalle        String          @db.Text // JSON
+  estadoAnterior EstadoRegistro?
+  estadoNuevo    EstadoRegistro?
+  at             DateTime        @default(now())
+
+  @@index([entidad, entidadId])
+}
+
+model CambioEstado {
+  id        Int            @id @default(autoincrement())
+  ratId     String         @db.VarChar(20)
+  rat       Rat            @relation(fields: [ratId], references: [id])
+  de        EstadoRegistro
+  a         EstadoRegistro
+  motivo    String?        @db.Text
+  usuarioId Int
+  usuario   Usuario        @relation(fields: [usuarioId], references: [id])
+  at        DateTime       @default(now())
+
+  @@index([ratId])
+}
