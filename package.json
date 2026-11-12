@@ -7,9 +7,10 @@
     "build": "next build",
     "start": "next start",
     "test": "vitest run",
-    "db:migrate": "prisma migrate deploy && npm run db:triggers",
-    "db:seed": "tsx --env-file=.env scripts/import-catalogos.ts && tsx --env-file=.env scripts/seed-admin.ts",
-    "db:triggers": "tsx --env-file=.env scripts/apply-triggers.ts"
+    "db:schema": "tsx --env-file=.env scripts/apply-sql.ts db/01-schema.sql",
+    "db:triggers": "tsx --env-file=.env scripts/apply-triggers.ts",
+    "db:seed": "tsx --env-file=.env scripts/apply-sql.ts db/02-seed.sql && tsx --env-file=.env scripts/seed-admin.ts",
+    "db:setup": "npm run db:schema && npm run db:triggers && npm run db:seed && tsx --env-file=.env scripts/import-rat.ts"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",

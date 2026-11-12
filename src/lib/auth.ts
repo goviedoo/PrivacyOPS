@@ -1,5 +1,5 @@
 import { compare } from "bcryptjs";
-import type { PrismaClient, RolUsuario } from "@prisma/client";
+import type { PrismaClient } from "@prisma/client";
 import { jwtVerify, SignJWT } from "jose";
 import { cookies } from "next/headers";
 import { json } from "./api";
@@ -7,7 +7,7 @@ import { json } from "./api";
 export const COOKIE = "rat_session";
 export const DURACION_S = 8 * 3600; // Max-Age de la cookie (segundos)
 
-export type Sesion = { usuarioId: number; rol: RolUsuario };
+export type Sesion = { usuarioId: string; rol: string };
 
 // Lanza si falta el secreto: un token nunca se firma ni verifica con clave vacía.
 function clave() {
@@ -18,8 +18,8 @@ function clave() {
 
 // shortcut: sin límite de intentos y sin tiempo constante (sin usuario no se compara hash), cuando haya exposición pública: rate limit y hash dummy.
 export async function autenticar(db: PrismaClient, email: string, password: string) {
-  const u = await db.usuario.findUnique({ where: { email } });
-  if (!u || !(await compare(password, u.passwordHash))) return null;
+  const u = await db.usuario_administrador.findUnique({ where: { correo_electronico: email } });
+  if (!u || !(await compare(password, u.password_hash))) return null;
   return u;
 }
 
@@ -37,7 +37,7 @@ async function leerToken(token: string | undefined): Promise<Sesion | null> {
   const key = clave();
   try {
     const { payload } = await jwtVerify(token, key, { algorithms: ["HS256"] });
-    return { usuarioId: Number(payload.sub), rol: payload.rol as RolUsuario };
+    return { usuarioId: String(payload.sub), rol: String(payload.rol) };
   } catch {
     return null;
   }

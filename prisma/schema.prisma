@@ -7,324 +7,501 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ---- Enums cerrados (valores de hojas Listas / SPEC §2-3) ----
-
-enum EstadoRegistro {
-  BORRADOR
-  EN_REVISION
-  APROBADO
-  DESACTIVADO
+model area_propietaria {
+  area_prop_id   String        @id @db.VarChar(30)
+  nombre         String        @unique(map: "nombre") @db.VarChar(120)
+  descripcion    String?       @db.Text
+  fecha_creacion DateTime      @default(now())
+  tratamiento    tratamiento[]
 }
 
-enum EstadoActividad {
-  ACTIVA
-  EN_DISENO
-  SUSPENDIDA
-  FINALIZADA
-  DADA_DE_BAJA
+model auditoria {
+  auditoria_id          String                @id @db.VarChar(60)
+  usuario_id            String                @db.VarChar(30)
+  fecha_hora            DateTime              @default(now())
+  accion                String                @db.Text
+  usuario_administrador usuario_administrador @relation(fields: [usuario_id], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_auditoria_usuario")
+
+  @@index([usuario_id], map: "fk_auditoria_usuario")
 }
 
-enum BaseLicitud {
-  CONSENTIMIENTO
-  OBLIGACION_LEGAL
-  OBLIGACIONES_ECONOMICAS
-  CONTRATO_PRECONTRACTUAL
-  INTERES_LEGITIMO
-  EJERCICIO_DERECHOS
-  CONSENTIMIENTO_SENSIBLE
-  EXCEPCION_SENSIBLE
-  NNA_REPRESENTANTE
-  OTRA_FUENTE_LEGAL
-  PENDIENTE_INFORMAR
-  PENDIENTE_VALIDAR
+model brecha {
+  brecha_id                  Int                         @id @default(autoincrement())
+  tratamiento_id             String?                     @db.VarChar(10)
+  reg_eva_riesgo_id          String?                     @db.VarChar(30)
+  descripcion                String                      @db.Text
+  campo_aspecto              String                      @db.VarChar(120)
+  catalogo_tipo_id           String                      @db.VarChar(30)
+  catalogo_prioridad_id      String                      @db.VarChar(10)
+  fecha_compromiso           DateTime?                   @db.Date
+  referencia_normativa       String                      @db.VarChar(255)
+  responsable_accion         String                      @db.VarChar(120)
+  estado_brecha_id           String                      @db.VarChar(20)
+  accion_propuesta           String                      @db.Text
+  fuente_hallazgo            String                      @db.VarChar(255)
+  evidencia_cierre           String?                     @db.VarChar(255)
+  estados_brecha             estados_brecha              @relation(fields: [estado_brecha_id], references: [estado_brecha_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_brecha_estado")
+  catalogo_prioridad         catalogo_prioridad          @relation(fields: [catalogo_prioridad_id], references: [catalogo_prioridad_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_brecha_prioridad")
+  registro_evaluacion_riesgo registro_evaluacion_riesgo? @relation(fields: [reg_eva_riesgo_id], references: [reg_eva_riesgo_id], onUpdate: NoAction, map: "fk_brecha_riesgo")
+  catalogo_tipo              catalogo_tipo               @relation(fields: [catalogo_tipo_id], references: [catalogo_tipo_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_brecha_tipo")
+  tratamiento                tratamiento?                @relation(fields: [tratamiento_id], references: [tratamiento_id], onUpdate: NoAction, map: "fk_brecha_tratamiento")
+
+  @@index([estado_brecha_id], map: "fk_brecha_estado")
+  @@index([catalogo_prioridad_id], map: "fk_brecha_prioridad")
+  @@index([reg_eva_riesgo_id], map: "fk_brecha_riesgo")
+  @@index([catalogo_tipo_id], map: "fk_brecha_tipo")
+  @@index([tratamiento_id], map: "fk_brecha_tratamiento")
 }
 
-enum EstadoBaseLicitud {
-  SUGERIDO
-  REVISADO
+model cat_base_licitud {
+  cat_base_licitud_id String               @id @db.VarChar(30)
+  nombre              String               @unique(map: "nombre") @db.VarChar(160)
+  articulo            String               @db.VarChar(60)
+  es_pendiente        Boolean              @default(false)
+  cat_finalidad_base  cat_finalidad_base[]
+  tratamiento         tratamiento[]
 }
 
-enum EstadoInfoLicitud {
-  INFORMADO
-  NORMALIZADO
-  PROPUESTO
-  VALIDADO_CON_EVIDENCIA
-  PENDIENTE
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model cat_categoria_dato {
+  cat_categoria_dato_id      String                       @id @db.VarChar(10)
+  nombre                     String                       @unique(map: "nombre") @db.VarChar(120)
+  tipo                       String                       @db.VarChar(12)
+  ejemplos                   String?                      @db.Text
+  tratamiento                tratamiento[]
+  tratamiento_categoria_dato tratamiento_categoria_dato[]
 }
 
-enum TipoDato {
-  PERSONAL
-  ESPECIAL
-  SENSIBLE
+model cat_categoria_titular {
+  cat_categoria_titular_id String        @id @db.VarChar(10)
+  nombre                   String        @unique(map: "nombre") @db.VarChar(120)
+  es_vulnerable            Boolean       @default(false)
+  titulares                titulares[]
+  tratamiento              tratamiento[]
 }
 
-enum OrigenDatos {
-  TITULAR
-  TERCEROS
-  PUBLICO
-  INTERNO
-  OTRO
+model cat_finalidad {
+  cat_finalidad_id          String               @id @db.VarChar(10)
+  nombre                    String               @unique(map: "nombre") @db.VarChar(120)
+  admite_excepcion_sensible Boolean
+  plazo_referencial         String               @db.VarChar(160)
+  nota                      String?              @db.VarChar(255)
+  cat_finalidad_base        cat_finalidad_base[]
+  tratamiento               tratamiento[]
 }
 
-enum SiNoPendiente {
-  SI
-  NO
-  PENDIENTE
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model cat_finalidad_base {
+  cat_finalidad_id    String           @db.VarChar(10)
+  cat_base_licitud_id String           @db.VarChar(30)
+  orden               Int              @db.SmallInt
+  cat_base_licitud    cat_base_licitud @relation(fields: [cat_base_licitud_id], references: [cat_base_licitud_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_cfb_base")
+  cat_finalidad       cat_finalidad    @relation(fields: [cat_finalidad_id], references: [cat_finalidad_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_cfb_finalidad")
+
+  @@id([cat_finalidad_id, cat_base_licitud_id])
+  @@unique([cat_finalidad_id, orden], map: "uq_cat_finalidad_base_orden")
+  @@index([cat_base_licitud_id], map: "fk_cfb_base")
 }
 
-enum MecanismoTransferencia {
-  PAIS_NIVEL_ADECUADO
-  GARANTIAS_CLAUSULAS
-  NORMAS_CORPORATIVAS
-  CONSENTIMIENTO_EXCEPCION
-  NO_APLICA
-  PENDIENTE
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model cat_medidas_nivel {
+  nivel   String @id @db.VarChar(10)
+  medidas String @db.Text
 }
 
-enum MedioInformacion {
-  AVISO_WEB
-  CLAUSULA_CONTRACTUAL
-  FORMULARIO
-  CARTEL_FISICO
-  OTRO
-  PENDIENTE
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model catalogo_prioridad {
+  catalogo_prioridad_id String   @id @db.VarChar(10)
+  valor                 String   @unique(map: "valor") @db.VarChar(20)
+  orden                 Int      @unique(map: "orden") @db.SmallInt
+  brecha                brecha[]
 }
 
-enum RolTercero {
-  ENCARGADO
-  DESTINATARIO
-  CORRESPONSABLE
+model catalogo_tipo {
+  catalogo_tipo_id String   @id @db.VarChar(30)
+  valor            String   @unique(map: "valor") @db.VarChar(60)
+  brecha           brecha[]
 }
 
-enum ContratoTercero {
-  FIRMADO
-  EN_NEGOCIACION
-  NO_EXISTE
-  NO_APLICA
-  PENDIENTE
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model consentimiento {
+  consentimiento_id      String      @id @db.VarChar(30)
+  titulares_id           String      @db.VarChar(30)
+  tratamiento_id         String      @db.VarChar(10)
+  fecha_aceptado         DateTime?
+  termino_consentimiento String?     @db.Text
+  estado                 String?     @db.VarChar(40)
+  version_termino        String?     @db.VarChar(60)
+  canal_origen           String?     @db.VarChar(60)
+  fecha_revocacion       DateTime?
+  canal_revocacion       String?     @db.VarChar(60)
+  motivo_revocacion      String?     @db.Text
+  hash_integridad        String?     @db.VarChar(128)
+  titulares              titulares   @relation(fields: [titulares_id], references: [titulares_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_consent_titular")
+  tratamiento            tratamiento @relation(fields: [tratamiento_id], references: [tratamiento_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_consent_tratamiento")
+
+  @@index([titulares_id], map: "fk_consent_titular")
+  @@index([tratamiento_id], map: "fk_consent_tratamiento")
 }
 
-enum RolUsuario {
-  ADMIN
-  AUDITOR
+model estados_brecha {
+  estado_brecha_id String   @id @db.VarChar(20)
+  valor            String   @unique(map: "valor") @db.VarChar(20)
+  cuenta_abierta   Boolean
+  brecha           brecha[]
 }
 
-// ---- Catálogos ----
-
-model CatalogoFinalidad {
-  id                      Int                     @id @default(autoincrement())
-  nombre                  String                  @unique
-  baseSugerida            String                  @db.Text
-  admiteExcepcionSensible Boolean
-  plazoSugerido           String                  @db.Text
-  nota                    String?                 @db.Text
-  rats                    Rat[]
-  bases                   CatalogoFinalidadBase[]
+model estados_solicitud_arco {
+  estado_arco_id String           @id @db.VarChar(20)
+  valor          String           @unique(map: "valor") @db.VarChar(40)
+  solicitud_arco solicitud_arco[]
 }
 
-// Bases sugeridas por finalidad, en orden (cat_finalidad_base). La primera es la sugerencia.
-model CatalogoFinalidadBase {
-  finalidadId Int
-  finalidad   CatalogoFinalidad @relation(fields: [finalidadId], references: [id])
-  base        BaseLicitud
-  orden       Int
+model evaluacion_incidente {
+  eva_incidente_id String          @id @db.VarChar(30)
+  incidente_sys_id String          @db.VarChar(30)
+  incidente_sys    incidente_sys   @relation(fields: [incidente_sys_id], references: [incidente_sys_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_eva_incidente")
+  incidente_rat    incidente_rat[]
+  reporte          reporte[]
 
-  @@id([finalidadId, base])
-  @@unique([finalidadId, orden])
+  @@index([incidente_sys_id], map: "fk_eva_incidente")
 }
 
-model CatalogoCategoriaDato {
-  id       Int      @id @default(autoincrement())
-  nombre   String   @unique
-  tipo     TipoDato
-  ejemplos String?  @db.Text
-  rats     Rat[]
+model historial_rol {
+  id                    Int                   @id @default(autoincrement())
+  usuario_id            String                @db.VarChar(30)
+  rol_id                String                @db.VarChar(30)
+  fecha_hora            DateTime              @default(now())
+  rol                   rol                   @relation(fields: [rol_id], references: [rol_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_historial_rol_rol")
+  usuario_administrador usuario_administrador @relation(fields: [usuario_id], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_historial_rol_usuario")
+
+  @@index([rol_id], map: "fk_historial_rol_rol")
+  @@index([usuario_id], map: "fk_historial_rol_usuario")
 }
 
-model CatalogoCategoriaTitular {
-  id         Int     @id @default(autoincrement())
-  nombre     String  @unique
-  vulnerable Boolean
-  rats       Rat[]
+model historial_solicitud_arco {
+  historial_solicitud_arco_id Int                   @id @default(autoincrement())
+  solicitud_arco_id           String                @db.VarChar(30)
+  usuario_id                  String                @db.VarChar(30)
+  fecha_hora                  DateTime              @default(now())
+  solicitud_arco              solicitud_arco        @relation(fields: [solicitud_arco_id], references: [solicitud_arco_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_hist_arco_solicitud")
+  usuario_administrador       usuario_administrador @relation(fields: [usuario_id], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_hist_arco_usuario")
+
+  @@index([solicitud_arco_id], map: "fk_hist_arco_solicitud")
+  @@index([usuario_id], map: "fk_hist_arco_usuario")
 }
 
-// ---- RAT ----
+model incidente_rat {
+  incidente_rat_id        String               @id @db.VarChar(30)
+  evaluacion_incidente_id String               @db.VarChar(30)
+  tratamiento_id          String               @db.VarChar(10)
+  incidente_sys_id        String               @db.VarChar(30)
+  evaluacion_incidente    evaluacion_incidente @relation(fields: [evaluacion_incidente_id], references: [eva_incidente_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_inc_rat_eva")
+  incidente_sys           incidente_sys        @relation(fields: [incidente_sys_id], references: [incidente_sys_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_inc_rat_incidente")
+  tratamiento             tratamiento          @relation(fields: [tratamiento_id], references: [tratamiento_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_inc_rat_tratamiento")
 
-model Rat {
-  id                          String                    @id @db.VarChar(20)
-  estadoRegistro              EstadoRegistro            @default(BORRADOR)
-  estadoActividad             EstadoActividad           @default(ACTIVA)
-  proceso                     String                    @db.Text
-  subproceso                  String?                   @db.Text
-  actividad                   String                    @db.Text
-  descripcion                 String                    @db.Text
-  areaPropietaria             String                    @db.Text
-  responsableFila             String?                   @db.Text
-  finalidadId                 Int
-  finalidad                   CatalogoFinalidad         @relation(fields: [finalidadId], references: [id])
-  finalidadEspecifica         String?                   @db.Text
-  baseLicitudConfirmada       BaseLicitud?
-  estadoBaseLicitud           EstadoBaseLicitud         @default(SUGERIDO)
-  baseRevisadaPor             String?                   @db.VarChar(120)
-  baseRevisadaAt              DateTime?
-  fundamentoLicitud           String?                   @db.Text
-  evidenciaLicitud            String?                   @db.Text
-  estadoInfoLicitud           EstadoInfoLicitud         @default(PENDIENTE)
-  categoriaTitularId          Int
-  categoriaTitular            CatalogoCategoriaTitular  @relation(fields: [categoriaTitularId], references: [id])
-  categoriaDatoMaxId          Int
-  categoriaDatoMax            CatalogoCategoriaDato     @relation(fields: [categoriaDatoMaxId], references: [id])
-  categoriasDatosDetalle      String?                   @db.Text
-  origenDatos                 OrigenDatos
-  mecanismoObtencion          String?                   @db.Text
-  operaciones                 String?                   @db.Text
-  sistemas                    String?                   @db.Text
-  decisionesAutomatizadas     SiNoPendiente             @default(PENDIENTE)
-  granEscala                  SiNoPendiente             @default(PENDIENTE)
-  usaIA                       SiNoPendiente             @default(PENDIENTE)
-  intervienenTerceros         SiNoPendiente             @default(PENDIENTE)
-  transferenciaInternacional  SiNoPendiente             @default(PENDIENTE)
-  encargadosDetalle           String?                   @db.Text
-  paisesDestino               String?                   @db.Text
-  mecanismoTransferencia      MecanismoTransferencia?
-  plazoConservacionConfirmado String?                   @db.Text
-  fundamentoPlazo             String?                   @db.Text
-  medidasSeguridad            String?                   @db.Text
-  evidenciaSeguridad          String?                   @db.Text
-  medioInformacion            MedioInformacion
-  referenciaAviso             String?                   @db.Text
-  canalDerechos               String?                   @db.Text
-  referenciaEipd              String?                   @db.Text
-  fechaUltimaRevision         DateTime?                 @db.Date
-  validadoPorCargo            String?                   @db.Text
-  observaciones               String?                   @db.Text
-  motivoDesactivacion         String?                   @db.Text
-  motivoRetornoBorrador       String?                   @db.Text
-  desactivadoAt               DateTime?
-  desactivadoPorId            Int?
-  desactivadoPor              Usuario?                  @relation(fields: [desactivadoPorId], references: [id])
-  createdAt                   DateTime                  @default(now())
-  updatedAt                   DateTime                  @updatedAt
-  terceros                    Tercero[]
-  cambiosEstado               CambioEstado[]
-  licitudConsentimiento       LicitudConsentimiento?
-  licitudInteresLegitimo      LicitudInteresLegitimo?
-  licitudContrato             LicitudContrato?
-  licitudFuenteLegal          LicitudFuenteLegal?
-  licitudExcepcionSensible    LicitudExcepcionSensible?
-  licitudNna                  LicitudNna?
-
-  @@index([estadoRegistro])
+  @@index([evaluacion_incidente_id], map: "fk_inc_rat_eva")
+  @@index([incidente_sys_id], map: "fk_inc_rat_incidente")
+  @@index([tratamiento_id], map: "fk_inc_rat_tratamiento")
 }
 
-// ---- Subtablas de licitud: una por base (regla R2: a lo más una por RAT, la de la base confirmada) ----
-
-model LicitudConsentimiento {
-  ratId           String    @id @db.VarChar(20)
-  rat             Rat       @relation(fields: [ratId], references: [id], onDelete: Cascade)
-  formaObtencion  String    @db.Text
-  fechaObtencion  DateTime?
-  evidenciaRef    String    @db.Text
-  canalRevocacion String?   @db.Text
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model incidente_sys {
+  incidente_sys_id     String                 @id @db.VarChar(30)
+  descripcion          String?                @db.Text
+  fecha_hora           DateTime?
+  estado               String?                @db.VarChar(40)
+  evaluacion_incidente evaluacion_incidente[]
+  incidente_rat        incidente_rat[]
 }
 
-model LicitudInteresLegitimo {
-  ratId                String    @id @db.VarChar(20)
-  rat                  Rat       @relation(fields: [ratId], references: [id], onDelete: Cascade)
-  interesInvocado      String    @db.Text
-  ponderacionRef       String    @db.Text
-  resultadoPonderacion String    @db.Text
-  mecanismoOposicion   String?   @db.Text
-  fechaPonderacion     DateTime?
+model licitud_consentimiento {
+  tratamiento_id         String                @id @db.VarChar(10)
+  fecha_obtencion        DateTime?
+  forma_obtencion        String?               @db.VarChar(255)
+  registro_evidencia_ref String?               @db.VarChar(30)
+  canal_revocacion       String?               @db.VarChar(255)
+  tratamiento            tratamiento           @relation(fields: [tratamiento_id], references: [tratamiento_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_lic_consent_tratamiento")
+  referencia_evidencia   referencia_evidencia? @relation(fields: [registro_evidencia_ref], references: [evidencia_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_licitud_consentimiento_evidencia")
+
+  @@index([registro_evidencia_ref], map: "fk_licitud_consentimiento_evidencia")
 }
 
-model LicitudContrato {
-  ratId            String  @id @db.VarChar(20)
-  rat              Rat     @relation(fields: [ratId], references: [id], onDelete: Cascade)
-  contratoRef      String  @db.Text
-  esPrecontractual Boolean @default(false)
+model licitud_contrato {
+  tratamiento_id    String      @id @db.VarChar(10)
+  contrato_ref      String      @db.VarChar(255)
+  es_precontractual Boolean     @default(false)
+  tratamiento       tratamiento @relation(fields: [tratamiento_id], references: [tratamiento_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_lic_contrato_tratamiento")
 }
 
-model LicitudFuenteLegal {
-  ratId      String @id @db.VarChar(20)
-  rat        Rat    @relation(fields: [ratId], references: [id], onDelete: Cascade)
-  tipoFuente String @db.VarChar(60)
-  normaRef   String @db.Text
+model licitud_excepcion_sensible {
+  tratamiento_id String      @id @db.VarChar(10)
+  causal_art16   String      @db.VarChar(255)
+  norma_ref      String      @db.VarChar(255)
+  tratamiento    tratamiento @relation(fields: [tratamiento_id], references: [tratamiento_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_lic_excep_tratamiento")
 }
 
-model LicitudExcepcionSensible {
-  ratId       String @id @db.VarChar(20)
-  rat         Rat    @relation(fields: [ratId], references: [id], onDelete: Cascade)
-  causalArt16 String @db.Text
-  normaRef    String @db.Text
+model licitud_fuente_legal {
+  tratamiento_id String      @id @db.VarChar(10)
+  tipo_fuente    String      @db.VarChar(60)
+  norma_ref      String      @db.VarChar(255)
+  tratamiento    tratamiento @relation(fields: [tratamiento_id], references: [tratamiento_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_lic_fuente_tratamiento")
 }
 
-model LicitudNna {
-  ratId                  String  @id @db.VarChar(20)
-  rat                    Rat     @relation(fields: [ratId], references: [id], onDelete: Cascade)
-  consentiente           String  @db.VarChar(120)
-  verificacionEdadMetodo String  @db.Text
-  evidenciaRef           String? @db.Text
+model licitud_interes_legitimo {
+  tratamiento_id        String      @id @db.VarChar(10)
+  interes_invocado      String?     @db.Text
+  ponderacion_ref       String?     @db.VarChar(255)
+  resultado_ponderacion String?     @db.VarChar(60)
+  mecanismo_oposicion   String?     @db.VarChar(255)
+  fecha_ponderacion     DateTime?
+  tratamiento           tratamiento @relation(fields: [tratamiento_id], references: [tratamiento_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_lic_interes_tratamiento")
 }
 
-model Tercero {
-  id                     Int                     @id @default(autoincrement())
-  ratId                  String                  @db.VarChar(20)
-  rat                    Rat                     @relation(fields: [ratId], references: [id])
-  rol                    RolTercero
-  nombre                 String                  @db.Text
-  funcion                String?                 @db.Text
-  paisDestino            String?                 @db.Text
-  mecanismoTransferencia MecanismoTransferencia?
-  contrato               ContratoTercero?
-
-  @@index([ratId])
+model licitud_nna {
+  tratamiento_id           String      @id @db.VarChar(10)
+  consentiente             String      @db.VarChar(120)
+  verificacion_edad_metodo String      @db.VarChar(255)
+  evidencia_ref            String?     @db.VarChar(255)
+  tratamiento              tratamiento @relation(fields: [tratamiento_id], references: [tratamiento_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_lic_nna_tratamiento")
 }
 
-// ---- Usuarios, reglas y trazabilidad ----
-
-model Usuario {
-  id            Int            @id @default(autoincrement())
-  email         String         @unique
-  nombre        String
-  passwordHash  String
-  rol           RolUsuario
-  rats          Rat[] // RAT que este usuario desactivó
-  cambiosEstado CambioEstado[]
-  auditLogs     AuditLog[]
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model parametro_riesgo {
+  clave    String  @id @db.VarChar(40)
+  valor    Int     @db.SmallInt
+  criterio String? @db.VarChar(255)
 }
 
-model Regla {
-  id    Int    @id @default(autoincrement())
-  clave String @unique
-  valor Float
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model referencia_evidencia {
+  evidencia_id           String                   @id @db.VarChar(30)
+  tratamiento_id         String?                  @db.VarChar(10)
+  descripcion            String?                  @db.Text
+  tipo_documento         String?                  @db.VarChar(60)
+  responsable            String?                  @db.VarChar(120)
+  fecha_registro         DateTime                 @default(now())
+  hash_integridad        String?                  @db.VarChar(128)
+  estado                 String?                  @db.VarChar(40)
+  licitud_consentimiento licitud_consentimiento[]
+  tratamiento            tratamiento?             @relation(fields: [tratamiento_id], references: [tratamiento_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_evidencia_tratamiento")
+
+  @@index([tratamiento_id], map: "fk_evidencia_tratamiento")
 }
 
-model AuditLog {
-  id             Int             @id @default(autoincrement())
-  usuarioId      Int?
-  usuario        Usuario?        @relation(fields: [usuarioId], references: [id])
-  accion         String
-  entidad        String
-  entidadId      String          @db.VarChar(20)
-  detalle        String          @db.Text // JSON
-  estadoAnterior EstadoRegistro?
-  estadoNuevo    EstadoRegistro?
-  at             DateTime        @default(now())
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model registro_evaluacion_riesgo {
+  reg_eva_riesgo_id     String                @id @db.VarChar(30)
+  tratamiento_id        String                @db.VarChar(10)
+  usuario_id            String                @db.VarChar(30)
+  fecha_hora            DateTime              @default(now())
+  impacto               String?               @db.VarChar(40)
+  probabilidad          String?               @db.VarChar(40)
+  puntaje_sugerido      Int?                  @db.SmallInt
+  nivel_sugerido        String?               @db.VarChar(10)
+  nivel_asignado        String                @db.VarChar(10)
+  brecha                brecha[]
+  tratamiento           tratamiento           @relation(fields: [tratamiento_id], references: [tratamiento_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_reg_riesgo_tratamiento")
+  usuario_administrador usuario_administrador @relation(fields: [usuario_id], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reg_riesgo_usuario")
 
-  @@index([entidad, entidadId])
+  @@index([tratamiento_id], map: "fk_reg_riesgo_tratamiento")
+  @@index([usuario_id], map: "fk_reg_riesgo_usuario")
 }
 
-model CambioEstado {
-  id        Int            @id @default(autoincrement())
-  ratId     String         @db.VarChar(20)
-  rat       Rat            @relation(fields: [ratId], references: [id])
-  de        EstadoRegistro
-  a         EstadoRegistro
-  motivo    String?        @db.Text
-  usuarioId Int
-  usuario   Usuario        @relation(fields: [usuarioId], references: [id])
-  at        DateTime       @default(now())
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model reporte {
+  reporte_id              String               @id @db.VarChar(30)
+  evaluacion_incidente_id String               @db.VarChar(30)
+  fecha_creacion          DateTime?
+  hash_integridad         String?              @db.VarChar(128)
+  correo_destinatario     String?              @db.VarChar(255)
+  estado_envio            String?              @db.VarChar(40)
+  tipo_reporte            String?              @db.VarChar(60)
+  fecha_envio             DateTime?
+  intentos                Int                  @default(0)
+  error                   String?              @db.Text
+  evaluacion_incidente    evaluacion_incidente @relation(fields: [evaluacion_incidente_id], references: [eva_incidente_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reporte_eva")
 
-  @@index([ratId])
+  @@index([evaluacion_incidente_id], map: "fk_reporte_eva")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model responsable {
+  id                         Int     @id @default(1) @db.SmallInt
+  razon_social               String  @db.VarChar(200)
+  rut                        String  @db.VarChar(12)
+  domicilio_postal           String  @db.VarChar(300)
+  contacto_solicitudes       String  @db.VarChar(255)
+  politica_url               String  @db.VarChar(500)
+  politica_version           String  @db.VarChar(60)
+  representante_legal        String  @db.VarChar(200)
+  responsable_mantencion_rat String  @db.VarChar(200)
+  dpd_designado              Boolean @default(false)
+  dpd_nombre_cargo           String? @db.VarChar(200)
+  encargado_prevencion       String? @db.VarChar(200)
+  corresponsables            String  @db.Text
+}
+
+model rol {
+  rol_id                String                  @id @db.VarChar(30)
+  nombre_rol            String                  @unique(map: "nombre_rol") @db.VarChar(120)
+  historial_rol         historial_rol[]
+  usuario_administrador usuario_administrador[]
+}
+
+model sesion {
+  sesion_id             String                @id @db.VarChar(60)
+  usuario_id            String                @db.VarChar(30)
+  fecha_hora            DateTime              @default(now())
+  usuario_administrador usuario_administrador @relation(fields: [usuario_id], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_sesion_usuario")
+
+  @@index([usuario_id], map: "fk_sesion_usuario")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model solicitud_arco {
+  solicitud_arco_id        String                     @id @db.VarChar(30)
+  titulares_id             String                     @db.VarChar(30)
+  correo_titular           String?                    @db.VarChar(255)
+  estado_arco_id           String                     @db.VarChar(20)
+  soli_tipo                String                     @db.VarChar(60)
+  numero_caso              String?                    @unique(map: "numero_caso") @db.VarChar(40)
+  fecha_hora_limite        DateTime?
+  fecha_hora_creacion      DateTime                   @default(now())
+  descripcion              String                     @db.Text
+  justificativo            String?                    @db.Text
+  activo                   Boolean                    @default(false)
+  historial_solicitud_arco historial_solicitud_arco[]
+  estados_solicitud_arco   estados_solicitud_arco     @relation(fields: [estado_arco_id], references: [estado_arco_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_solicitud_estado")
+  titulares                titulares                  @relation(fields: [titulares_id], references: [titulares_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_solicitud_titular")
+
+  @@index([estado_arco_id], map: "fk_solicitud_estado")
+  @@index([titulares_id], map: "fk_solicitud_titular")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tercero {
+  tercero_id     Int         @id @default(autoincrement())
+  tratamiento_id String      @db.VarChar(10)
+  rol            String      @db.VarChar(20)
+  nombre         String      @db.VarChar(200)
+  tratamiento    tratamiento @relation(fields: [tratamiento_id], references: [tratamiento_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_tercero_tratamiento")
+
+  @@index([tratamiento_id], map: "fk_tercero_tratamiento")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model titulares {
+  titulares_id             String                 @id @db.VarChar(30)
+  soli_tipo                String?                @db.VarChar(60)
+  correo_titular           String?                @db.VarChar(255)
+  cat_categoria_titular_id String?                @db.VarChar(10)
+  consentimiento           consentimiento[]
+  solicitud_arco           solicitud_arco[]
+  cat_categoria_titular    cat_categoria_titular? @relation(fields: [cat_categoria_titular_id], references: [cat_categoria_titular_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_titulares_categoria")
+
+  @@index([cat_categoria_titular_id], map: "fk_titulares_categoria")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tratamiento {
+  tratamiento_id               String                       @id @db.VarChar(10)
+  proceso                      String                       @db.VarChar(120)
+  actividad_tratamiento        String                       @db.VarChar(150)
+  descripcion                  String                       @db.Text
+  area_propietaria_id          String                       @db.VarChar(30)
+  responsable_interno          String                       @db.VarChar(120)
+  creado_por                   String?                      @db.VarChar(30)
+  estado_registro              String                       @default("Borrador") @db.VarChar(30)
+  estado_actividad             String                       @default("Pendiente de informar") @db.VarChar(40)
+  cat_finalidad_id             String                       @db.VarChar(10)
+  finalidad_especifica         String                       @db.Text
+  cat_base_licitud_id          String                       @db.VarChar(30)
+  estado_base_licitud          String                       @default("sugerido") @db.VarChar(10)
+  base_revisada_por            String?                      @db.VarChar(120)
+  base_revisada_at             DateTime?
+  cat_categoria_titular_id     String                       @db.VarChar(10)
+  categoria_dato_max_id        String                       @db.VarChar(10)
+  origen_datos                 String                       @db.VarChar(40)
+  mecanismo_obtencion          String                       @db.VarChar(255)
+  operaciones                  String                       @db.Text
+  sistemas                     String                       @db.VarChar(255)
+  intervienen_terceros         String                       @db.VarChar(30)
+  encargados_destinatarios     String?                      @db.Text
+  transferencia_internacional  String                       @db.VarChar(30)
+  plazo_conservacion           String                       @db.VarChar(255)
+  fundamento_plazo_eliminacion String                       @db.Text
+  medidas_seguridad            String                       @db.Text
+  evidencia_seguridad          String                       @db.VarChar(255)
+  medio_informacion            String                       @db.VarChar(60)
+  canal_derechos               String                       @db.VarChar(255)
+  referencia_eipd              String?                      @db.VarChar(255)
+  fecha_ultima_revision        DateTime?                    @db.Date
+  created_at                   DateTime                     @default(now())
+  updated_at                   DateTime                     @default(now())
+  subproceso                   String?                      @db.VarChar(255)
+  fundamento_licitud           String?                      @db.Text
+  evidencia_licitud            String?                      @db.VarChar(255)
+  estado_info_licitud          String                       @default("PENDIENTE") @db.VarChar(30)
+  categorias_datos_detalle     String?                      @db.Text
+  decisiones_automatizadas     String                       @default("PENDIENTE") @db.VarChar(10)
+  gran_escala                  String                       @default("PENDIENTE") @db.VarChar(10)
+  usa_ia                       String                       @default("PENDIENTE") @db.VarChar(10)
+  paises_destino               String?                      @db.Text
+  mecanismo_transferencia      String?                      @db.VarChar(40)
+  referencia_aviso             String?                      @db.VarChar(255)
+  validado_por_cargo           String?                      @db.VarChar(120)
+  observaciones                String?                      @db.Text
+  brecha                       brecha[]
+  consentimiento               consentimiento[]
+  incidente_rat                incidente_rat[]
+  licitud_consentimiento       licitud_consentimiento?
+  licitud_contrato             licitud_contrato?
+  licitud_excepcion_sensible   licitud_excepcion_sensible?
+  licitud_fuente_legal         licitud_fuente_legal?
+  licitud_interes_legitimo     licitud_interes_legitimo?
+  licitud_nna                  licitud_nna?
+  referencia_evidencia         referencia_evidencia[]
+  registro_evaluacion_riesgo   registro_evaluacion_riesgo[]
+  tercero                      tercero[]
+  area_propietaria             area_propietaria             @relation(fields: [area_propietaria_id], references: [area_prop_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_tratamiento_area")
+  cat_base_licitud             cat_base_licitud             @relation(fields: [cat_base_licitud_id], references: [cat_base_licitud_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_tratamiento_base")
+  usuario_administrador        usuario_administrador?       @relation(fields: [creado_por], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_tratamiento_creador")
+  cat_categoria_dato           cat_categoria_dato           @relation(fields: [categoria_dato_max_id], references: [cat_categoria_dato_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_tratamiento_dato_max")
+  cat_finalidad                cat_finalidad                @relation(fields: [cat_finalidad_id], references: [cat_finalidad_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_tratamiento_finalidad")
+  cat_categoria_titular        cat_categoria_titular        @relation(fields: [cat_categoria_titular_id], references: [cat_categoria_titular_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_tratamiento_titular")
+  tratamiento_categoria_dato   tratamiento_categoria_dato[]
+
+  @@index([area_propietaria_id], map: "fk_tratamiento_area")
+  @@index([cat_base_licitud_id], map: "fk_tratamiento_base")
+  @@index([creado_por], map: "fk_tratamiento_creador")
+  @@index([categoria_dato_max_id], map: "fk_tratamiento_dato_max")
+  @@index([cat_finalidad_id], map: "fk_tratamiento_finalidad")
+  @@index([cat_categoria_titular_id], map: "fk_tratamiento_titular")
+}
+
+model tratamiento_categoria_dato {
+  tratamiento_id        String             @db.VarChar(10)
+  cat_categoria_dato_id String             @db.VarChar(10)
+  cat_categoria_dato    cat_categoria_dato @relation(fields: [cat_categoria_dato_id], references: [cat_categoria_dato_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_tcd_categoria")
+  tratamiento           tratamiento        @relation(fields: [tratamiento_id], references: [tratamiento_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_tcd_tratamiento")
+
+  @@id([tratamiento_id, cat_categoria_dato_id])
+  @@index([cat_categoria_dato_id], map: "fk_tcd_categoria")
+}
+
+model usuario_administrador {
+  usuario_id                 String                       @id @db.VarChar(30)
+  tipo_rol                   String                       @db.VarChar(30)
+  correo_electronico         String                       @unique(map: "correo_electronico") @db.VarChar(255)
+  password_hash              String                       @db.VarChar(255)
+  auditoria                  auditoria[]
+  historial_rol              historial_rol[]
+  historial_solicitud_arco   historial_solicitud_arco[]
+  registro_evaluacion_riesgo registro_evaluacion_riesgo[]
+  sesion                     sesion[]
+  tratamiento                tratamiento[]
+  rol                        rol                          @relation(fields: [tipo_rol], references: [rol_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_rol")
+
+  @@index([tipo_rol], map: "fk_usuario_rol")
 }

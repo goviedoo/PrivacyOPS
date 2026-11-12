@@ -1,8 +1,8 @@
-import type { EstadoRegistro } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { conSesion } from "@/lib/auth";
 import { errorDominio, json, leerBody } from "@/lib/api";
 import { cambiarEstado } from "@/modules/rat/service";
+import type { EstadoRegistro } from "@/modules/rat/dominios";
 
 type Ctx = { params: Promise<{ id: string }> };
 

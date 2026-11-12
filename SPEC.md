@@ -1,5 +1,7 @@
 # SPEC — Módulo RAT (Privacy OPS) · Iteración 1
 
+> **Nota (nombres de BD):** los nombres de tablas, columnas y dominios de este documento son los del diseño anterior. La implementación actual usa `db/01-schema.sql`: `Rat`→`tratamiento`, `id`→`tratamiento_id`, `estadoRegistro`→`estado_registro` (BORRADOR→Borrador, EN_REVISION→En revisión (sin validar), APROBADO→Validado, DESACTIVADO→Dado de baja), `Usuario`→`usuario_administrador` (`email`→`correo_electronico`, `passwordHash`→`password_hash`), `AuditLog`→`auditoria` (sin detalle ni historial de estados), y `Regla` se reemplaza por la constante `VIGENCIA_MESES = 12`. Los campos de la sección 2 mantienen su significado con el nombre de columna del script.
+
 Fuente de verdad del alcance. Origen de datos:
 - `../RAT_Actualizado_Ley_21719_2026-10-19.xlsx` (hojas RAT, Catalogos, Reglas, Listas, Terceros, Brechas_Acciones)
 - `../historias_de_usuario.md` (HU-04, HU-05)
@@ -8,7 +10,7 @@ Fuente de verdad del alcance. Origen de datos:
 ## 1. Stack
 
 - Next.js 15 (App Router, TypeScript) — UI y API en `app/api/v1/*` (route handlers).
-- Prisma + MySQL 8. Migraciones con `prisma migrate`.
+- Prisma + MySQL 8. Esquema en `db/01-schema.sql` (fuente de verdad de nombres y dominios); Prisma se genera por introspección (`prisma db pull`).
 - Tests: Vitest (unitarios de dominio) + tests de integración contra MySQL real.
 - Auth mínima (HU-01 sólo lo necesario para operar): usuario admin sembrado por script, contraseña con bcrypt, sesión JWT (`jose`) en cookie httpOnly.
 - Docker Compose para MySQL 8 (y Redis en el compose, sin usar aún).
@@ -125,8 +127,8 @@ Todas las rutas (excepto login) exigen sesión válida. Error de dominio → 422
 
 ## 7. Criterios de hecho (iteración 1)
 
-1. `docker compose up -d` levanta MySQL; `npx prisma migrate deploy` y el seed corren sin error.
-2. Seed carga catálogos desde el Excel (script reproducible `scripts/import-catalogos.*`).
+1. `docker compose up -d` levanta MySQL; `npm run db:setup` (esquema, triggers, seed, administrador y RAT importados) corre sin error sobre una base vacía.
+2. Los catálogos vienen de `db/02-seed.sql` (traducción del seed del modelo general).
 3. Tests unitarios de la máquina de estados y validación pasan (`npm test`).
 4. Test de integración: crear RAT → BORRADOR; EN_REVISION sin motivo válido rechazado; APROBADO→EN_REVISION al editar; DESACTIVADO exige motivo; cada cambio deja AuditLog.
 5. Build de Next.js sin errores (`npm run build`).

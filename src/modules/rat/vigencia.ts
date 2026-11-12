@@ -1,11 +1,12 @@
-import { REQUERIDOS_APROBADO, REQUERIDOS_BORRADOR, REQUERIDOS_EN_REVISION, parseFecha, vacio } from "./validation";
+import { REQUERIDOS_APROBADO, REQUERIDOS_BORRADOR, REQUERIDOS_EN_REVISION } from "./requeridos";
+import { parseFecha, vacio } from "./validation";
 
 export type EstadoRevision = "VIGENTE" | "VENCIDA" | "SIN_FECHA";
 
-// Fallback sólo si la tabla Regla no tiene `rat.vigencia_meses` (SPEC §2.2 manda leer de Regla).
-export const VIGENCIA_MESES_DEFAULT = 12;
+// Meses de vigencia de una revisión. Antes se leía de la tabla Regla, que el script no tiene.
+export const VIGENCIA_MESES = 12;
 
-export function estadoRevision(fecha: unknown, hoy: Date, meses: number): EstadoRevision {
+export function estadoRevision(fecha: unknown, hoy: Date, meses = VIGENCIA_MESES): EstadoRevision {
   const f = parseFecha(fecha);
   if (!f) return "SIN_FECHA";
   const vence = new Date(f);
@@ -15,7 +16,7 @@ export function estadoRevision(fecha: unknown, hoy: Date, meses: number): Estado
   return hoyDia <= vence.getTime() ? "VIGENTE" : "VENCIDA";
 }
 
-// % de campos clave llenados (los mismos que exige APROBADO).
+// % de campos clave llenados (los mismos que exige VALIDADO).
 export function completitud(datos: Record<string, unknown>): number {
   const campos = [...REQUERIDOS_BORRADOR, ...REQUERIDOS_EN_REVISION, ...REQUERIDOS_APROBADO];
   const llenos = campos.filter((c) => !vacio(datos[c])).length;

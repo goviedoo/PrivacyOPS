@@ -3,10 +3,10 @@ import { prisma } from "@/lib/prisma";
 import { listarRat } from "@/modules/rat/service";
 
 const ESTADO: Record<string, [string, string]> = {
-  BORRADOR: ["Borrador", "badge"],
-  EN_REVISION: ["En revisión", "badge badge-info"],
-  APROBADO: ["Aprobado", "badge badge-exito"],
-  DESACTIVADO: ["Desactivado", "badge"],
+  "Borrador": ["Borrador", "badge"],
+  "En revisión (sin validar)": ["En revisión", "badge badge-info"],
+  "Validado": ["Validado", "badge badge-exito"],
+  "Dado de baja": ["Dado de baja", "badge"],
 };
 const REVISION: Record<string, [string, string]> = {
   VIGENTE: ["Vigente", "badge badge-exito"],
@@ -38,12 +38,12 @@ export default async function ListaRat() {
           </thead>
           <tbody>
             {rats.map((r) => (
-              <tr key={r.id}>
+              <tr key={r.tratamiento_id}>
                 <td>
-                  <Link href={`/panel/rat/${r.id}`}>{r.id}</Link>
+                  <Link href={`/panel/rat/${r.tratamiento_id}`}>{r.tratamiento_id}</Link>
                 </td>
-                <td>{r.actividad}</td>
-                <td><span className={ESTADO[r.estadoRegistro]?.[1] ?? "badge"}>{ESTADO[r.estadoRegistro]?.[0] ?? r.estadoRegistro}</span></td>
+                <td>{r.actividad_tratamiento}</td>
+                <td><span className={ESTADO[r.estado_registro]?.[1] ?? "badge"}>{ESTADO[r.estado_registro]?.[0] ?? r.estado_registro}</span></td>
                 <td><span className={REVISION[r.estadoRevision]?.[1] ?? "badge"}>{REVISION[r.estadoRevision]?.[0] ?? r.estadoRevision}</span></td>
               </tr>
             ))}

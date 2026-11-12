@@ -1,52 +1,61 @@
 import { describe, expect, it } from "vitest";
 import { parseFecha, validarRat } from "./validation";
+import { ESTADO } from "./dominios";
 
 const base = {
   proceso: "Nómina",
-  actividad: "Pago mensual",
+  actividad_tratamiento: "Pago mensual",
   descripcion: "Liquidación de sueldos",
-  areaPropietaria: "RRHH",
-  finalidadId: 1,
-  categoriaTitularId: 2,
-  categoriaDatoMaxId: 3,
-  origenDatos: "TITULAR",
-  medioInformacion: "CLAUSULA_CONTRACTUAL",
+  area_propietaria: "RRHH",
+  responsable_interno: "Jefe de RRHH",
+  cat_finalidad_id: "F01",
+  finalidad_especifica: "Pagar remuneraciones",
+  cat_categoria_titular_id: "T02",
+  categoria_dato_max_id: "D01",
+  origen_datos: "Titular directamente",
+  mecanismo_obtencion: "Contrato",
+  operaciones: "Registro y cálculo",
+  sistemas: "Sistema de nómina",
+  intervienen_terceros: "No",
+  transferencia_internacional: "No",
+  plazo_conservacion: "5 años",
+  fundamento_plazo_eliminacion: "Plazo legal laboral",
+  medidas_seguridad: "Acceso por rol",
+  evidencia_seguridad: "Política de seguridad v2",
+  medio_informacion: "Cláusula contractual",
+  canal_derechos: "correo",
 };
-const revision = {
-  baseLicitudConfirmada: "CONTRATO_PRECONTRACTUAL",
-  fundamentoLicitud: "Art. 13 c",
-  plazoConservacionConfirmado: "5 años",
-  canalDerechos: "correo",
-};
-const aprobado = { evidenciaLicitud: "contrato firmado", validadoPorCargo: "DPO", fechaUltimaRevision: "2026-10-01" };
+const revision = { fundamento_licitud: "Art. 13 c" };
+const validado = { evidencia_licitud: "contrato firmado", validado_por_cargo: "DPO", fecha_ultima_revision: "2026-10-01" };
 
 describe("validarRat", () => {
-  it("BORRADOR: exige sólo los campos de creación", () => {
-    expect(Object.keys(validarRat({}, "BORRADOR")).sort()).toEqual(
-      ["actividad", "areaPropietaria", "categoriaDatoMaxId", "categoriaTitularId", "descripcion", "finalidadId", "medioInformacion", "origenDatos", "proceso"],
-    );
-    expect(validarRat({ ...base }, "BORRADOR")).toEqual({});
+  it("Borrador: exige todas las columnas NOT NULL de tratamiento", () => {
+    expect(Object.keys(validarRat({}, ESTADO.BORRADOR)).sort()).toEqual(Object.keys(base).sort());
+    expect(validarRat({ ...base }, ESTADO.BORRADOR)).toEqual({});
   });
 
-  it("EN_REVISION: agrega licitud, plazo y canal", () => {
-    const e = validarRat(base, "EN_REVISION");
-    expect(Object.keys(e).sort()).toEqual(["baseLicitudConfirmada", "canalDerechos", "fundamentoLicitud", "plazoConservacionConfirmado"]);
-    expect(validarRat({ ...base, ...revision }, "EN_REVISION")).toEqual({});
+  it("En revisión: agrega el fundamento de la licitud", () => {
+    expect(Object.keys(validarRat(base, ESTADO.EN_REVISION))).toEqual(["fundamento_licitud"]);
+    expect(validarRat({ ...base, ...revision }, ESTADO.EN_REVISION)).toEqual({});
   });
 
-  it("APROBADO: agrega evidencia, cargo y fecha de revisión", () => {
-    const e = validarRat({ ...base, ...revision }, "APROBADO");
-    expect(Object.keys(e).sort()).toEqual(["evidenciaLicitud", "fechaUltimaRevision", "validadoPorCargo"]);
-    expect(validarRat({ ...base, ...revision, ...aprobado }, "APROBADO")).toEqual({});
+  it("Validado: agrega evidencia, cargo y fecha de revisión", () => {
+    const e = validarRat({ ...base, ...revision }, ESTADO.VALIDADO);
+    expect(Object.keys(e).sort()).toEqual(["evidencia_licitud", "fecha_ultima_revision", "validado_por_cargo"]);
+    expect(validarRat({ ...base, ...revision, ...validado }, ESTADO.VALIDADO)).toEqual({});
   });
 
   it("texto sólo con espacios cuenta como vacío", () => {
-    expect(validarRat({ ...base, proceso: "   " }, "BORRADOR")).toEqual({ proceso: "Obligatorio" });
+    expect(validarRat({ ...base, proceso: "   " }, ESTADO.BORRADOR)).toEqual({ proceso: "Obligatorio" });
   });
 
-  it("valida enums y fecha", () => {
-    const e = validarRat({ ...base, origenDatos: "MARCIANO", fechaUltimaRevision: "2026-02-30" }, "BORRADOR");
-    expect(e).toEqual({ origenDatos: "Valor no válido", fechaUltimaRevision: "Fecha no válida" });
+  it("valida dominios de texto y fecha", () => {
+    const e = validarRat({ ...base, origen_datos: "MARCIANO", fecha_ultima_revision: "2026-02-30" }, ESTADO.BORRADOR);
+    expect(e).toEqual({ origen_datos: "Valor no válido", fecha_ultima_revision: "Fecha no válida" });
+  });
+
+  it("acepta 'Pendiente de informar' en los dominios que lo incluyen", () => {
+    expect(validarRat({ ...base, intervienen_terceros: "Pendiente de informar" }, ESTADO.BORRADOR)).toEqual({});
   });
 });
 

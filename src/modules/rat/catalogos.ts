@@ -1,34 +1,42 @@
+import type { PrismaClient } from "@prisma/client";
+import { BASES } from "./licitud-reglas";
 import {
-  BaseLicitud,
-  EstadoActividad,
-  EstadoInfoLicitud,
-  MecanismoTransferencia,
-  MedioInformacion,
-  OrigenDatos,
-  SiNoPendiente,
-  type PrismaClient,
-} from "@prisma/client";
+  ESTADOS_ACTIVIDAD,
+  ESTADO_INFO_LICITUD,
+  MECANISMO_TRANSFERENCIA,
+  MEDIO_INFORMACION,
+  ORIGEN_DATOS,
+  SI_NO_PENDIENTE,
+  SI_NO_PENDIENTE_TEXTO,
+} from "./dominios";
 
 // Usado por GET /api/v1/catalogos y por las páginas del panel.
 export async function cargarCatalogos(db: PrismaClient) {
   const [finalidades, categoriasDato, categoriasTitular] = await Promise.all([
-    db.catalogoFinalidad.findMany({ orderBy: { id: "asc" }, include: { bases: { orderBy: { orden: "asc" } } } }),
-    db.catalogoCategoriaDato.findMany({ orderBy: { id: "asc" } }),
-    db.catalogoCategoriaTitular.findMany({ orderBy: { id: "asc" } }),
+    db.cat_finalidad.findMany({
+      orderBy: { cat_finalidad_id: "asc" },
+      include: { cat_finalidad_base: { orderBy: { orden: "asc" } } },
+    }),
+    db.cat_categoria_dato.findMany({ orderBy: { cat_categoria_dato_id: "asc" } }),
+    db.cat_categoria_titular.findMany({ orderBy: { cat_categoria_titular_id: "asc" } }),
   ]);
   return {
     // bases ordenadas: el formulario calcula la sugerencia en vivo con el mismo motor que el servidor.
-    finalidades: finalidades.map((f) => ({ ...f, bases: f.bases.map((b) => b.base) })),
+    finalidades: finalidades.map(({ cat_finalidad_base, ...f }) => ({
+      ...f,
+      bases: cat_finalidad_base.map((b) => b.cat_base_licitud_id),
+    })),
     categoriasDato,
     categoriasTitular,
     enums: {
-      estadoActividad: Object.values(EstadoActividad),
-      baseLicitud: Object.values(BaseLicitud),
-      estadoInfoLicitud: Object.values(EstadoInfoLicitud),
-      origenDatos: Object.values(OrigenDatos),
-      medioInformacion: Object.values(MedioInformacion),
-      siNoPendiente: Object.values(SiNoPendiente),
-      mecanismoTransferencia: Object.values(MecanismoTransferencia),
+      baseLicitud: [...BASES],
+      estadoActividad: [...ESTADOS_ACTIVIDAD],
+      estadoInfoLicitud: [...ESTADO_INFO_LICITUD],
+      origenDatos: [...ORIGEN_DATOS],
+      medioInformacion: [...MEDIO_INFORMACION],
+      siNoPendienteTexto: [...SI_NO_PENDIENTE_TEXTO],
+      siNoPendiente: [...SI_NO_PENDIENTE],
+      mecanismoTransferencia: [...MECANISMO_TRANSFERENCIA],
     },
   };
 }

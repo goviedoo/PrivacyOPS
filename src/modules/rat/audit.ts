@@ -1,26 +1,12 @@
-import type { EstadoRegistro, Prisma } from "@prisma/client";
+import { randomUUID } from "node:crypto";
+import type { Prisma } from "@prisma/client";
 
-export type EntradaAuditoria = {
-  usuarioId?: number | null;
-  accion: string;
-  entidad: string;
-  entidadId: string;
-  detalle?: unknown;
-  estadoAnterior?: EstadoRegistro | null;
-  estadoNuevo?: EstadoRegistro | null;
-};
+export type EntradaAuditoria = { usuarioId: string; accion: string };
 
 // Append-only: única operación de escritura de auditoría. No hay update ni delete.
+// La tabla auditoria del script solo guarda usuario, fecha y acción: los detalles van en el texto de la acción.
 export function registrarAuditoria(db: Prisma.TransactionClient, e: EntradaAuditoria) {
-  return db.auditLog.create({
-    data: {
-      usuarioId: e.usuarioId ?? null,
-      accion: e.accion,
-      entidad: e.entidad,
-      entidadId: e.entidadId,
-      detalle: JSON.stringify(e.detalle ?? {}),
-      estadoAnterior: e.estadoAnterior ?? null,
-      estadoNuevo: e.estadoNuevo ?? null,
-    },
+  return db.auditoria.create({
+    data: { auditoria_id: randomUUID(), usuario_id: e.usuarioId, accion: e.accion },
   });
 }

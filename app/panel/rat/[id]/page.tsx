@@ -10,7 +10,7 @@ export default async function DetalleRat({ params }: { params: Promise<{ id: str
   if (!rat) notFound();
   return (
     <>
-      <h1>{rat.id} · {rat.actividad}</h1>
+      <h1>{rat.tratamiento_id} · {rat.actividad_tratamiento}</h1>
       <FormularioRat catalogos={catalogos} rat={rat} />
     </>
   );

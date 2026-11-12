@@ -1,37 +1,35 @@
+import { REQUERIDOS_APROBADO, REQUERIDOS_BORRADOR, REQUERIDOS_EN_REVISION } from "./requeridos";
 import {
-  REQUERIDOS_APROBADO,
-  REQUERIDOS_BORRADOR,
-  REQUERIDOS_EN_REVISION,
-} from "./requeridos";
-import {
-  BaseLicitud,
-  EstadoActividad,
-  EstadoInfoLicitud,
-  MecanismoTransferencia,
-  MedioInformacion,
-  OrigenDatos,
-  SiNoPendiente,
-} from "@prisma/client";
+  ESTADO,
+  ESTADOS_ACTIVIDAD,
+  ESTADO_INFO_LICITUD,
+  MECANISMO_TRANSFERENCIA,
+  MEDIO_INFORMACION,
+  ORIGEN_DATOS,
+  SI_NO_PENDIENTE,
+  SI_NO_PENDIENTE_TEXTO,
+  type EstadoRegistro,
+} from "./dominios";
 
 export { REQUERIDOS_APROBADO, REQUERIDOS_BORRADOR, REQUERIDOS_EN_REVISION };
 
-export type DestinoValidacion = "BORRADOR" | "EN_REVISION" | "APROBADO";
+export type DestinoValidacion = EstadoRegistro;
 
-// Formato aquí; existencia en catálogo se valida en service.ts (exigirCatalogos).
-const FK_CAMPOS = ["finalidadId", "categoriaTitularId", "categoriaDatoMaxId"] as const;
-const ENUMS: Record<string, string[]> = {
-  estadoActividad: Object.values(EstadoActividad),
-  estadoInfoLicitud: Object.values(EstadoInfoLicitud),
-  baseLicitudConfirmada: Object.values(BaseLicitud),
-  origenDatos: Object.values(OrigenDatos),
-  medioInformacion: Object.values(MedioInformacion),
-  decisionesAutomatizadas: Object.values(SiNoPendiente),
-  granEscala: Object.values(SiNoPendiente),
-  usaIA: Object.values(SiNoPendiente),
-  intervienenTerceros: Object.values(SiNoPendiente),
-  transferenciaInternacional: Object.values(SiNoPendiente),
-  mecanismoTransferencia: Object.values(MecanismoTransferencia),
+const ENUMS: Record<string, readonly string[]> = {
+  estado_actividad: ESTADOS_ACTIVIDAD,
+  estado_info_licitud: ESTADO_INFO_LICITUD,
+  origen_datos: ORIGEN_DATOS,
+  medio_informacion: MEDIO_INFORMACION,
+  intervienen_terceros: SI_NO_PENDIENTE_TEXTO,
+  transferencia_internacional: SI_NO_PENDIENTE_TEXTO,
+  decisiones_automatizadas: SI_NO_PENDIENTE,
+  gran_escala: SI_NO_PENDIENTE,
+  usa_ia: SI_NO_PENDIENTE,
+  mecanismo_transferencia: MECANISMO_TRANSFERENCIA,
 };
+
+// Códigos de catálogo: texto. La existencia en catálogo se valida en service.ts (exigirCatalogos).
+const CODIGO_CAMPOS = ["cat_finalidad_id", "cat_categoria_titular_id", "categoria_dato_max_id"] as const;
 
 export function vacio(v: unknown): boolean {
   return v == null || (typeof v === "string" && v.trim() === "");
@@ -48,8 +46,8 @@ export function parseFecha(v: unknown): Date | null {
 export function validarRat(datos: Record<string, unknown>, destino: DestinoValidacion): Record<string, string> {
   const requeridos: readonly string[] = [
     ...REQUERIDOS_BORRADOR,
-    ...(destino !== "BORRADOR" ? REQUERIDOS_EN_REVISION : []),
-    ...(destino === "APROBADO" ? REQUERIDOS_APROBADO : []),
+    ...(destino !== ESTADO.BORRADOR ? REQUERIDOS_EN_REVISION : []),
+    ...(destino === ESTADO.VALIDADO ? REQUERIDOS_APROBADO : []),
   ];
   const errores: Record<string, string> = {};
   for (const c of requeridos) if (vacio(datos[c])) errores[c] = "Obligatorio";
@@ -57,12 +55,12 @@ export function validarRat(datos: Record<string, unknown>, destino: DestinoValid
     const v = datos[campo];
     if (v != null && !valores.includes(v as string)) errores[campo] = "Valor no válido";
   }
-  for (const c of FK_CAMPOS) {
+  for (const c of CODIGO_CAMPOS) {
     const v = datos[c];
-    if (v != null && !(Number.isInteger(v) && (v as number) > 0)) errores[c] = "Selecciona una opción válida";
+    if (v != null && (typeof v !== "string" || v.length > 10)) errores[c] = "Selecciona una opción válida";
   }
-  if (datos.fechaUltimaRevision != null && parseFecha(datos.fechaUltimaRevision) === null) {
-    errores.fechaUltimaRevision = "Fecha no válida";
+  if (datos.fecha_ultima_revision != null && parseFecha(datos.fecha_ultima_revision) === null) {
+    errores.fecha_ultima_revision = "Fecha no válida";
   }
   return errores;
 }

@@ -14,18 +14,25 @@ describe("estadoRevision", () => {
     expect(estadoRevision("2025-11-07", hoy, 12)).toBe("VENCIDA");
   });
 
-  it("respeta el número de meses recibido (parámetro de Regla)", () => {
+  it("respeta el número de meses recibido", () => {
     expect(estadoRevision("2026-06-01", hoy, 6)).toBe("VIGENTE");
     expect(estadoRevision("2026-04-01", hoy, 6)).toBe("VENCIDA");
   });
 });
 
 describe("completitud", () => {
-  it("cuenta campos clave llenados sobre el total de campos de APROBADO", () => {
-    // 16 campos clave en total: 9 de creación + 4 de revisión + 3 de aprobación
-    const llenos = { proceso: "x", actividad: "x", descripcion: "x", areaPropietaria: "x", finalidadId: 1, categoriaTitularId: 1, categoriaDatoMaxId: 1, origenDatos: "TITULAR" };
+  it("cuenta campos clave llenados sobre el total de campos de Validado", () => {
+    // 21 de creación + 1 de revisión + 3 de validación = 25 campos clave
+    const llenos = {
+      proceso: "x", actividad_tratamiento: "x", descripcion: "x", area_propietaria: "x", responsable_interno: "x",
+      cat_finalidad_id: "F01", finalidad_especifica: "x", cat_categoria_titular_id: "T01", categoria_dato_max_id: "D01",
+      origen_datos: "Titular directamente", mecanismo_obtencion: "x", operaciones: "x", sistemas: "x",
+      intervienen_terceros: "No", transferencia_internacional: "No", plazo_conservacion: "x",
+      fundamento_plazo_eliminacion: "x", medidas_seguridad: "x", evidencia_seguridad: "x",
+      medio_informacion: "Otro", canal_derechos: "x",
+    };
     expect(completitud({})).toBe(0);
-    expect(completitud(llenos)).toBe(50);
-    expect(completitud({ ...llenos, proceso: "  " })).toBe(44);
+    expect(completitud(llenos)).toBe(84); // 21 de 25
+    expect(completitud({ ...llenos, proceso: "  " })).toBe(80);
   });
 });

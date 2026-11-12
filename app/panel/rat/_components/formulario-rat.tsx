@@ -6,6 +6,7 @@ import type { Catalogos } from "@/modules/rat/catalogos";
 import type { obtenerRat } from "@/modules/rat/service";
 import { REQUERIDOS_APROBADO, REQUERIDOS_BORRADOR, REQUERIDOS_EN_REVISION } from "@/modules/rat/requeridos";
 import { BASE_INFO, sugerirBase, type Base } from "@/modules/rat/licitud-reglas";
+import { ESTADO } from "@/modules/rat/dominios";
 import { BaseLicitudPanel, type PanelLicitud } from "./base-licitud-panel";
 
 type Rat = NonNullable<Awaited<ReturnType<typeof obtenerRat>>>;
@@ -13,7 +14,7 @@ type Opcion = { value: string; label: string };
 type Campo = { name: string; label: string; ayuda?: string; tipo?: "area" | "fecha" | "select"; opciones?: Opcion[]; entradaLicitud?: "K" | "R" | "S" };
 
 // Campos que alimentan la sugerencia de base (logica-sugerencia-base-licitud.md §2).
-const ENTRADAS_LICITUD: Record<string, "K" | "R" | "S"> = { finalidadId: "K", categoriaTitularId: "R", categoriaDatoMaxId: "S" };
+const ENTRADAS_LICITUD: Record<string, "K" | "R" | "S"> = { cat_finalidad_id: "K", cat_categoria_titular_id: "R", categoria_dato_max_id: "S" };
 const ETIQUETA_ENTRADA: Record<"K" | "R" | "S", string> = { K: "Entrada K · finalidad", R: "Entrada R · titulares", S: "Entrada S · dato más sensible" };
 type Paso = { titulo: string; intro: string; campos: Campo[]; sugerencia?: boolean };
 
@@ -22,7 +23,8 @@ const enumOpts = (xs: string[]): Opcion[] => xs.map((x) => ({ value: x, label: x
 // Cinco pasos en el orden de la hoja RAT. Cada campo tiene una ayuda corta en lenguaje simple.
 function pasos(c: Catalogos): Paso[] {
   const sino = enumOpts(c.enums.siNoPendiente);
-  const fk = (xs: { id: number; nombre: string }[]): Opcion[] => xs.map((x) => ({ value: String(x.id), label: x.nombre }));
+  const sinoTexto = c.enums.siNoPendienteTexto.map((x) => ({ value: x, label: x }));
+  const fk = (xs: { id: string; nombre: string }[]): Opcion[] => xs.map((x) => ({ value: x.id, label: x.nombre }));
   return [
     {
       titulo: "Actividad",
@@ -30,11 +32,11 @@ function pasos(c: Catalogos): Paso[] {
       campos: [
         { name: "proceso", label: "Proceso", ayuda: "Ej.: Gestión comercial" },
         { name: "subproceso", label: "Subproceso", ayuda: "Opcional" },
-        { name: "actividad", label: "Actividad de tratamiento", ayuda: "Ej.: Envío de estado de cuenta" },
+        { name: "actividad_tratamiento", label: "Actividad de tratamiento", ayuda: "Ej.: Envío de estado de cuenta" },
         { name: "descripcion", label: "Descripción", tipo: "area", ayuda: "Qué se hace con los datos y para qué, en dos o tres líneas" },
-        { name: "areaPropietaria", label: "Área propietaria", ayuda: "La unidad que decide cómo opera este proceso" },
-        { name: "responsableFila", label: "Responsable de mantener esta fila", ayuda: "Cargo, no nombre de persona" },
-        { name: "estadoActividad", label: "Estado de la actividad", tipo: "select", opciones: enumOpts(c.enums.estadoActividad) },
+        { name: "area_propietaria", label: "Área propietaria", ayuda: "La unidad que decide cómo opera este proceso" },
+        { name: "responsable_interno", label: "Responsable interno", ayuda: "Cargo, no nombre de persona" },
+        { name: "estado_actividad", label: "Estado de la actividad", tipo: "select", opciones: enumOpts(c.enums.estadoActividad) },
       ],
     },
     {
@@ -42,54 +44,54 @@ function pasos(c: Catalogos): Paso[] {
       intro: "Los campos marcados en azul (K, R y S) determinan la base de licitud sugerida. Completa esos tres primero.",
       sugerencia: true,
       campos: [
-        { name: "finalidadId", label: "Finalidad", tipo: "select", opciones: fk(c.finalidades), entradaLicitud: "K" },
-        { name: "finalidadEspecifica", label: "Finalidad específica", tipo: "area", ayuda: "Para qué se usan exactamente los datos en esta actividad" },
-        { name: "categoriaTitularId", label: "Categoría de titulares", tipo: "select", opciones: fk(c.categoriasTitular), entradaLicitud: "R" },
-        { name: "categoriaDatoMaxId", label: "Categoría de dato más sensible", tipo: "select", opciones: fk(c.categoriasDato), ayuda: "Si tratas más de una, elige la más sensible", entradaLicitud: "S" },
-        { name: "fundamentoLicitud", label: "Fundamento legal", tipo: "area", ayuda: "Norma con artículo o una explicación breve" },
-        { name: "evidenciaLicitud", label: "Evidencia de la licitud", tipo: "area", ayuda: "Documento que lo respalda, con nombre y versión" },
-        { name: "estadoInfoLicitud", label: "Estado de la información de licitud", tipo: "select", opciones: enumOpts(c.enums.estadoInfoLicitud) },
+        { name: "cat_finalidad_id", label: "Finalidad", tipo: "select", opciones: fk(c.finalidades.map((x) => ({ id: x.cat_finalidad_id, nombre: x.nombre }))), entradaLicitud: "K" },
+        { name: "finalidad_especifica", label: "Finalidad específica", tipo: "area", ayuda: "Para qué se usan exactamente los datos en esta actividad" },
+        { name: "cat_categoria_titular_id", label: "Categoría de titulares", tipo: "select", opciones: fk(c.categoriasTitular.map((x) => ({ id: x.cat_categoria_titular_id, nombre: x.nombre }))), entradaLicitud: "R" },
+        { name: "categoria_dato_max_id", label: "Categoría de dato más sensible", tipo: "select", opciones: fk(c.categoriasDato.map((x) => ({ id: x.cat_categoria_dato_id, nombre: x.nombre }))), ayuda: "Si tratas más de una, elige la más sensible", entradaLicitud: "S" },
+        { name: "fundamento_licitud", label: "Fundamento legal", tipo: "area", ayuda: "Norma con artículo o una explicación breve" },
+        { name: "evidencia_licitud", label: "Evidencia de la licitud", tipo: "area", ayuda: "Documento que lo respalda, con nombre y versión" },
+        { name: "estado_info_licitud", label: "Estado de la información de licitud", tipo: "select", opciones: enumOpts(c.enums.estadoInfoLicitud) },
       ],
     },
     {
       titulo: "Datos y origen",
       intro: "Qué datos se usan, de dónde vienen y cómo se procesan.",
       campos: [
-        { name: "categoriasDatosDetalle", label: "Todas las categorías de datos", tipo: "area", ayuda: "Separadas por coma. No escribas datos de personas" },
-        { name: "origenDatos", label: "Origen de los datos", tipo: "select", opciones: enumOpts(c.enums.origenDatos) },
-        { name: "mecanismoObtencion", label: "Cómo se obtienen", tipo: "area", ayuda: "Formulario, contrato, API, carga masiva…" },
+        { name: "categorias_datos_detalle", label: "Todas las categorías de datos", tipo: "area", ayuda: "Separadas por coma. No escribas datos de personas" },
+        { name: "origen_datos", label: "Origen de los datos", tipo: "select", opciones: enumOpts(c.enums.origenDatos) },
+        { name: "mecanismo_obtencion", label: "Cómo se obtienen", tipo: "area", ayuda: "Formulario, contrato, API, carga masiva…" },
         { name: "operaciones", label: "Operaciones realizadas", tipo: "area", ayuda: "Recolección, registro, consulta, comunicación…" },
         { name: "sistemas", label: "Sistemas, aplicaciones y soportes", tipo: "area", ayuda: "Nombre genérico, sin direcciones ni claves" },
-        { name: "decisionesAutomatizadas", label: "¿Decisiones automatizadas o perfilamiento?", tipo: "select", opciones: sino },
-        { name: "granEscala", label: "¿Tratamiento a gran escala?", tipo: "select", opciones: sino },
-        { name: "usaIA", label: "¿Usa IA o tecnología nueva?", tipo: "select", opciones: sino },
+        { name: "decisiones_automatizadas", label: "¿Decisiones automatizadas o perfilamiento?", tipo: "select", opciones: sino },
+        { name: "gran_escala", label: "¿Tratamiento a gran escala?", tipo: "select", opciones: sino },
+        { name: "usa_ia", label: "¿Usa IA o tecnología nueva?", tipo: "select", opciones: sino },
       ],
     },
     {
       titulo: "Terceros y conservación",
       intro: "Quién más recibe o trata los datos, y cuánto tiempo se conservan.",
       campos: [
-        { name: "intervienenTerceros", label: "¿Intervienen encargados o destinatarios?", tipo: "select", opciones: sino },
-        { name: "encargadosDetalle", label: "Encargados y destinatarios", tipo: "area", ayuda: "Nombre del proveedor o destinatario y su función" },
-        { name: "transferenciaInternacional", label: "¿Transferencia internacional?", tipo: "select", opciones: sino },
-        { name: "paisesDestino", label: "País(es) de destino", tipo: "area" },
-        { name: "mecanismoTransferencia", label: "Mecanismo habilitante de la transferencia", tipo: "select", opciones: enumOpts(c.enums.mecanismoTransferencia) },
-        { name: "plazoConservacionConfirmado", label: "Plazo de conservación", tipo: "area", ayuda: "Ej.: 5 años desde el término del contrato" },
-        { name: "fundamentoPlazo", label: "Fundamento del plazo y forma de eliminación", tipo: "area" },
+        { name: "intervienen_terceros", label: "¿Intervienen encargados o destinatarios?", tipo: "select", opciones: sinoTexto },
+        { name: "encargados_destinatarios", label: "Encargados y destinatarios", tipo: "area", ayuda: "Nombre del proveedor o destinatario y su función" },
+        { name: "transferencia_internacional", label: "¿Transferencia internacional?", tipo: "select", opciones: sinoTexto },
+        { name: "paises_destino", label: "País(es) de destino", tipo: "area" },
+        { name: "mecanismo_transferencia", label: "Mecanismo habilitante de la transferencia", tipo: "select", opciones: enumOpts(c.enums.mecanismoTransferencia) },
+        { name: "plazo_conservacion", label: "Plazo de conservación", tipo: "area", ayuda: "Ej.: 5 años desde el término del contrato" },
+        { name: "fundamento_plazo_eliminacion", label: "Fundamento del plazo y forma de eliminación", tipo: "area" },
       ],
     },
     {
       titulo: "Seguridad, información y control",
       intro: "Cómo se protegen los datos, cómo se informa al titular y quién valida el registro.",
       campos: [
-        { name: "medidasSeguridad", label: "Medidas de seguridad", tipo: "area", ayuda: "Descripción general, sin contraseñas ni direcciones IP" },
-        { name: "evidenciaSeguridad", label: "Evidencia de seguridad", tipo: "area", ayuda: "Política o procedimiento, con versión" },
-        { name: "medioInformacion", label: "Medio de información al titular", tipo: "select", opciones: enumOpts(c.enums.medioInformacion) },
-        { name: "referenciaAviso", label: "Aviso o política (versión y URL)" },
-        { name: "canalDerechos", label: "Canal para ejercer derechos", ayuda: "Correo o formulario que se monitorea" },
-        { name: "referenciaEipd", label: "Referencia de la EIPD o justificación", tipo: "area" },
-        { name: "fechaUltimaRevision", label: "Fecha de última revisión", tipo: "fecha" },
-        { name: "validadoPorCargo", label: "Validado por (cargo)", ayuda: "Cargo de quien revisa, por ejemplo Oficial de Cumplimiento" },
+        { name: "medidas_seguridad", label: "Medidas de seguridad", tipo: "area", ayuda: "Descripción general, sin contraseñas ni direcciones IP" },
+        { name: "evidencia_seguridad", label: "Evidencia de seguridad", tipo: "area", ayuda: "Política o procedimiento, con versión" },
+        { name: "medio_informacion", label: "Medio de información al titular", tipo: "select", opciones: enumOpts(c.enums.medioInformacion) },
+        { name: "referencia_aviso", label: "Aviso o política (versión y URL)" },
+        { name: "canal_derechos", label: "Canal para ejercer derechos", ayuda: "Correo o formulario que se monitorea" },
+        { name: "referencia_eipd", label: "Referencia de la EIPD o justificación", tipo: "area" },
+        { name: "fecha_ultima_revision", label: "Fecha de última revisión", tipo: "fecha" },
+        { name: "validado_por_cargo", label: "Validado por (cargo)", ayuda: "Cargo de quien revisa, por ejemplo Oficial de Cumplimiento" },
         { name: "observaciones", label: "Observaciones", tipo: "area", ayuda: "De dónde salió la información, si hubo entrevistas, etc." },
       ],
     },
@@ -105,18 +107,18 @@ function marca(name: string): string | null {
 }
 
 const ESTADO_BADGE: Record<string, string> = {
-  BORRADOR: "badge",
-  EN_REVISION: "badge badge-info",
-  APROBADO: "badge badge-exito",
-  DESACTIVADO: "badge",
+  [ESTADO.BORRADOR]: "badge",
+  [ESTADO.EN_REVISION]: "badge badge-info",
+  [ESTADO.VALIDADO]: "badge badge-exito",
+  [ESTADO.DADO_DE_BAJA]: "badge",
 };
 
 // v: variante visual del botón (primario avanza, secundario devuelve, peligro desactiva).
 const TRANSICIONES: Record<string, { a: string; texto: string; v: string }[]> = {
-  BORRADOR: [{ a: "EN_REVISION", texto: "Enviar a revisión", v: "btn-primario" }],
-  EN_REVISION: [{ a: "APROBADO", texto: "Aprobar", v: "btn-primario" }, { a: "BORRADOR", texto: "Devolver a borrador", v: "" }],
-  APROBADO: [{ a: "DESACTIVADO", texto: "Desactivar", v: "btn-peligro" }],
-  DESACTIVADO: [],
+  [ESTADO.BORRADOR]: [{ a: ESTADO.EN_REVISION, texto: "Enviar a revisión", v: "btn-primario" }],
+  [ESTADO.EN_REVISION]: [{ a: ESTADO.VALIDADO, texto: "Validar", v: "btn-primario" }, { a: ESTADO.BORRADOR, texto: "Devolver a borrador", v: "" }],
+  [ESTADO.VALIDADO]: [{ a: ESTADO.DADO_DE_BAJA, texto: "Dar de baja", v: "btn-peligro" }],
+  [ESTADO.DADO_DE_BAJA]: [],
 };
 
 // Texto plano; fechas como YYYY-MM-DD para <input type="date">.
@@ -127,12 +129,12 @@ function valorInicial(rat: Rat | undefined, name: string): string {
   return String(v);
 }
 
-// Vacío → null (el dominio marca los obligatorios); ids de FK → número (SPEC §5).
+// Vacío → null (el dominio marca los obligatorios). Los códigos de catálogo ya son texto.
 function construir(valores: Record<string, string>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(valores)) {
     const t = v.trim();
-    out[k] = t === "" ? null : k.endsWith("Id") ? Number(t) : t;
+    out[k] = t === "" ? null : t;
   }
   return out;
 }
@@ -201,20 +203,20 @@ export function FormularioRat({ catalogos, rat }: { catalogos: Catalogos; rat?: 
   const [aviso, setAviso] = useState("");
   const [motivo, setMotivo] = useState("");
   const [enviando, setEnviando] = useState(false);
-  const bloqueado = rat?.estadoRegistro === "DESACTIVADO";
+  const bloqueado = rat?.estado_registro === ESTADO.DADO_DE_BAJA;
 
   // Sugerencia en vivo (solo para RAT nuevo): se recalcula con lo que el usuario va eligiendo.
   const candidatosVivos = useMemo<Base[]>(() => {
-    const f = catalogos.finalidades.find((x) => String(x.id) === valores.finalidadId);
-    const t = catalogos.categoriasTitular.find((x) => String(x.id) === valores.categoriaTitularId);
-    const d = catalogos.categoriasDato.find((x) => String(x.id) === valores.categoriaDatoMaxId);
+    const f = catalogos.finalidades.find((x) => x.cat_finalidad_id === valores.cat_finalidad_id);
+    const t = catalogos.categoriasTitular.find((x) => x.cat_categoria_titular_id === valores.cat_categoria_titular_id);
+    const d = catalogos.categoriasDato.find((x) => x.cat_categoria_dato_id === valores.categoria_dato_max_id);
     if (!t || !d) return [];
     return sugerirBase({
-      finalidad: f ? { nombre: f.nombre, admiteExcepcionSensible: f.admiteExcepcionSensible, bases: f.bases } : null,
-      titular: { vulnerable: t.vulnerable },
+      finalidad: f ? { nombre: f.nombre, admiteExcepcionSensible: f.admite_excepcion_sensible, bases: f.bases as Base[] } : null,
+      titular: { vulnerable: t.es_vulnerable },
       categoriaDato: { tipo: d.tipo },
     });
-  }, [catalogos, valores.finalidadId, valores.categoriaTitularId, valores.categoriaDatoMaxId]);
+  }, [catalogos, valores.cat_finalidad_id, valores.cat_categoria_titular_id, valores.categoria_dato_max_id]);
 
   const pasoConError = (i: number) => lista[i].campos.some((c) => errores[c.name]);
 
@@ -244,10 +246,10 @@ export function FormularioRat({ catalogos, rat }: { catalogos: Catalogos; rat?: 
     const datos = construir(valores);
     if (!rat) {
       const nuevo = await enviar("/api/v1/rat", "POST", datos);
-      if (nuevo) router.push(`/panel/rat/${nuevo.id}`);
+      if (nuevo) router.push(`/panel/rat/${nuevo.tratamiento_id}`);
       return;
     }
-    if (await enviar(`/api/v1/rat/${rat.id}`, "PUT", datos)) {
+    if (await enviar(`/api/v1/rat/${rat.tratamiento_id}`, "PUT", datos)) {
       setAviso("Cambios guardados");
       router.refresh();
     }
@@ -255,7 +257,7 @@ export function FormularioRat({ catalogos, rat }: { catalogos: Catalogos; rat?: 
 
   async function transicionar(a: string) {
     if (!rat) return;
-    if (await enviar(`/api/v1/rat/${rat.id}/estado`, "PATCH", { a, motivo })) {
+    if (await enviar(`/api/v1/rat/${rat.tratamiento_id}/estado`, "PATCH", { a, motivo })) {
       setMotivo("");
       setAviso("Estado actualizado");
       router.refresh();
@@ -265,12 +267,12 @@ export function FormularioRat({ catalogos, rat }: { catalogos: Catalogos; rat?: 
   const actual = lista[paso];
   const panel: PanelLicitud | null = rat
     ? {
-        ratId: rat.id,
-        estadoRegistro: rat.estadoRegistro,
-        estadoBaseLicitud: rat.estadoBaseLicitud,
-        baseLicitudConfirmada: rat.baseLicitudConfirmada,
-        baseRevisadaPor: rat.baseRevisadaPor,
-        baseRevisadaAt: rat.baseRevisadaAt ? new Date(rat.baseRevisadaAt).toISOString() : null,
+        ratId: rat.tratamiento_id,
+        estadoRegistro: rat.estado_registro,
+        estadoBaseLicitud: rat.estado_base_licitud as "sugerido" | "revisado",
+        baseLicitudConfirmada: rat.cat_base_licitud_id as Base,
+        baseRevisadaPor: rat.base_revisada_por,
+        baseRevisadaAt: rat.base_revisada_at ? new Date(rat.base_revisada_at).toISOString() : null,
         candidatos: rat.sugerenciaBase.candidatos,
         cambio: rat.sugerenciaBase.cambio,
         licitud: (rat.licitud as Record<string, unknown> | null) ?? null,
@@ -281,10 +283,10 @@ export function FormularioRat({ catalogos, rat }: { catalogos: Catalogos; rat?: 
     <form onSubmit={guardar}>
       {rat && (
         <div className="barra-estado">
-          <span className={ESTADO_BADGE[rat.estadoRegistro] ?? "badge"}>{rat.estadoRegistro.replaceAll("_", " ")}</span>
+          <span className={ESTADO_BADGE[rat.estado_registro] ?? "badge"}>{rat.estado_registro}</span>
           <span className="badge">Revisión: {rat.estadoRevision}</span>
           <span className="badge">Completitud: {rat.completitud}%</span>
-          <span className="badge">Base: {rat.estadoBaseLicitud === "REVISADO" ? "confirmada" : "sugerida"}</span>
+          <span className="badge">Base: {rat.estado_base_licitud === "revisado" ? "confirmada" : "sugerida"}</span>
         </div>
       )}
       {aviso && <p className="aviso" role="alert">{aviso}</p>}
@@ -336,17 +338,17 @@ export function FormularioRat({ catalogos, rat }: { catalogos: Catalogos; rat?: 
         </div>
       </fieldset>
 
-      {rat && (TRANSICIONES[rat.estadoRegistro]?.length ?? 0) > 0 && (
+      {rat && (TRANSICIONES[rat.estado_registro]?.length ?? 0) > 0 && (
         <section className="tarjeta">
           <h2>Estado del registro</h2>
-          <p className="muted">Para enviar a revisión o aprobar, completa los campos marcados y confirma la base de licitud.</p>
+          <p className="muted">Para enviar a revisión o validar, completa los campos marcados y confirma la base de licitud.</p>
           <div className="campo campo-ancho">
-            <label htmlFor="f-motivo">Motivo (obligatorio para devolver o desactivar)</label>
+            <label htmlFor="f-motivo">Motivo (obligatorio para devolver o dar de baja)</label>
             <textarea id="f-motivo" rows={2} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
             {errores.motivo && <span className="error-campo" role="alert">{errores.motivo}</span>}
           </div>
           <div className="acciones">
-            {TRANSICIONES[rat.estadoRegistro].map((t) => (
+            {TRANSICIONES[rat.estado_registro].map((t) => (
               <button key={t.a} type="button" className={`btn ${t.v}`} disabled={enviando} onClick={() => transicionar(t.a)}>
                 {t.texto}
               </button>

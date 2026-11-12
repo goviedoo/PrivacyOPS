@@ -3,32 +3,37 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BASE_INFO, CAMPOS_SUBTABLA, SUBTABLA_DE_BASE, type Base, type Subtabla } from "@/modules/rat/licitud-reglas";
+import { ESTADO } from "@/modules/rat/dominios";
 
 // Etiquetas de la prueba que pide cada base (02-modelo-bd.md §2).
 const ETIQUETAS: Record<string, string> = {
-  formaObtencion: "¿Cómo se obtuvo el consentimiento?",
-  evidenciaRef: "Dónde está la evidencia (documento, versión, ubicación)",
-  fechaObtencion: "Fecha de obtención",
-  canalRevocacion: "Cómo puede revocarlo el titular",
-  interesInvocado: "Interés que se invoca",
-  ponderacionRef: "Dónde está la ponderación (documento)",
-  resultadoPonderacion: "Resultado de la ponderación",
-  mecanismoOposicion: "Cómo puede oponerse el titular",
-  fechaPonderacion: "Fecha de la ponderación",
-  contratoRef: "Contrato o acuerdo que respalda el tratamiento",
-  esPrecontractual: "Es una medida precontractual (a solicitud del titular)",
-  normaRef: "Norma y artículo (ej. Código Tributario art. 17)",
-  causalArt16: "Causal del artículo 16",
+  forma_obtencion: "¿Cómo se obtuvo el consentimiento?",
+  registro_evidencia_ref: "Id de la referencia de evidencia (debe estar registrada)",
+  fecha_obtencion: "Fecha de obtención",
+  canal_revocacion: "Cómo puede revocarlo el titular",
+  interes_invocado: "Interés que se invoca",
+  ponderacion_ref: "Dónde está la ponderación (documento)",
+  resultado_ponderacion: "Resultado de la ponderación",
+  mecanismo_oposicion: "Cómo puede oponerse el titular",
+  fecha_ponderacion: "Fecha de la ponderación",
+  contrato_ref: "Contrato o acuerdo que respalda el tratamiento",
+  es_precontractual: "Es una medida precontractual (a solicitud del titular)",
+  norma_ref: "Norma y artículo (ej. Código Tributario art. 17)",
+  causal_art16: "Causal del artículo 16",
   consentiente: "Quién consiente (padres o representante)",
-  verificacionEdadMetodo: "Cómo se verificó la edad",
+  verificacion_edad_metodo: "Cómo se verificó la edad",
+  evidencia_ref: "Dónde está la evidencia (documento, versión, ubicación)",
 };
-const FECHAS = new Set(["fechaObtencion", "fechaPonderacion"]);
-const AREA = new Set(["formaObtencion", "interesInvocado", "resultadoPonderacion", "mecanismoOposicion", "verificacionEdadMetodo", "causalArt16", "normaRef", "contratoRef", "ponderacionRef", "canalRevocacion", "evidenciaRef"]);
+const FECHAS = new Set(["fecha_obtencion", "fecha_ponderacion"]);
+const AREA = new Set([
+  "forma_obtencion", "interes_invocado", "resultado_ponderacion", "mecanismo_oposicion", "verificacion_edad_metodo",
+  "causal_art16", "norma_ref", "contrato_ref", "ponderacion_ref", "canal_revocacion", "registro_evidencia_ref", "evidencia_ref",
+]);
 
 export type PanelLicitud = {
   ratId: string;
   estadoRegistro: string;
-  estadoBaseLicitud: "SUGERIDO" | "REVISADO";
+  estadoBaseLicitud: "sugerido" | "revisado";
   baseLicitudConfirmada: Base | null;
   baseRevisadaPor: string | null;
   baseRevisadaAt: string | null;
@@ -48,8 +53,8 @@ function inicial(licitud: Record<string, unknown> | null, campo: string): string
 
 export function BaseLicitudPanel({ rat }: { rat: PanelLicitud }) {
   const router = useRouter();
-  const bloqueado = rat.estadoRegistro === "DESACTIVADO";
-  const [base, setBase] = useState<Base | "">(rat.estadoBaseLicitud === "REVISADO" && rat.baseLicitudConfirmada ? rat.baseLicitudConfirmada : (rat.candidatos[0] ?? ""));
+  const bloqueado = rat.estadoRegistro === ESTADO.DADO_DE_BAJA;
+  const [base, setBase] = useState<Base | "">(rat.estadoBaseLicitud === "revisado" && rat.baseLicitudConfirmada ? rat.baseLicitudConfirmada : (rat.candidatos[0] ?? ""));
   const [valores, setValores] = useState<Record<string, string>>({});
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [aviso, setAviso] = useState("");
@@ -58,7 +63,7 @@ export function BaseLicitudPanel({ rat }: { rat: PanelLicitud }) {
   const sub: Subtabla | null = base ? SUBTABLA_DE_BASE[base] : null;
   const campos = sub ? [...CAMPOS_SUBTABLA[sub].requeridos, ...CAMPOS_SUBTABLA[sub].opcionales] : [];
   const requeridos = new Set(sub ? CAMPOS_SUBTABLA[sub].requeridos : []);
-  const valor = (c: string) => valores[c] ?? inicial(rat.estadoBaseLicitud === "REVISADO" && base === rat.baseLicitudConfirmada ? rat.licitud : null, c);
+  const valor = (c: string) => valores[c] ?? inicial(rat.estadoBaseLicitud === "revisado" && base === rat.baseLicitudConfirmada ? rat.licitud : null, c);
   const pendiente = base ? BASE_INFO[base].pendiente : false;
 
   async function confirmar() {
@@ -66,7 +71,7 @@ export function BaseLicitudPanel({ rat }: { rat: PanelLicitud }) {
     setEnviando(true);
     setErrores({});
     setAviso("");
-    const licitud = Object.fromEntries(campos.map((c) => [c, c === "esPrecontractual" ? valor(c) === "si" : valor(c)]));
+    const licitud = Object.fromEntries(campos.map((c) => [c, c === "es_precontractual" ? valor(c) === "si" : valor(c)]));
     const r = await fetch(`/api/v1/rat/${rat.ratId}/base-licitud`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -103,7 +108,7 @@ export function BaseLicitudPanel({ rat }: { rat: PanelLicitud }) {
 
   return (
     <div className="base-panel">
-      {rat.estadoBaseLicitud === "REVISADO" && rat.baseLicitudConfirmada && (
+      {rat.estadoBaseLicitud === "revisado" && rat.baseLicitudConfirmada && (
         <div className="aviso aviso-ok" role="status">
           <strong>Base confirmada:</strong> {BASE_INFO[rat.baseLicitudConfirmada].etiqueta} ({BASE_INFO[rat.baseLicitudConfirmada].articulo})
           {rat.baseRevisadaPor && <> · por {rat.baseRevisadaPor}</>}
@@ -136,7 +141,7 @@ export function BaseLicitudPanel({ rat }: { rat: PanelLicitud }) {
         <div className="rejilla">
           {campos.map((c) => (
             <div key={c} className={AREA.has(c) ? "campo campo-ancho" : "campo"}>
-              {c === "esPrecontractual" ? (
+              {c === "es_precontractual" ? (
                 <label className="casilla">
                   <input type="checkbox" checked={valor(c) === "si"} onChange={(e) => setValores((p) => ({ ...p, [c]: e.target.checked ? "si" : "no" }))} disabled={bloqueado || enviando} />
                   {ETIQUETAS[c]}
@@ -158,14 +163,14 @@ export function BaseLicitudPanel({ rat }: { rat: PanelLicitud }) {
           ))}
         </div>
       )}
-      {errores.baseLicitudConfirmada && <span className="error-campo" role="alert">{errores.baseLicitudConfirmada}</span>}
+      {errores.cat_base_licitud_id && <span className="error-campo" role="alert">{errores.cat_base_licitud_id}</span>}
 
       <div className="acciones">
-        {rat.estadoBaseLicitud === "REVISADO" && (
+        {rat.estadoBaseLicitud === "revisado" && (
           <button type="button" className="btn" disabled={bloqueado || enviando} onClick={reabrir}>Reabrir base</button>
         )}
         <button type="button" className="btn btn-primario" disabled={bloqueado || enviando || !base || pendiente} onClick={confirmar}>
-          {rat.estadoBaseLicitud === "REVISADO" ? "Guardar base" : "Confirmar base"}
+          {rat.estadoBaseLicitud === "revisado" ? "Guardar base" : "Confirmar base"}
         </button>
       </div>
     </div>

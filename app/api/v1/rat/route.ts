@@ -1,9 +1,9 @@
-import { EstadoRegistro } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { conSesion } from "@/lib/auth";
 import { errorDominio, json, leerBody } from "@/lib/api";
 import { crearRat, listarRat } from "@/modules/rat/service";
 import type { EstadoRevision } from "@/modules/rat/vigencia";
+import { ESTADOS_REGISTRO, type EstadoRegistro } from "@/modules/rat/dominios";
 
 const ESTADOS_REVISION: string[] = ["VIGENTE", "VENCIDA", "SIN_FECHA"] satisfies EstadoRevision[];
 
@@ -12,7 +12,7 @@ export const GET = conSesion(async (req) => {
   const estadoRegistro = sp.get("estadoRegistro") ?? undefined;
   const estadoRevision = sp.get("estadoRevision") ?? undefined;
   const errors: Record<string, string> = {};
-  if (estadoRegistro && !Object.values(EstadoRegistro).includes(estadoRegistro as EstadoRegistro)) errors.estadoRegistro = "Valor no válido";
+  if (estadoRegistro && !ESTADOS_REGISTRO.includes(estadoRegistro as EstadoRegistro)) errors.estadoRegistro = "Valor no válido";
   if (estadoRevision && !ESTADOS_REVISION.includes(estadoRevision)) errors.estadoRevision = "Valor no válido";
   if (Object.keys(errors).length) return json({ error: "Filtro no válido", errors }, 422);
 

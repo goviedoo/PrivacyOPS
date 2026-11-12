@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   const u = await autenticar(prisma, email, password);
   if (!u) return json({ error: "Credenciales inválidas" }, 401);
 
-  const res = json({ id: u.id, email: u.email, nombre: u.nombre, rol: u.rol });
-  res.cookies.set(COOKIE, await crearToken({ usuarioId: u.id, rol: u.rol }), cookieOpciones(DURACION_S));
+  const res = json({ id: u.usuario_id, email: u.correo_electronico, rol: u.tipo_rol });
+  res.cookies.set(COOKIE, await crearToken({ usuarioId: u.usuario_id, rol: u.tipo_rol }), cookieOpciones(DURACION_S));
   return res;
 }
