@@ -371,12 +371,15 @@ model solicitud_arco {
   descripcion              String                     @db.Text
   justificativo            String?                    @db.Text
   activo                   Boolean                    @default(false)
+  usuario_activo_id        String?                    @db.VarChar(30)
   historial_solicitud_arco historial_solicitud_arco[]
   estados_solicitud_arco   estados_solicitud_arco     @relation(fields: [estado_arco_id], references: [estado_arco_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_solicitud_estado")
   titulares                titulares                  @relation(fields: [titulares_id], references: [titulares_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_solicitud_titular")
+  usuario_activo           usuario_administrador?     @relation(fields: [usuario_activo_id], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_solicitud_usuario_activo")
 
   @@index([estado_arco_id], map: "fk_solicitud_estado")
   @@index([titulares_id], map: "fk_solicitud_titular")
+  @@index([usuario_activo_id], map: "fk_solicitud_usuario_activo")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -393,8 +396,10 @@ model tercero {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model titulares {
   titulares_id             String                 @id @db.VarChar(30)
+  rut                      String                 @unique(map: "rut") @db.VarChar(12)
+  nombre_completo          String                 @db.VarChar(200)
   soli_tipo                String?                @db.VarChar(60)
-  correo_titular           String?                @db.VarChar(255)
+  correo_titular           String                 @db.VarChar(255)
   cat_categoria_titular_id String?                @db.VarChar(10)
   consentimiento           consentimiento[]
   solicitud_arco           solicitud_arco[]
@@ -495,6 +500,7 @@ model usuario_administrador {
   tipo_rol                   String                       @db.VarChar(30)
   correo_electronico         String                       @unique(map: "correo_electronico") @db.VarChar(255)
   password_hash              String                       @db.VarChar(255)
+  solicitud_arco_activas     solicitud_arco[]
   auditoria                  auditoria[]
   historial_rol              historial_rol[]
   historial_solicitud_arco   historial_solicitud_arco[]

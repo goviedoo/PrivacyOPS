@@ -3,6 +3,8 @@
 --   * usuario_administrador.password_hash (login).
 --   * tratamiento: 13 columnas del modelo anterior que el script no tiene (sección "Extensiones").
 --   * auditoria.accion como TEXT (los motivos de transición se guardan ahí; no hay tabla de historial).
+--   * ARCO: titulares.rut y titulares.nombre_completo (obligatorios); correo_titular obligatorio;
+--     solicitud_arco.usuario_activo_id (quién tiene tomada la solicitud; activo = true exige este valor).
 -- Correcciones de ancho respecto al script (sus propios valores de dominio no caben):
 --   * tratamiento.estado_registro: varchar(20) -> varchar(30) ('En revisión (sin validar)' tiene 25).
 --   * tratamiento.intervienen_terceros y transferencia_internacional: varchar(20) -> varchar(30) ('Pendiente de informar' tiene 21).
@@ -146,8 +148,10 @@ CREATE TABLE area_propietaria (
 
 CREATE TABLE titulares (
     titulares_id             varchar(30)  NOT NULL PRIMARY KEY,
+    rut                      varchar(12)  NOT NULL UNIQUE,   -- formato 12345678-5 (validado con dígito verificador en la aplicación)
+    nombre_completo          varchar(200) NOT NULL,
     soli_tipo                varchar(60)  CHECK (soli_tipo IN ('Acceso', 'Rectificación', 'Supresión', 'Oposición', 'Portabilidad', 'Bloqueo')),
-    correo_titular           varchar(255),
+    correo_titular           varchar(255) NOT NULL,
     cat_categoria_titular_id varchar(10),
     CONSTRAINT fk_titulares_categoria FOREIGN KEY (cat_categoria_titular_id) REFERENCES cat_categoria_titular(cat_categoria_titular_id)
 );
@@ -163,9 +167,12 @@ CREATE TABLE solicitud_arco (
     fecha_hora_creacion  datetime(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     descripcion          text         NOT NULL,
     justificativo        text,
-    activo               boolean      NOT NULL DEFAULT false,
+    activo               boolean      NOT NULL DEFAULT false,         -- true mientras un administrador la está manipulando
+    usuario_activo_id    varchar(30)  NULL,                           -- administrador que la tiene tomada (null si activo = false)
     CONSTRAINT fk_solicitud_titular FOREIGN KEY (titulares_id) REFERENCES titulares(titulares_id),
-    CONSTRAINT fk_solicitud_estado FOREIGN KEY (estado_arco_id) REFERENCES estados_solicitud_arco(estado_arco_id)
+    CONSTRAINT fk_solicitud_estado FOREIGN KEY (estado_arco_id) REFERENCES estados_solicitud_arco(estado_arco_id),
+    CONSTRAINT fk_solicitud_usuario_activo FOREIGN KEY (usuario_activo_id) REFERENCES usuario_administrador(usuario_id),
+    CONSTRAINT ck_solicitud_activo CHECK ((activo = false AND usuario_activo_id IS NULL) OR (activo = true AND usuario_activo_id IS NOT NULL))
 );
 
 CREATE TABLE historial_solicitud_arco (
