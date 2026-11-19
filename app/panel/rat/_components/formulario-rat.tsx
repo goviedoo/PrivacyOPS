@@ -8,6 +8,7 @@ import { REQUERIDOS_APROBADO, REQUERIDOS_BORRADOR, REQUERIDOS_EN_REVISION } from
 import { BASE_INFO, sugerirBase, type Base } from "@/modules/rat/licitud-reglas";
 import { ESTADO } from "@/modules/rat/dominios";
 import { BaseLicitudPanel, type PanelLicitud } from "./base-licitud-panel";
+import { Icono } from "../../../_components/iconos";
 
 type Rat = NonNullable<Awaited<ReturnType<typeof obtenerRat>>>;
 type Opcion = { value: string; label: string };
@@ -285,8 +286,12 @@ export function FormularioRat({ catalogos, rat }: { catalogos: Catalogos; rat?: 
         <div className="barra-estado">
           <span className={ESTADO_BADGE[rat.estado_registro] ?? "badge"}>{rat.estado_registro}</span>
           <span className="badge">Revisión: {rat.estadoRevision}</span>
-          <span className="badge">Completitud: {rat.completitud}%</span>
-          <span className="badge">Base: {rat.estado_base_licitud === "revisado" ? "confirmada" : "sugerida"}</span>
+          <span className={rat.estado_base_licitud === "revisado" ? "badge badge-exito" : "badge badge-advertencia"}>Base: {rat.estado_base_licitud === "revisado" ? "confirmada" : "sugerida"}</span>
+          <div className="progreso" title="Completitud del registro">
+            <span>Completitud</span>
+            <div className="progreso-barra"><span style={{ width: `${rat.completitud}%` }} /></div>
+            <span>{rat.completitud}%</span>
+          </div>
         </div>
       )}
       {aviso && <p className="aviso" role="alert">{aviso}</p>}
@@ -296,19 +301,24 @@ export function FormularioRat({ catalogos, rat }: { catalogos: Catalogos; rat?: 
           <button
             key={p.titulo}
             type="button"
-            className={`paso ${i === paso ? "paso-activo" : ""} ${pasoConError(i) ? "paso-error" : ""}`}
+            className={`paso ${i === paso ? "paso-activo" : ""} ${i < paso ? "paso-hecho" : ""} ${pasoConError(i) ? "paso-error" : ""}`}
             aria-current={i === paso ? "step" : undefined}
             onClick={() => setPaso(i)}
           >
-            <span className="paso-num">{i + 1}</span> {p.titulo}
+            <span className="paso-num">{i + 1}</span> <span>{p.titulo}</span>
           </button>
         ))}
       </nav>
 
       <fieldset disabled={bloqueado || enviando}>
         <section className="tarjeta">
-          <h2>{paso + 1} · {actual.titulo}</h2>
-          <p className="muted">{actual.intro}</p>
+          <div className="cabecera-paso">
+            <span className="paso-contador">Paso {paso + 1} de {lista.length}</span>
+            <div>
+              <h2>{actual.titulo}</h2>
+              <p className="muted">{actual.intro}</p>
+            </div>
+          </div>
           <div className="rejilla">
             {actual.campos.map((c) => (
               <Campo
@@ -323,18 +333,20 @@ export function FormularioRat({ catalogos, rat }: { catalogos: Catalogos; rat?: 
           </div>
           {actual.sugerencia && (
             <div className="bloque-licitud">
-              <h3>Base de licitud</h3>
+              <h3><Icono nombre="balanza" /> Base de licitud</h3>
               {panel ? <BaseLicitudPanel rat={panel} /> : <SugerenciaVivo candidatos={candidatosVivos} />}
             </div>
           )}
         </section>
 
         <div className="navegacion">
-          <button type="button" className="btn" disabled={paso === 0} onClick={() => setPaso((x) => x - 1)}>Anterior</button>
-          {paso < lista.length - 1 ? (
-            <button type="button" className="btn btn-primario" onClick={() => setPaso((x) => x + 1)}>Siguiente</button>
-          ) : null}
-          <button className="btn">{rat ? "Guardar cambios" : "Crear tratamiento"}</button>
+          <button type="button" className="btn" disabled={paso === 0} onClick={() => setPaso((x) => x - 1)}><Icono nombre="izquierda" /> Anterior</button>
+          <div className="derecha">
+            <button className="btn"><Icono nombre="guardar" /> {rat ? "Guardar cambios" : "Crear tratamiento"}</button>
+            {paso < lista.length - 1 ? (
+              <button type="button" className="btn btn-primario" onClick={() => setPaso((x) => x + 1)}>Siguiente <Icono nombre="derecha" /></button>
+            ) : null}
+          </div>
         </div>
       </fieldset>
 

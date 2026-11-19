@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { cargarCatalogos } from "@/modules/rat/catalogos";
@@ -10,7 +11,12 @@ export default async function DetalleRat({ params }: { params: Promise<{ id: str
   if (!rat) notFound();
   return (
     <>
-      <h1>{rat.tratamiento_id} · {rat.actividad_tratamiento}</h1>
+      <div className="cabecera-pagina">
+        <div>
+          <span className="sobretitulo"><Link href="/panel/rat">← Registro de tratamientos</Link> · {rat.tratamiento_id}</span>
+          <h1>{rat.actividad_tratamiento}</h1>
+        </div>
+      </div>
       <FormularioRat catalogos={catalogos} rat={rat} />
     </>
   );
