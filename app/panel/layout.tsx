@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { COOKIE, sesionActual } from "@/lib/auth";
+import { Icono, Logo, type NombreIcono } from "../_components/iconos";
 
 async function cerrarSesion() {
   "use server";
@@ -9,9 +10,14 @@ async function cerrarSesion() {
 }
 
 // Módulos del MVP aún sin ruta: se muestran deshabilitados.
-const PENDIENTES = ["Inicio", "Incidentes", "Reportes de mitigación", "Riesgos y KPIs", "Usuarios y roles", "Auditoría"];
-
-const ROL_TEXTO: Record<string, string> = { OPERATIVO: "Operativo", AUDITOR: "Auditor" };
+const PENDIENTES: { n: string; i: NombreIcono }[] = [
+  { n: "Inicio", i: "inicio" },
+  { n: "Incidentes", i: "alerta" },
+  { n: "Reportes de mitigación", i: "herramienta" },
+  { n: "Riesgos y KPIs", i: "grafico" },
+  { n: "Usuarios y roles", i: "usuarios" },
+  { n: "Auditoría", i: "historial" },
+];
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const sesion = await sesionActual();
@@ -20,28 +26,53 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     <div className="panel">
       <aside className="sidebar">
         <div className="marca">
-          <div className="marca-logo" aria-hidden="true">DL</div>
+          <Logo />
           <div>
             <div className="marca-nombre">DataLexIA</div>
-            <div className="marca-sub">Admin</div>
+            <div className="marca-sub">Privacy OPS · Admin</div>
           </div>
         </div>
         <nav className="nav">
-          {PENDIENTES.map((n) => (
-            <span key={n} className="deshabilitado" aria-disabled="true">{n}</span>
+          <div className="nav-titulo">Cumplimiento</div>
+          <a href="/panel/rat" aria-current="page">
+            <Icono nombre="documento" /> Registro de tratamientos
+          </a>
+          <a href="/panel/arco">
+            <Icono nombre="bandeja" /> Solicitudes ARCO+
+          </a>
+          <div className="nav-titulo">Próximamente</div>
+          {PENDIENTES.map(({ n, i }) => (
+            <span key={n} className="nav-item deshabilitado" aria-disabled="true">
+              <Icono nombre={i} /> {n}
+            </span>
           ))}
-          <a href="/panel/rat">Registro de tratamientos (RAT)</a>
-          <a href="/panel/arco">Solicitudes ARCO+</a>
         </nav>
-        <form action={cerrarSesion} className="sidebar-pie">
-          <button>Cerrar sesión</button>
-        </form>
+        <div className="sidebar-pie">
+          <div className="usuario-chip">
+            <div className="avatar" aria-hidden="true">AD</div>
+            <div>
+              <div className="usuario-nombre">Administrador</div>
+              <div className="usuario-rol">{sesion.rol}</div>
+            </div>
+          </div>
+          <form action={cerrarSesion}>
+            <button><Icono nombre="salir" /> Cerrar sesión</button>
+          </form>
+        </div>
       </aside>
       <div className="principal">
-        <div className="topbar">
-          <span className="sesion-rol">Sesión: {ROL_TEXTO[sesion.rol] ?? sesion.rol}</span>
-        </div>
-        {children}
+        <header className="topbar">
+          <div className="migas">
+            <span>Privacy OPS</span>
+            <Icono nombre="derecha" className="icono" />
+            <strong>Registro de tratamientos (RAT)</strong>
+          </div>
+          <div className="topbar-acciones">
+            <span className="badge badge-exito">Ley 21.719</span>
+            <div className="avatar" aria-hidden="true">AD</div>
+          </div>
+        </header>
+        <main className="contenido">{children}</main>
       </div>
     </div>
   );
