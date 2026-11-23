@@ -10,6 +10,7 @@
     "db:schema": "tsx --env-file=.env scripts/apply-sql.ts db/01-schema.sql",
     "db:triggers": "tsx --env-file=.env scripts/apply-triggers.ts",
     "db:seed": "tsx --env-file=.env scripts/apply-sql.ts db/02-seed.sql && tsx --env-file=.env scripts/seed-admin.ts",
+    "titulares:cargar": "tsx --env-file=.env scripts/cargar-titulares.ts",
     "db:setup": "npm run db:schema && npm run db:triggers && npm run db:seed && tsx --env-file=.env scripts/import-rat.ts"
   },
   "dependencies": {
@@ -21,6 +22,7 @@
     "react-dom": "19.1.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/bcryptjs": "^3.0.0",
     "@types/node": "^22.19.1",
     "@types/react": "^19.1.12",

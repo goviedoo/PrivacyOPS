@@ -2,7 +2,10 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { registrarAuditoria } from "../rat/audit";
 import { ErrorDominio } from "../rat/errors";
-import { ESTADO_ARCO_INICIAL } from "./dominios";
+import { ESTADO_ARCO_INICIAL, INACTIVIDAD_TOMA_MIN } from "./dominios";
+import { ESTADOS_CON_JUSTIFICATIVO, puedeTransicionar, siguientesEstados, type EstadoArco } from "./estados";
+
+const ESTADO_ARCO_TEXTO: Record<string, string> = { CERRADA: "cerrada", RECHAZADA: "rechazada" };
 import { calcularFechaLimite, plazoVencido } from "./plazo";
 import { normalizarRut } from "./rut";
 import { validarSolicitud, type EntradaSolicitud } from "./validacion";
@@ -10,22 +13,23 @@ import { validarSolicitud, type EntradaSolicitud } from "./validacion";
 type Db = PrismaClient;
 type Tx = Prisma.TransactionClient;
 
-const MENSAJE_CONFLICTO_RUT = "El RUT ya está registrado con otros datos; contacta al responsable del tratamiento";
 const MENSAJE_EN_USO = "La solicitud está siendo manipulada por otro administrador";
 
-// Titular identificado por RUT. Si ya existe, nombre y correo deben coincidir: un formulario público
-// no puede cambiar los datos de contacto de un titular conocido solo con su RUT.
-async function titularPorRut(tx: Tx, rut: string, nombre: string, correo: string) {
-  const existente = await tx.titulares.findUnique({ where: { rut } });
-  if (!existente) {
-    return tx.titulares.create({
-      data: { titulares_id: `TIT-${randomUUID().slice(0, 8)}`, rut, nombre_completo: nombre, correo_titular: correo },
-    });
-  }
+// HU-06 (acreditación implícita): el titular debe existir previamente en el sistema y el nombre y el correo
+// enviados deben coincidir con los registrados. Si no se cumple, la solicitud no se crea y el error es el mismo
+// para RUT desconocido y para datos que no coinciden: así el formulario no revela qué RUT está registrado.
+export const MENSAJE_NO_VERIFICADO = "No fue posible verificar los datos ingresados. Revísalos e inténtalo nuevamente.";
+
+const normalizarTexto = (s: string) => s.normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("es");
+
+async function titularVerificado(tx: Tx, rut: string, nombre: string, correo: string) {
+  const titular = await tx.titulares.findUnique({ where: { rut } });
   const coincide =
-    existente.nombre_completo.toLowerCase() === nombre.toLowerCase() && existente.correo_titular === correo;
-  if (!coincide) throw new ErrorDominio("VALIDACION", "Datos no válidos", { rut: MENSAJE_CONFLICTO_RUT });
-  return existente;
+    titular !== null &&
+    normalizarTexto(titular.nombre_completo) === normalizarTexto(nombre) &&
+    normalizarTexto(titular.correo_titular) === normalizarTexto(correo);
+  if (!coincide) throw new ErrorDominio("NO_VERIFICADO", MENSAJE_NO_VERIFICADO);
+  return titular;
 }
 
 // HU-02: el titular envía una solicitud. Nace en RECIBIDA con plazo máximo de 30 días desde la creación.
@@ -44,7 +48,7 @@ export async function crearSolicitudArco(db: Db, entrada: EntradaSolicitud, ahor
   for (let intento = 1; ; intento++) {
     try {
       const s = await db.$transaction(async (tx) => {
-        const titular = await titularPorRut(tx, rut, nombre, correo);
+        const titular = await titularVerificado(tx, rut, nombre, correo);
         return tx.solicitud_arco.create({
           data: {
             solicitud_arco_id: `ARCO-${randomUUID().slice(0, 8)}`,
@@ -77,17 +81,43 @@ export async function crearSolicitudArco(db: Db, entrada: EntradaSolicitud, ahor
 // administradores no la tomen a la vez. Si ya la tiene el mismo usuario, la operación es idempotente.
 export async function tomarSolicitud(db: Db, solicitudId: string, usuarioId: string, ahora: Date = new Date()) {
   return db.$transaction(async (tx) => {
-    const r = await tx.solicitud_arco.updateMany({
+    const previa = await tx.solicitud_arco.findUnique({ where: { solicitud_arco_id: solicitudId } });
+    if (!previa) throw new ErrorDominio("NO_ENCONTRADO", "Solicitud no encontrada");
+    if (siguientesEstados(previa.estado_arco_id).length === 0 && !previa.activo) {
+      throw new ErrorDominio("CONFLICTO", `La solicitud está ${ESTADO_ARCO_TEXTO[previa.estado_arco_id] ?? previa.estado_arco_id.toLowerCase()} y no se puede tomar`);
+    }
+    let r = await tx.solicitud_arco.updateMany({
       where: { solicitud_arco_id: solicitudId, activo: false },
       data: { activo: true, usuario_activo_id: usuarioId },
     });
-    const s = await tx.solicitud_arco.findUnique({ where: { solicitud_arco_id: solicitudId } });
-    if (!s) throw new ErrorDominio("NO_ENCONTRADO", "Solicitud no encontrada");
-    if (r.count === 0 && s.usuario_activo_id !== usuarioId) throw new ErrorDominio("CONFLICTO", MENSAJE_EN_USO);
-    if (r.count === 1) {
-      await tx.historial_solicitud_arco.create({ data: { solicitud_arco_id: solicitudId, usuario_id: usuarioId } });
-      await registrarAuditoria(tx, { usuarioId, accion: `TOMAR ${solicitudId}` });
+    let relevo: string | null = null;
+    if (r.count === 0) {
+      const actual = await tx.solicitud_arco.findUnique({ where: { solicitud_arco_id: solicitudId } });
+      if (!actual) throw new ErrorDominio("NO_ENCONTRADO", "Solicitud no encontrada");
+      if (actual.usuario_activo_id === usuarioId) {
+        return { ...actual, plazo_vencido: plazoVencido(actual.fecha_hora_limite, ahora) };
+      }
+      // Toma inactiva: el administrador que la tenía no ha actuado en INACTIVIDAD_TOMA_MIN minutos.
+      const ultima = await tx.historial_solicitud_arco.findFirst({
+        where: { solicitud_arco_id: solicitudId },
+        orderBy: { fecha_hora: "desc" },
+      });
+      const inactiva = !ultima || ultima.fecha_hora.getTime() < ahora.getTime() - INACTIVIDAD_TOMA_MIN * 60_000;
+      if (!actual.activo || !inactiva || !actual.usuario_activo_id) throw new ErrorDominio("CONFLICTO", MENSAJE_EN_USO);
+      // Relevo condicionado al titular anterior: si otro lo tomó antes, esta escritura no cuenta.
+      r = await tx.solicitud_arco.updateMany({
+        where: { solicitud_arco_id: solicitudId, activo: true, usuario_activo_id: actual.usuario_activo_id },
+        data: { usuario_activo_id: usuarioId },
+      });
+      if (r.count === 0) throw new ErrorDominio("CONFLICTO", MENSAJE_EN_USO);
+      relevo = actual.usuario_activo_id;
     }
+    const s = await tx.solicitud_arco.findUniqueOrThrow({ where: { solicitud_arco_id: solicitudId } });
+    await tx.historial_solicitud_arco.create({ data: { solicitud_arco_id: solicitudId, usuario_id: usuarioId } });
+    await registrarAuditoria(tx, {
+      usuarioId,
+      accion: relevo ? `TOMAR ${solicitudId} (relevo por inactividad de ${relevo})` : `TOMAR ${solicitudId}`,
+    });
     return { ...s, plazo_vencido: plazoVencido(s.fecha_hora_limite, ahora) };
   });
 }
@@ -106,5 +136,46 @@ export async function liberarSolicitud(db: Db, solicitudId: string, usuarioId: s
     const s = await tx.solicitud_arco.findUnique({ where: { solicitud_arco_id: solicitudId } });
     if (!s) throw new ErrorDominio("NO_ENCONTRADO", "Solicitud no encontrada");
     throw new ErrorDominio("CONFLICTO", s.activo ? MENSAJE_EN_USO : "La solicitud no está tomada");
+  });
+}
+
+// Cambio de estado: sólo quien tiene la solicitud tomada (activo) puede cambiarla.
+// Valida la transición (estados.ts) y el justificativo para Cerrada/Rechazada.
+export async function cambiarEstadoArco(
+  db: Db,
+  solicitudId: string,
+  a: string,
+  justificativo: string | null,
+  usuarioId: string,
+) {
+  return db.$transaction(async (tx) => {
+    const s = await tx.solicitud_arco.findUnique({ where: { solicitud_arco_id: solicitudId } });
+    if (!s) throw new ErrorDominio("NO_ENCONTRADO", "Solicitud no encontrada");
+    if (!s.activo || s.usuario_activo_id !== usuarioId) {
+      throw new ErrorDominio("CONFLICTO", "Debes tomar la solicitud antes de cambiar su estado");
+    }
+    if (!puedeTransicionar(s.estado_arco_id, a)) {
+      throw new ErrorDominio("CONFLICTO", `No se puede pasar de ${s.estado_arco_id} a ${a}`);
+    }
+    const texto = justificativo?.trim() || null;
+    if (ESTADOS_CON_JUSTIFICATIVO.includes(a as EstadoArco) && !texto) {
+      throw new ErrorDominio("VALIDACION", "Datos no válidos", { justificativo: "Obligatorio para este estado" });
+    }
+    // Un estado terminal (sin transiciones posteriores) libera la solicitud: no debe quedar "En gestión".
+    const terminal = siguientesEstados(a).length === 0;
+    const actualizada = await tx.solicitud_arco.update({
+      where: { solicitud_arco_id: solicitudId },
+      data: {
+        estado_arco_id: a,
+        justificativo: texto ?? s.justificativo,
+        ...(terminal && { activo: false, usuario_activo_id: null }),
+      },
+    });
+    await tx.historial_solicitud_arco.create({ data: { solicitud_arco_id: solicitudId, usuario_id: usuarioId } });
+    // DB-01: el motivo (justificativo nuevo) va en la auditoría, recortado a 500 caracteres.
+    const detalle = texto ? `: ${texto.slice(0, 500)}` : "";
+    await registrarAuditoria(tx, { usuarioId, accion: `ESTADO ${solicitudId} ${s.estado_arco_id} -> ${a}${detalle}` });
+    if (terminal) await registrarAuditoria(tx, { usuarioId, accion: `LIBERAR ${solicitudId}` });
+    return actualizada;
   });
 }

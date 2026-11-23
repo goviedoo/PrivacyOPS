@@ -7,7 +7,7 @@ export const json = (body: unknown, status = 200) => NextResponse.json(body, { s
 export function errorDominio(e: unknown): NextResponse {
   if (!(e instanceof ErrorDominio)) throw e;
   const status =
-    e.codigo === "NO_ENCONTRADO" ? 404 : e.codigo === "VALIDACION" || e.codigo === "MOTIVO_REQUERIDO" ? 422 : 409;
+    e.codigo === "NO_ENCONTRADO" ? 404 : e.codigo === "VALIDACION" || e.codigo === "MOTIVO_REQUERIDO" || e.codigo === "NO_VERIFICADO" ? 422 : 409;
   const errors = e.errores ?? (e.codigo === "MOTIVO_REQUERIDO" ? { motivo: e.message } : undefined);
   return json({ error: e.message, ...(errors && { errors }) }, status);
 }
@@ -20,4 +20,49 @@ export async function leerBody(req: Request): Promise<Record<string, unknown> | 
   } catch {
     return null;
   }
+}
+
+// SEC-05: como leerBody, pero con límite de tamaño. Responde 413 si content-length (o el texto leído)
+// supera 64 KB. Usado en arco y login; las rutas RAT siguen con leerBody.
+export const LIMITE_BODY_BYTES = 64 * 1024;
+
+export type LecturaBody = { body: Record<string, unknown> | null } | { respuesta: NextResponse };
+
+export async function leerBodyAcotado(req: Request): Promise<LecturaBody> {
+  const declarado = Number(req.headers.get("content-length") ?? 0);
+  if (declarado > LIMITE_BODY_BYTES) return { respuesta: json({ error: "Cuerpo demasiado grande" }, 413) };
+  // Lectura en streaming: se corta al superar el límite (un body chunked no se almacena entero).
+  const bytes = await leerHastaLimite(req);
+  if (!bytes) return { respuesta: json({ error: "Cuerpo demasiado grande" }, 413) };
+  try {
+    const b = JSON.parse(new TextDecoder().decode(bytes));
+    return { body: b && typeof b === "object" && !Array.isArray(b) ? (b as Record<string, unknown>) : null };
+  } catch {
+    return { body: null };
+  }
+}
+
+// Devuelve los bytes del body o null si supera LIMITE_BODY_BYTES (cancela la lectura al superarlo).
+async function leerHastaLimite(req: Request): Promise<Uint8Array | null> {
+  if (!req.body) return new Uint8Array();
+  const lector = req.body.getReader();
+  const trozos: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await lector.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > LIMITE_BODY_BYTES) {
+      await lector.cancel();
+      return null;
+    }
+    trozos.push(value);
+  }
+  const out = new Uint8Array(total);
+  let pos = 0;
+  for (const t of trozos) {
+    out.set(t, pos);
+    pos += t.byteLength;
+  }
+  return out;
 }

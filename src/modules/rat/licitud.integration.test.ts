@@ -45,7 +45,7 @@ async function error(p: Promise<unknown>): Promise<ErrorDominio> {
 beforeAll(async () => {
   await db.usuario_administrador.upsert({
     where: { correo_electronico: "test@rat.local" },
-    create: { usuario_id: USUARIO, correo_electronico: "test@rat.local", tipo_rol: "ADMIN", password_hash: "x" },
+    create: { usuario_id: USUARIO, correo_electronico: "test@rat.local", tipo_rol: "OPERATIVO", password_hash: "x" },
     update: {},
   });
 });

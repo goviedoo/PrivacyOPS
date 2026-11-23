@@ -32,7 +32,9 @@ export function validarSolicitud(e: EntradaSolicitud): Record<string, string> {
 
   if (!(SOLI_TIPO as readonly string[]).includes(texto(e.soli_tipo))) errores.soli_tipo = "Selecciona un tipo de solicitud";
 
-  if (!texto(e.descripcion)) errores.descripcion = "Obligatorio";
+  const descripcion = texto(e.descripcion);
+  if (!descripcion) errores.descripcion = "Obligatorio";
+  else if (descripcion.length > 5000) errores.descripcion = "Máximo 5000 caracteres";
 
   if (e.politica_aceptada !== true) errores.politica_aceptada = "Debes aceptar la política de privacidad";
 

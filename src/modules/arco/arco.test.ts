@@ -78,6 +78,11 @@ describe("validación de la solicitud (HU-02)", () => {
     );
   });
 
+  it("descripción: máximo 5000 caracteres", () => {
+    expect(validarSolicitud({ ...valida(), descripcion: "a".repeat(5000) })).toEqual({});
+    expect(validarSolicitud({ ...valida(), descripcion: "a".repeat(5001) }).descripcion).toBe("Máximo 5000 caracteres");
+  });
+
   it("exige la aceptación de la política como true explícito", () => {
     expect(validarSolicitud({ ...valida(), politica_aceptada: "sí" }).politica_aceptada).toBeDefined();
   });

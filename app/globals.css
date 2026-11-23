@@ -41,29 +41,31 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .login { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 16px; }
 .login-tarjeta { width: 100%; max-width: 420px; background: #fff; border: 1px solid var(--borde); border-radius: var(--radio-tarjeta); box-shadow: var(--sombra); padding: 36px 40px; }
 .login-tarjeta h1 { margin: 28px 0 4px; }
+.login-tarjeta .muted { margin: 0 0 20px; }
 .login-separador { border-top: 1px solid var(--borde); margin: 20px 0 14px; }
 .login-pie { text-align: center; font-size: 12px; color: var(--texto-2); margin: 0; }
 .login-estado { margin-top: 16px; }
-.login-copia { margin-top: 40px; font-size: 12px; color: var(--texto-2); }
+.login-copia { margin-top: 40px; font-size: 12px; color: var(--texto-2); text-wrap: balance; }
 .etiqueta-pill { display: inline-block; margin-top: 12px; }
 .centrado { text-align: center; }
 
 /* Marca */
 .marca { display: flex; align-items: center; gap: 12px; }
-.marca-logo { width: 46px; height: 46px; border-radius: 12px; background: var(--azul-accion); flex: 0 0 46px; }
+.marca-logo { width: 46px; height: 46px; border-radius: 12px; background: var(--azul-accion); color: #fff; flex: 0 0 46px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; letter-spacing: 0.02em; }
+.sesion-rol { font-size: 13px; font-weight: 600; color: var(--texto-2); }
 .marca-nombre { font-size: 20px; font-weight: 700; line-height: 1.1; }
 .marca-sub { font-size: 12px; font-weight: 600; color: var(--azul-accion); }
 
 /* Panel */
 .panel { display: flex; min-height: 100vh; }
 .sidebar { position: fixed; top: 0; bottom: 0; left: 0; width: 260px; padding: 24px 16px; display: flex; flex-direction: column; background: var(--azul-profundo); color: #fff; }
-.sidebar .marca-logo { background: #fff; }
+.sidebar .marca-logo { background: #fff; color: var(--azul-profundo); }
 .sidebar .marca-sub { color: #cfe0ee; }
 .nav { margin-top: 32px; display: flex; flex-direction: column; gap: 4px; }
 .nav a, .nav span { display: block; padding: 10px 14px; border-radius: var(--radio-control); color: #fff; text-decoration: none; font-weight: 500; }
 .nav a:hover { background: var(--azul-activo); }
 .nav [aria-current="page"] { background: var(--azul-activo); font-weight: 600; }
-.nav .deshabilitado { opacity: 0.5; cursor: default; }
+.nav .deshabilitado { color: #cfe0ee; cursor: default; }
 .sidebar-pie { margin-top: auto; border-top: 1px solid rgba(255, 255, 255, 0.15); padding-top: 12px; }
 .sidebar-pie button { width: 100%; padding: 10px 14px; background: none; border: 0; color: #fff; font: inherit; font-weight: 500; text-align: left; cursor: pointer; border-radius: var(--radio-control); }
 .sidebar-pie button:hover { background: var(--azul-activo); }
@@ -86,6 +88,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .btn-pill { border-radius: 999px; }
 .btn-bloque { display: flex; width: 100%; }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.btn-peligro:disabled { opacity: 1; color: #a6505c; border-color: #a6505c; }
 .acciones { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
 
 /* Formularios */
@@ -139,14 +142,71 @@ label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
 .badge-alerta { background: var(--alerta-bg); color: var(--alerta-fg); }
 .badge-peligro { background: var(--peligro-bg); color: var(--peligro); }
 
+/* Solicitudes ARCO: ficha de datos y acción de toma */
+.rejilla-arco { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.ficha { display: grid; grid-template-columns: max-content 1fr; gap: 10px 20px; margin: 0; }
+.ficha dt { color: var(--texto-2); font-size: 13px; }
+.ficha dd { margin: 0; font-weight: 600; min-width: 0; }
+.ficha .valor-largo { overflow-wrap: anywhere; }
+.subtitulo { font-size: 14px; font-weight: 700; margin: 18px 0 6px; }
+.texto-solicitud { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.accion-solicitud { display: grid; gap: 10px; justify-items: start; }
+
 /* Tabla */
+/* Scroll horizontal visible: sombras de borde que indican que hay columnas fuera de vista. */
+.tabla-contenedor {
+  overflow-x: auto;
+  max-width: 100%;
+  background:
+    linear-gradient(to right, #fff 30%, rgba(255, 255, 255, 0)) left / 24px 100% no-repeat local,
+    linear-gradient(to left, #fff 30%, rgba(255, 255, 255, 0)) right / 24px 100% no-repeat local,
+    linear-gradient(to right, rgba(14, 40, 66, 0.18), rgba(14, 40, 66, 0)) left / 10px 100% no-repeat scroll,
+    linear-gradient(to left, rgba(14, 40, 66, 0.18), rgba(14, 40, 66, 0)) right / 10px 100% no-repeat scroll;
+  background-color: #fff;
+}
+.pista-scroll { display: none; }
 .tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
 .tabla th { padding: 10px 12px; text-align: left; font-weight: 600; background: var(--neutro); }
 .tabla td { padding: 12px; border-bottom: 1px solid var(--borde); vertical-align: middle; }
 .tabla a { font-weight: 600; text-decoration: none; }
 
 @media (max-width: 900px) {
-  .sidebar { position: static; width: auto; }
+  .panel { flex-direction: column; }
+  .sidebar { position: static; width: 100%; padding: 14px 16px; }
+  .sidebar .nav { margin-top: 12px; flex-direction: row; flex-wrap: wrap; gap: 6px; }
+  .sidebar .nav a { padding: 8px 12px; }
+  .sidebar .nav .deshabilitado { display: none; } /* En móvil sólo los módulos con ruta */
+  .sidebar-pie { margin-top: 10px; }
   .principal { margin-left: 0; padding: 20px; }
+  .pista-scroll { display: block; }
   .rejilla { grid-template-columns: 1fr; }
+  .rejilla-arco { grid-template-columns: 1fr; }
+}
+
+/* Solicitudes ARCO: cambio de estado */
+.bloque-estado { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--borde); }
+.formulario-estado { display: grid; gap: 12px; max-width: 520px; }
+.formulario-estado select, .formulario-estado textarea { width: 100%; }
+.formulario-estado .btn { justify-self: start; }
+
+/* Solicitudes ARCO: detalle según mockup (pág. 8) */
+.encabezado-arco { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+.detalle-arco { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.detalle-arco > .tarjeta { min-width: 0; max-width: 100%; }
+.ficha-amplia { grid-template-columns: max-content 1fr; }
+.flujo { list-style: none; margin: 0 0 16px; padding: 0; position: relative; }
+.paso-flujo { position: relative; display: flex; gap: 12px; padding: 0 0 16px 0; }
+.paso-flujo:not(:last-child)::before { content: ""; position: absolute; left: 6px; top: 16px; bottom: 0; width: 2px; background: var(--borde); }
+.paso-flujo .punto { flex: none; width: 14px; height: 14px; margin-top: 3px; border-radius: 50%; border: 2px solid var(--borde); background: #fff; }
+.paso-flujo.hecho .punto { background: var(--azul-accion); border-color: var(--azul-accion); }
+.paso-flujo.actual .punto { border-color: var(--azul-accion); box-shadow: 0 0 0 4px var(--info-bg); }
+.paso-texto { display: flex; flex-direction: column; }
+.paso-texto .muted { font-size: 12px; }
+.acciones-arco { display: grid; gap: 12px; }
+.botones-arco { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 900px) {
+  .detalle-arco { grid-template-columns: minmax(0, 1fr); }
+  .ficha, .ficha-amplia { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .ficha dt { margin-top: 10px; }
+  .ficha dt:first-child { margin-top: 0; }
 }

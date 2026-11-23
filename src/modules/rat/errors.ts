@@ -4,7 +4,8 @@ export type CodigoDominio =
   | "MOTIVO_REQUERIDO"
   | "NO_EDITABLE"
   | "NO_ENCONTRADO"
-  | "CONFLICTO";
+  | "CONFLICTO"
+  | "NO_VERIFICADO";
 
 // Error de dominio: la capa HTTP lo mapea (422 validación/motivo, 409 transición/conflicto, 404 no encontrado).
 export class ErrorDominio extends Error {

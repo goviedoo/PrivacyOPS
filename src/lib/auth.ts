@@ -16,10 +16,15 @@ function clave() {
   return new TextEncoder().encode(s);
 }
 
-// shortcut: sin límite de intentos y sin tiempo constante (sin usuario no se compara hash), cuando haya exposición pública: rate limit y hash dummy.
+// SEC-03: hash bcrypt (coste 12, igual que scripts/seed-admin.ts) de una contraseña descartable.
+// Se compara siempre, exista o no el correo, para que el tiempo de respuesta no revele qué correos existen.
+const HASH_FICTICIO = "$2b$12$e8.PaTKuHkHMlmBiq5Fe6.Fd/pYaydpcT.n7XHwZCDqnJHpjpV4gy";
+
+// Nota: sin límite de intentos por ahora (no hay rate limit en la app).
 export async function autenticar(db: PrismaClient, email: string, password: string) {
   const u = await db.usuario_administrador.findUnique({ where: { correo_electronico: email } });
-  if (!u || !(await compare(password, u.password_hash))) return null;
+  const coincide = await compare(password, u?.password_hash ?? HASH_FICTICIO);
+  if (!u || !coincide) return null;
   return u;
 }
 

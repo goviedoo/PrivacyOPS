@@ -54,7 +54,7 @@ const base = () => ({
 beforeAll(async () => {
   await db.usuario_administrador.upsert({
     where: { correo_electronico: CORREO },
-    create: { usuario_id: "USR-API", correo_electronico: CORREO, tipo_rol: "ADMIN", password_hash: await hash(PASSWORD, 4) },
+    create: { usuario_id: "USR-API", correo_electronico: CORREO, tipo_rol: "OPERATIVO", password_hash: await hash(PASSWORD, 4) },
     update: {},
   });
 });
@@ -74,7 +74,7 @@ describe("API v1 (handlers contra MySQL real)", () => {
     const ok = await call(login)(req("/api/v1/auth/login", "POST", { email: CORREO, password: PASSWORD }, ""), sinCtx);
     expect(ok.status).toBe(200);
     const cuerpo = await ok.json();
-    expect(cuerpo).toEqual({ id: "USR-API", email: CORREO, rol: "ADMIN" });
+    expect(cuerpo).toEqual({ id: "USR-API", email: CORREO, rol: "OPERATIVO" });
     cookie = (ok.headers.get("set-cookie") ?? "").split(";")[0];
     expect(cookie).toMatch(/^rat_session=/);
   });

@@ -24,7 +24,7 @@ const postPublico = (b: unknown) =>
   }));
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 const conSesionDe = async (usuario: string) => {
-  const token = await crearToken({ usuarioId: usuario, rol: "ADMIN" });
+  const token = await crearToken({ usuarioId: usuario, rol: "OPERATIVO" });
   return { cookie: `${COOKIE}=${token}` };
 };
 const pedido = (cookie: string | undefined, method: string) =>
@@ -33,7 +33,7 @@ const pedido = (cookie: string | undefined, method: string) =>
 beforeAll(async () => {
   await db.usuario_administrador.upsert({
     where: { correo_electronico: "arco-api@rat.local" },
-    create: { usuario_id: ADMIN, correo_electronico: "arco-api@rat.local", tipo_rol: "ADMIN", password_hash: "x" },
+    create: { usuario_id: ADMIN, correo_electronico: "arco-api@rat.local", tipo_rol: "OPERATIVO", password_hash: "x" },
     update: {},
   });
 });
@@ -43,6 +43,8 @@ beforeEach(async () => {
   await db.historial_solicitud_arco.deleteMany();
   await db.solicitud_arco.deleteMany();
   await db.titulares.deleteMany();
+  // HU-06: el titular debe estar cargado previamente en el sistema.
+  await db.titulares.create({ data: { titulares_id: "TIT-API", rut: "12345678-5", nombre_completo: "Ana Pérez Soto", correo_titular: "ana@ejemplo.cl" } });
 });
 
 afterAll(() => db.$disconnect());
@@ -68,6 +70,25 @@ describe("API ARCO", () => {
     expect((await postPublico("{no-json")).status).toBe(400);
   });
 
+  // HU-06 / SEC-02: datos que no coinciden con el titular cargado, o RUT desconocido: 422 genérico,
+  // sin claves por campo y con el mismo mensaje en ambos casos.
+  it("POST público con datos que no coinciden responde 422 genérico, igual que un RUT desconocido", async () => {
+    const noCoincide = await postPublico({ ...body(), nombre_completo: "Otra Persona Distinta", correo_titular: "otra@ejemplo.cl" });
+    const desconocido = await postPublico({ ...body(), rut: "11.111.111-1", nombre_completo: "Persona Sin Carga" });
+    expect(noCoincide.status).toBe(422);
+    expect(desconocido.status).toBe(422);
+    const [jn, jd] = [await noCoincide.json(), await desconocido.json()];
+    expect(jn).toEqual(jd);
+    expect(jn).not.toHaveProperty("errors");
+    expect(await db.solicitud_arco.count()).toBe(0);
+  });
+
+  // SEC-05: body mayor a 64 KB se rechaza con 413 (no 500).
+  it("POST público con body de 100 KB responde 413", async () => {
+    const r = await postPublico({ ...body(), descripcion: "a".repeat(100 * 1024) });
+    expect(r.status).toBe(413);
+  });
+
   it("tomar y liberar exigen sesión (401)", async () => {
     const id = (await (await postPublico(body())).json()).solicitud_arco_id as string;
     expect((await tomarRoute(pedido(undefined, "POST"), ctx(id))).status).toBe(401);
@@ -79,12 +100,26 @@ describe("API ARCO", () => {
     const otro = await conSesionDe("USR-OTRO");
     await db.usuario_administrador.upsert({
       where: { correo_electronico: "otro-api@rat.local" },
-      create: { usuario_id: "USR-OTRO", correo_electronico: "otro-api@rat.local", tipo_rol: "ADMIN", password_hash: "x" },
+      create: { usuario_id: "USR-OTRO", correo_electronico: "otro-api@rat.local", tipo_rol: "OPERATIVO", password_hash: "x" },
       update: {},
     });
 
     expect((await tomarRoute(pedido((await conSesionDe(ADMIN)).cookie, "POST"), ctx(id))).status).toBe(200);
     expect((await tomarRoute(pedido(otro.cookie, "POST"), ctx(id))).status).toBe(409);
+  });
+
+  it("AUDITOR puede consultar pero no tomar ni liberar (403)", async () => {
+    const id = (await (await postPublico(body())).json()).solicitud_arco_id as string;
+    await db.usuario_administrador.upsert({
+      where: { correo_electronico: "auditor-api@rat.local" },
+      create: { usuario_id: "USR-AUDITOR-API", correo_electronico: "auditor-api@rat.local", tipo_rol: "AUDITOR", password_hash: "x" },
+      update: {},
+    });
+    const token = await crearToken({ usuarioId: "USR-AUDITOR-API", rol: "AUDITOR" });
+    const c = `${COOKIE}=${token}`;
+    expect((await tomarRoute(pedido(c, "POST"), ctx(id))).status).toBe(403);
+    expect((await liberarRoute(pedido(c, "DELETE"), ctx(id))).status).toBe(403);
+    expect((await db.solicitud_arco.findUniqueOrThrow({ where: { solicitud_arco_id: id } })).activo).toBe(false);
   });
 
   it("solicitud inexistente: 404", async () => {

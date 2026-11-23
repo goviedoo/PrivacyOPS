@@ -9,15 +9,18 @@ async function cerrarSesion() {
 }
 
 // Módulos del MVP aún sin ruta: se muestran deshabilitados.
-const PENDIENTES = ["Inicio", "Solicitudes ARCO+", "Incidentes", "Reportes de mitigación", "Riesgos y KPIs", "Usuarios y roles", "Auditoría"];
+const PENDIENTES = ["Inicio", "Incidentes", "Reportes de mitigación", "Riesgos y KPIs", "Usuarios y roles", "Auditoría"];
+
+const ROL_TEXTO: Record<string, string> = { OPERATIVO: "Operativo", AUDITOR: "Auditor" };
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
-  if (!(await sesionActual())) redirect("/login");
+  const sesion = await sesionActual();
+  if (!sesion) redirect("/login");
   return (
     <div className="panel">
       <aside className="sidebar">
         <div className="marca">
-          <div className="marca-logo" aria-hidden="true" />
+          <div className="marca-logo" aria-hidden="true">DL</div>
           <div>
             <div className="marca-nombre">DataLexIA</div>
             <div className="marca-sub">Admin</div>
@@ -27,14 +30,17 @@ export default async function PanelLayout({ children }: { children: React.ReactN
           {PENDIENTES.map((n) => (
             <span key={n} className="deshabilitado" aria-disabled="true">{n}</span>
           ))}
-          <a href="/panel/rat" aria-current="page">Registro de tratamientos (RAT)</a>
+          <a href="/panel/rat">Registro de tratamientos (RAT)</a>
+          <a href="/panel/arco">Solicitudes ARCO+</a>
         </nav>
         <form action={cerrarSesion} className="sidebar-pie">
           <button>Cerrar sesión</button>
         </form>
       </aside>
       <div className="principal">
-        <div className="topbar"><div className="avatar" aria-hidden="true" /></div>
+        <div className="topbar">
+          <span className="sesion-rol">Sesión: {ROL_TEXTO[sesion.rol] ?? sesion.rol}</span>
+        </div>
         {children}
       </div>
     </div>
