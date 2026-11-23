@@ -4,6 +4,7 @@ import { actualizarRat, cambiarEstado, confirmarBase, crearRat, listarRat, obten
 import { ErrorDominio } from "./errors";
 import { ESTADO } from "./dominios";
 import { errorDominio } from "@/lib/api";
+import { vaciarAuditoriaDePrueba } from "../../../tests/helpers/auditoria-prueba";
 
 // Corre contra MySQL real (base rat_test, reconstruida por tests/global-setup.ts). Limpia sólo tablas RAT.
 const db = new PrismaClient();
@@ -67,7 +68,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await db.auditoria.deleteMany();
+  await vaciarAuditoriaDePrueba();
   await db.tratamiento.deleteMany(); // cascada: subtablas de licitud y terceros
   await db.referencia_evidencia.deleteMany();
 });

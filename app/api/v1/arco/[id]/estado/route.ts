@@ -1,18 +1,16 @@
 import { prisma } from "@/lib/prisma";
-import { conSesion } from "@/lib/auth";
-import { errorDominio, json, leerBodyAcotado } from "@/lib/api";
+import { conPermiso } from "@/modules/usuarios/permisos";
+import { errorDominio, errorValidacion, json, leerBodyOError } from "@/lib/api";
 import { cambiarEstadoArco } from "@/modules/arco/service";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-// PATCH: cambia el estado de la solicitud. Sólo OPERATIVO y sólo quien la tiene tomada.
-export const PATCH = conSesion<Ctx>(async (req, sesion, { params }) => {
-  if (sesion.rol !== "OPERATIVO") return json({ error: "Sin permiso para gestionar solicitudes ARCO" }, 403);
-  const lectura = await leerBodyAcotado(req);
+// PATCH: cambia el estado. Exige gestionar ARCO (HU-05) y que la solicitud la tenga tomada quien llama.
+export const PATCH = conPermiso<Ctx>("arco", "gestionar", async (req, sesion, { params }) => {
+  const lectura = await leerBodyOError(req);
   if ("respuesta" in lectura) return lectura.respuesta;
   const body = lectura.body;
-  if (!body) return json({ error: "JSON inválido" }, 400);
-  if (typeof body.a !== "string") return json({ error: "Datos no válidos", errors: { a: "Obligatorio" } }, 422);
+  if (typeof body.a !== "string") return errorValidacion({ a: "Obligatorio" });
   try {
     const s = await cambiarEstadoArco(
       prisma,

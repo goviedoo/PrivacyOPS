@@ -15,11 +15,19 @@ model area_propietaria {
   tratamiento    tratamiento[]
 }
 
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// Inmutable por triggers (src/lib/db-triggers.ts): no se actualiza ni se borra.
 model auditoria {
   auditoria_id          String                @id @db.VarChar(60)
   usuario_id            String                @db.VarChar(30)
   fecha_hora            DateTime              @default(now())
   accion                String                @db.Text
+  entidad               String?               @db.VarChar(60)
+  entidad_id            String?               @db.VarChar(60)
+  resultado             String                @default("EXITO") @db.VarChar(20)
+  origen                String                @default("WEB") @db.VarChar(20)
+  valor_anterior        String?               @db.Text
+  valor_nuevo           String?               @db.Text
   usuario_administrador usuario_administrador @relation(fields: [usuario_id], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_auditoria_usuario")
 
   @@index([usuario_id], map: "fk_auditoria_usuario")
@@ -500,6 +508,13 @@ model usuario_administrador {
   tipo_rol                   String                       @db.VarChar(30)
   correo_electronico         String                       @unique(map: "correo_electronico") @db.VarChar(255)
   password_hash              String                       @db.VarChar(255)
+  nombre                     String                       @default("") @db.VarChar(120)
+  telefono                   String?                      @db.VarChar(30)
+  activo                     Boolean                      @default(true)
+  ultimo_acceso              DateTime?
+  version_sesion             Int                          @default(0)
+  intentos_fallidos          Int                          @default(0)
+  bloqueado_hasta            DateTime?
   solicitud_arco_activas     solicitud_arco[]
   auditoria                  auditoria[]
   historial_rol              historial_rol[]

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { COOKIE, crearToken } from "../src/lib/auth";
 import { POST as crearRoute } from "../app/api/v1/arco/route";
 import { DELETE as liberarRoute, POST as tomarRoute } from "../app/api/v1/arco/[id]/activo/route";
+import { vaciarAuditoriaDePrueba } from "./helpers/auditoria-prueba";
 
 // Handlers llamados directamente contra rat_test (reconstruida por global-setup.ts).
 const db = new PrismaClient();
@@ -24,7 +25,7 @@ const postPublico = (b: unknown) =>
   }));
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 const conSesionDe = async (usuario: string) => {
-  const token = await crearToken({ usuarioId: usuario, rol: "OPERATIVO" });
+  const token = await crearToken({ usuarioId: usuario, version: 0 });
   return { cookie: `${COOKIE}=${token}` };
 };
 const pedido = (cookie: string | undefined, method: string) =>
@@ -39,7 +40,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await db.auditoria.deleteMany();
+  await vaciarAuditoriaDePrueba();
   await db.historial_solicitud_arco.deleteMany();
   await db.solicitud_arco.deleteMany();
   await db.titulares.deleteMany();
@@ -115,7 +116,7 @@ describe("API ARCO", () => {
       create: { usuario_id: "USR-AUDITOR-API", correo_electronico: "auditor-api@rat.local", tipo_rol: "AUDITOR", password_hash: "x" },
       update: {},
     });
-    const token = await crearToken({ usuarioId: "USR-AUDITOR-API", rol: "AUDITOR" });
+    const token = await crearToken({ usuarioId: "USR-AUDITOR-API", version: 0 });
     const c = `${COOKIE}=${token}`;
     expect((await tomarRoute(pedido(c, "POST"), ctx(id))).status).toBe(403);
     expect((await liberarRoute(pedido(c, "DELETE"), ctx(id))).status).toBe(403);

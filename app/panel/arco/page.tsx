@@ -1,9 +1,16 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { sesionActual } from "@/lib/auth";
+import { paginaDenegada } from "@/modules/usuarios/permisos";
+import { AccesoDenegado } from "../_components/acceso-denegado";
 import { listarSolicitudesArco } from "@/modules/arco/consultas";
-import { ESTADO_ARCO, formatoFecha, textoPlazo } from "./_components/formato";
+import { ESTADO_ARCO } from "./_components/formato";
+import { fechaCorta } from "../_components/fecha";
+import { EstadoVacio } from "../_components/estado";
+import { PlazoBadge } from "../_components/insignias";
 
 export default async function ListaArco() {
+  if (await paginaDenegada(await sesionActual(), "arco", "consultar")) return <AccesoDenegado />;
   const ahora = new Date();
   const solicitudes = await listarSolicitudesArco(prisma, ahora);
   const vencidas = solicitudes.filter((s) => s.plazo_vencido).length;
@@ -21,7 +28,7 @@ export default async function ListaArco() {
           </div>
         </div>
         {solicitudes.length === 0 ? (
-          <p className="muted">No hay solicitudes ARCO registradas.</p>
+          <EstadoVacio icono="bandeja">No hay solicitudes ARCO registradas.</EstadoVacio>
         ) : (
           <>
           <p className="muted pista-scroll">Desliza la tabla horizontalmente para ver todas las columnas.</p>
@@ -29,13 +36,13 @@ export default async function ListaArco() {
           <table className="tabla">
             <thead>
               <tr>
-                <th>Caso</th>
-                <th>Derecho</th>
-                <th>Estado</th>
-                <th>Recibida</th>
-                <th>Plazo</th>
-                <th>Gestión</th>
-                <th>Acciones</th>
+                <th scope="col">Caso</th>
+                <th scope="col">Derecho</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Recibida</th>
+                <th scope="col">Plazo</th>
+                <th scope="col">Gestión</th>
+                <th scope="col">Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -46,11 +53,9 @@ export default async function ListaArco() {
                   </td>
                   <td>{s.soli_tipo}</td>
                   <td><span className="badge">{ESTADO_ARCO[s.estado_arco_id] ?? s.estado_arco_id}</span></td>
-                  <td>{formatoFecha(s.fecha_hora_creacion)}</td>
+                  <td>{fechaCorta(s.fecha_hora_creacion)}</td>
                   <td>
-                    <span className={s.estado_arco_id === "CERRADA" ? "badge" : s.plazo_vencido ? "badge badge-peligro" : "badge badge-exito"}>
-                      {textoPlazo(s.fecha_hora_limite, s.plazo_vencido, ahora, s.estado_arco_id === "CERRADA")}
-                    </span>
+                    <PlazoBadge limite={s.fecha_hora_limite} vencido={s.plazo_vencido} ahora={ahora} cerrada={s.estado_arco_id === "CERRADA"} />
                   </td>
                   <td>
                     {s.activo ? <span className="badge badge-info">En gestión</span> : <span className="muted">Disponible</span>}

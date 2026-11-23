@@ -1,5 +1,115 @@
-import { redirect } from "next/navigation";
+import Link from "next/link";
+import { prisma } from "@/lib/prisma";
+import { sesionActual } from "@/lib/auth";
+import { paginaDenegada, puede } from "@/modules/usuarios/permisos";
+import { dashboardParaRol, obtenerDashboard } from "@/modules/dashboard/indicadores";
+import { Icono } from "../_components/iconos";
+import { AccesoDenegado } from "./_components/acceso-denegado";
+import { CriticidadBadge } from "./_components/insignias";
+import { EstadoVacio } from "./_components/estado";
+import { Indicador } from "./_components/indicador";
 
-export default function Panel() {
-  redirect("/panel/rat");
+// Destino de cada tipo de alerta. Solo se enlaza lo que tiene pantalla en el MVP.
+const RUTA_ALERTA: Record<string, string> = { ARCO_VENCIDA: "/panel/arco", ARCO_POR_VENCER: "/panel/arco" };
+
+// HU-33: dashboard general para todos los roles con dashboard · consultar (Superadministrador, Auditor y Operativo).
+export default async function Inicio() {
+  const sesion = await sesionActual();
+  if (!sesion || (await paginaDenegada(sesion, "dashboard", "consultar"))) return <AccesoDenegado />;
+
+  // H1: los indicadores RAT solo llegan a quien puede consultar RAT (matriz). Auditor y Superadministrador sí; Operativo no.
+  const puedeVerRat = puede(sesion.rol, "rat", "consultar");
+  const d = dashboardParaRol(await obtenerDashboard(prisma, new Date()), sesion.rol, puedeVerRat);
+  const { rat } = d;
+  const puedeNuevoRat = puede(sesion.rol, "rat", "gestionar");
+  const puedeCrearUsuario = puede(sesion.rol, "cuentas", "gestionar");
+  const estados = [
+    { etiqueta: "Borradores", valor: rat.borradores },
+    { etiqueta: "En revisión", valor: rat.en_revision },
+    { etiqueta: "Validados", valor: rat.aprobados },
+  ];
+
+  return (
+    <>
+      <div className="cabecera-pagina">
+        <div>
+          <span className="sobretitulo">Cumplimiento · Ley 21.719</span>
+          <h1>Inicio</h1>
+          <p className="muted">Estado de solicitudes y tratamientos. Los datos se actualizan al recargar la página.</p>
+        </div>
+      </div>
+
+      <div className="indicadores indicadores-seis">
+        <Indicador href="/panel/arco" etiqueta="Solicitudes ARCO+ pendientes" valor={d.arco.pendientes} detalle={`${d.arco.por_vencer} por vencer`} icono="bandeja" tono="info" />
+        {puedeVerRat && <Indicador href="/panel/rat" etiqueta="RAT en revisión" valor={rat.en_revision} detalle={`de ${rat.total} registrados`} icono="documento" tono="info" />}
+        <Indicador pronto etiqueta="Incidentes abiertos" icono="alerta" />
+        <Indicador pronto etiqueta="Riesgos críticos vigentes" icono="grafico" />
+        <Indicador href="/panel/arco" etiqueta="Solicitudes ARCO+ vencidas" valor={d.arco.vencidas} detalle="Plazo legal vencido" icono="alerta" tono="peligro" />
+        <Indicador pronto etiqueta="Reportes pendientes de envío" icono="herramienta" />
+      </div>
+
+      <div className="inicio-cuerpo">
+        <section className="tarjeta">
+          <h2>Alertas prioritarias</h2>
+          <p className="muted">Ordenadas por criticidad y fecha límite</p>
+          <div className="bloque-tarjeta">
+            {d.alertas.length === 0 ? (
+              <EstadoVacio icono="check">No hay alertas prioritarias.</EstadoVacio>
+            ) : (
+              <ul className="lista-alertas">
+                {d.alertas.map((a) => {
+                  const ruta = RUTA_ALERTA[a.tipo];
+                  // Clave estable: una solicitud no puede estar a la vez vencida y por vencer.
+                  return (
+                    <li key={`${a.tipo}:${a.referencia}`} className={a.criticidad === "alta" ? "alerta-alta" : "alerta-media"}>
+                      <div>
+                        {ruta ? <Link className="alerta-titulo" href={ruta}>{a.titulo}</Link> : <span className="alerta-titulo">{a.titulo}</span>}
+                        <span className="alerta-detalle">{a.referencia}</span>
+                      </div>
+                      <CriticidadBadge criticidad={a.criticidad} />
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </section>
+
+        <div>
+          {puedeVerRat && (
+            <section className="tarjeta">
+              <h2>Estado de tratamientos</h2>
+              <p className="muted">RAT registrados</p>
+              <div className="bloque-tarjeta">
+                {estados.map((e) => {
+                  const pct = rat.total > 0 ? Math.round((e.valor / rat.total) * 100) : 0;
+                  return (
+                    <div key={e.etiqueta} className="estado-fila">
+                      <div className="estado-cabecera">
+                        <span>{e.etiqueta}</span>
+                        <span>{e.valor}</span>
+                      </div>
+                      <div className="progreso-barra" role="img" aria-label={`${e.etiqueta}: ${e.valor} de ${rat.total}`}>
+                        <span style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {(puedeNuevoRat || puedeCrearUsuario) && (
+            <section className="tarjeta">
+              <h2>Accesos rápidos</h2>
+              <div className="accesos-rapidos">
+                {puedeNuevoRat && <Link className="btn btn-primario btn-bloque" href="/panel/rat/nuevo"><Icono nombre="mas" /> Nuevo RAT</Link>}
+                {puedeCrearUsuario && <Link className="btn btn-bloque" href="/panel/usuarios/nuevo"><Icono nombre="usuarios" /> Crear usuario</Link>}
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
+    </>
+  );
 }

@@ -2,6 +2,7 @@ import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ErrorDominio } from "../rat/errors";
 import { cambiarEstadoArco, crearSolicitudArco, liberarSolicitud, tomarSolicitud } from "./service";
+import { vaciarAuditoriaDePrueba } from "../../../tests/helpers/auditoria-prueba";
 
 // Corre contra MySQL real (rat_test, reconstruida por tests/global-setup.ts). Limpia sólo tablas ARCO.
 const db = new PrismaClient();
@@ -42,7 +43,7 @@ beforeAll(async () => {
 const titularCargado = () => ({ rut: "12345678-5", nombre_completo: "Ana Pérez Soto", correo_titular: "ana@ejemplo.cl" });
 
 beforeEach(async () => {
-  await db.auditoria.deleteMany();
+  await vaciarAuditoriaDePrueba();
   await db.historial_solicitud_arco.deleteMany();
   await db.solicitud_arco.deleteMany();
   await db.titulares.deleteMany();

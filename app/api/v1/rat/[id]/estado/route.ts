@@ -1,15 +1,16 @@
 import { prisma } from "@/lib/prisma";
-import { conSesion } from "@/lib/auth";
-import { errorDominio, json, leerBody } from "@/lib/api";
+import { conPermiso } from "@/modules/usuarios/permisos";
+import { errorDominio, errorValidacion, json, leerBodyOError } from "@/lib/api";
 import { cambiarEstado } from "@/modules/rat/service";
 import type { EstadoRegistro } from "@/modules/rat/dominios";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-export const PATCH = conSesion<Ctx>(async (req, sesion, { params }) => {
-  const body = await leerBody(req);
-  if (!body) return json({ error: "JSON inválido" }, 400);
-  if (typeof body.a !== "string") return json({ error: "Datos no válidos", errors: { a: "Obligatorio" } }, 422);
+export const PATCH = conPermiso<Ctx>("rat", "gestionar", async (req, sesion, { params }) => {
+  const lectura = await leerBodyOError(req);
+  if ("respuesta" in lectura) return lectura.respuesta;
+  const body = lectura.body;
+  if (typeof body.a !== "string") return errorValidacion({ a: "Obligatorio" });
   try {
     const rat = await cambiarEstado(
       prisma,

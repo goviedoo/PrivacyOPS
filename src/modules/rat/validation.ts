@@ -1,3 +1,4 @@
+import { esFechaIso } from "../../lib/fecha";
 import { REQUERIDOS_APROBADO, REQUERIDOS_BORRADOR, REQUERIDOS_EN_REVISION } from "./requeridos";
 import { LONGITUD_RAT, type Limite } from "./longitudes";
 import {
@@ -36,12 +37,11 @@ export function vacio(v: unknown): boolean {
   return v == null || (typeof v === "string" && v.trim() === "");
 }
 
-// Acepta Date o "YYYY-MM-DD"; rechaza fechas inexistentes como 2026-02-30.
+// Acepta Date o "YYYY-MM-DD"; rechaza fechas inexistentes como 2026-02-30 (validación de calendario en lib/fecha.ts).
 export function parseFecha(v: unknown): Date | null {
   if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : v;
-  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
-  const d = new Date(`${v}T00:00:00Z`);
-  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v ? null : d;
+  if (!esFechaIso(v)) return null;
+  return new Date(`${v}T00:00:00Z`);
 }
 
 // Tipo y longitud según el mapa (longitudes.ts). Vacío (null o solo espacios) no se valida aquí: lo cubre "Obligatorio".

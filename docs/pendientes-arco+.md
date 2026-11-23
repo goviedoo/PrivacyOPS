@@ -9,7 +9,7 @@ Puntos de la v2 (`Historias_Usuario_PrivacyOps_MVP_v2.md`) que no están impleme
 **Estado actual:** no existe envío de correo en el proyecto. El cambio de estado se registra en auditoría, pero el titular no recibe nada.
 
 **Pendiente:**
-- Elegir el proveedor de correo (o modo simulación para la demo, como en HU-29).
+- Elegir el proveedor de correo (pendiente; el modo simulación fue retirado del alcance).
 - Plantilla del correo de decisión (la plantilla de acuse de HU-07 es decisión pendiente en la v2).
 - Registrar el envío con estado (pendiente, enviado, fallido), intentos y error, igual que el acuse.
 - Qué pasa si el envío falla: la solicitud no debe revertirse, pero el Operativo necesita una alerta.

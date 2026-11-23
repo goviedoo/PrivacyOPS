@@ -9,6 +9,7 @@ const ESTADO_ARCO_TEXTO: Record<string, string> = { CERRADA: "cerrada", RECHAZAD
 import { calcularFechaLimite, plazoVencidoSolicitud } from "./plazo";
 import { normalizarRut } from "./rut";
 import { validarSolicitud, type EntradaSolicitud } from "./validacion";
+import { normalizarCorreo } from "../../lib/validacion-comun";
 
 type Db = PrismaClient;
 type Tx = Prisma.TransactionClient;
@@ -43,7 +44,7 @@ export async function crearSolicitudArco(db: Db, entrada: EntradaSolicitud, ahor
 
   const rut = normalizarRut(entrada.rut) as string;
   const nombre = (entrada.nombre_completo as string).trim().replace(/\s+/g, " ");
-  const correo = (entrada.correo_titular as string).trim().toLowerCase();
+  const correo = normalizarCorreo(entrada.correo_titular as string);
   const soliTipo = (entrada.soli_tipo as string).trim();
   const descripcion = (entrada.descripcion as string).trim();
 
@@ -169,14 +170,18 @@ export async function cambiarEstadoArco(
     }
     // Un estado terminal (sin transiciones posteriores) libera la solicitud: no debe quedar "En gestión".
     const terminal = siguientesEstados(a).length === 0;
-    const actualizada = await tx.solicitud_arco.update({
-      where: { solicitud_arco_id: solicitudId },
+    // G: el UPDATE solo aplica si el estado sigue siendo el leído (y la toma sigue siendo de quien llama).
+    // Si otra petición cambió la solicitud entre la lectura y la escritura, count es 0 y hay conflicto (409).
+    const r = await tx.solicitud_arco.updateMany({
+      where: { solicitud_arco_id: solicitudId, estado_arco_id: s.estado_arco_id, activo: true, usuario_activo_id: usuarioId },
       data: {
         estado_arco_id: a,
         justificativo: texto ?? s.justificativo,
         ...(terminal && { activo: false, usuario_activo_id: null }),
       },
     });
+    if (r.count === 0) throw new ErrorDominio("CONFLICTO", "La solicitud cambió; recarga la página");
+    const actualizada = await tx.solicitud_arco.findUniqueOrThrow({ where: { solicitud_arco_id: solicitudId } });
     await tx.historial_solicitud_arco.create({ data: { solicitud_arco_id: solicitudId, usuario_id: usuarioId } });
     // DB-01: el motivo (justificativo nuevo) va en la auditoría, recortado a 500 caracteres.
     const detalle = texto ? `: ${texto.slice(0, 500)}` : "";

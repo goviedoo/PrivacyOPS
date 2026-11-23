@@ -2,12 +2,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { sesionActual } from "@/lib/auth";
+import { paginaDenegada, puede } from "@/modules/usuarios/permisos";
+import { AccesoDenegado } from "../../_components/acceso-denegado";
 import { obtenerSolicitudArco } from "@/modules/arco/consultas";
 import { siguientesEstados } from "@/modules/arco/estados";
 import { AccionActivo } from "../_components/accion-activo";
 import { ActualizarDetalle } from "../_components/actualizar-detalle";
 import { CambiarEstado } from "../_components/cambiar-estado";
-import { ESTADO_ARCO, formatoFecha, formatoRut, textoPlazo } from "../_components/formato";
+import { ESTADO_ARCO, formatoRut } from "../_components/formato";
+import { fechaCorta } from "../../_components/fecha";
+import { PlazoBadge } from "../../_components/insignias";
 
 // Pasos del flujo (mockup, pág. 8). Rechazada se muestra aparte porque ramifica desde la revisión.
 // El nombre de cada paso sale de ESTADO_ARCO, el mismo que usan la lista y el encabezado.
@@ -38,12 +42,14 @@ function claseDePaso(
 export default async function DetalleArco({ params }: { params: Promise<{ id: string }> }) {
   const ahora = new Date();
   const { id } = await params;
-  const [s, sesion] = await Promise.all([obtenerSolicitudArco(prisma, id, ahora), sesionActual()]);
+  const sesion = await sesionActual();
+  if (await paginaDenegada(sesion, "arco", "consultar")) return <AccesoDenegado />;
+  const s = await obtenerSolicitudArco(prisma, id, ahora);
   if (!s) notFound();
 
   const siguientes = [...siguientesEstados(s.estado_arco_id)];
   const actual = pasoActual(s.estado_arco_id);
-  const esOperativo = sesion?.rol === "OPERATIVO";
+  const puedeGestionar = puede(sesion?.rol ?? "", "arco", "gestionar");
   const tomadaPorMi = s.activo && s.usuario_activo_id === sesion?.usuarioId;
   const etiquetaEstado = ESTADO_ARCO[s.estado_arco_id] ?? s.estado_arco_id;
 
@@ -55,9 +61,7 @@ export default async function DetalleArco({ params }: { params: Promise<{ id: st
         <Link className="btn btn-pill" href="/panel/arco">← Volver</Link>
         <span className="badge badge-info">{s.soli_tipo}</span>
         <span className="badge badge-info">{etiquetaEstado}</span>
-        <span className={s.estado_arco_id === "CERRADA" ? "badge" : s.plazo_vencido ? "badge badge-peligro" : "badge badge-exito"}>
-          {textoPlazo(s.fecha_hora_limite, s.plazo_vencido, ahora, s.estado_arco_id === "CERRADA")}
-        </span>
+        <PlazoBadge limite={s.fecha_hora_limite} vencido={s.plazo_vencido} ahora={ahora} cerrada={s.estado_arco_id === "CERRADA"} />
       </div>
 
       <div className="detalle-arco">
@@ -69,8 +73,8 @@ export default async function DetalleArco({ params }: { params: Promise<{ id: st
             <dt>Titular</dt><dd>{s.titulares.nombre_completo}</dd>
             <dt>RUT</dt><dd>{formatoRut(s.titulares.rut)}</dd>
             <dt>Correo electrónico</dt><dd className="valor-largo">{s.correo_titular}</dd>
-            <dt>Fecha de recepción</dt><dd>{formatoFecha(s.fecha_hora_creacion)}</dd>
-            <dt>Fecha límite</dt><dd>{formatoFecha(s.fecha_hora_limite)}</dd>
+            <dt>Fecha de recepción</dt><dd>{fechaCorta(s.fecha_hora_creacion)}</dd>
+            <dt>Fecha límite</dt><dd>{fechaCorta(s.fecha_hora_limite)}</dd>
             <dt>Estado actual</dt><dd>{etiquetaEstado}</dd>
           </dl>
           <h3 className="subtitulo">Descripción</h3>
@@ -109,11 +113,11 @@ export default async function DetalleArco({ params }: { params: Promise<{ id: st
               solicitudId={s.solicitud_arco_id}
               activo={s.activo}
               tomadaPorMi={tomadaPorMi}
-              puedeGestionar={esOperativo}
+              puedeGestionar={puedeGestionar}
               terminada={siguientes.length === 0}
               etiquetaEstado={etiquetaEstado}
             />
-            {tomadaPorMi && esOperativo && siguientes.length > 0 && (
+            {tomadaPorMi && puedeGestionar && siguientes.length > 0 && (
               <>
                 <h3 className="subtitulo">Acciones disponibles</h3>
                 <CambiarEstado solicitudId={s.solicitud_arco_id} siguientes={siguientes} />

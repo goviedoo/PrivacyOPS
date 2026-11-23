@@ -7,3 +7,7 @@ next-env.d.ts
 coverage
 # Playwright CLI output (may contain credentials)
 .playwright-cli/
+# Credenciales de las pruebas e2e (generadas por tests/e2e/prepare-db.ts)
+tests/e2e/.env.e2e
+test-results/
+playwright-report/

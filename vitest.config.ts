@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
@@ -10,6 +10,8 @@ export default defineConfig({
       SESSION_SECRET: "test-only-session-secret-at-least-32-chars",
     },
     globalSetup: ["./tests/global-setup.ts"],
+    // Los specs de Playwright (tests/e2e) se ejecutan con `playwright test`, no con vitest.
+    exclude: [...configDefaults.exclude, "tests/e2e/**"],
     // Tests de integración comparten tablas (el de servicio borra RAT): en serie.
     fileParallelism: false,
   },

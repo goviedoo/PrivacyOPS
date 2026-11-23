@@ -1,3 +1,5 @@
+import { diasCalendario } from "../../_components/fecha";
+
 // Etiquetas y formatos compartidos por la lista, el encabezado y el flujo de solicitudes ARCO.
 // Fuente única de nombres de estado: el flujo y el chip usan este mapa (nombres de la historia v2).
 
@@ -9,18 +11,17 @@ export const ESTADO_ARCO: Record<string, string> = {
   RECHAZADA: "Rechazada",
 };
 
-const fecha = new Intl.DateTimeFormat("es-CL", { dateStyle: "medium", timeZone: "America/Santiago" });
-export const formatoFecha = (d: Date | null) => (d ? fecha.format(d) : "Sin fecha");
-
-const DIA_MS = 24 * 60 * 60 * 1000;
-
-// Texto del plazo: días restantes, o días de atraso si ya venció.
+// Texto del plazo por días de calendario de Santiago (no por 24 h): "Vence hoy", "Vence en 1 día", "Vencida hace 2 días".
 export function textoPlazo(limite: Date | null, vencido: boolean, ahora: Date, cerrada = false): string {
   if (cerrada) return "Sin plazo activo"; // El estado ya dice "Cerrada"; aquí sólo se indica que no corre plazo.
   if (!limite) return "Sin plazo";
-  const dias = Math.ceil((limite.getTime() - ahora.getTime()) / DIA_MS);
-  if (vencido) return `Vencida hace ${Math.max(1, Math.abs(dias))} ${Math.abs(dias) === 1 ? "día" : "días"}`;
-  if (dias === 0) return "Vence hoy";
+  if (vencido) {
+    const atraso = diasCalendario(limite, ahora);
+    if (atraso <= 0) return "Vencida hoy";
+    return `Vencida hace ${atraso} ${atraso === 1 ? "día" : "días"}`;
+  }
+  const dias = diasCalendario(ahora, limite);
+  if (dias <= 0) return "Vence hoy";
   return `Vence en ${dias} ${dias === 1 ? "día" : "días"}`;
 }
 

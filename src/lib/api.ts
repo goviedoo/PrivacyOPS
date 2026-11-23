@@ -12,22 +12,29 @@ export function errorDominio(e: unknown): NextResponse {
   return json({ error: e.message, ...(errors && { errors }) }, status);
 }
 
-// Devuelve null si el body no es un objeto JSON (→ 400 en la ruta).
-export async function leerBody(req: Request): Promise<Record<string, unknown> | null> {
-  try {
-    const b = await req.json();
-    return b && typeof b === "object" && !Array.isArray(b) ? (b as Record<string, unknown>) : null;
-  } catch {
-    return null;
-  }
-}
+// 422 con el formato común de validación: { error: "Datos no válidos", errors: { campo: mensaje } }.
+export const errorValidacion = (errors: Record<string, string>) => json({ error: "Datos no válidos", errors }, 422);
 
-// SEC-05: como leerBody, pero con límite de tamaño. Responde 413 si content-length (o el texto leído)
-// supera 64 KB. Usado en arco y login; las rutas RAT siguen con leerBody.
+// 400 cuando el body no es un objeto JSON.
+export const respuestaJsonInvalido = () => json({ error: "JSON inválido" }, 400);
+
+// SEC-05: lectura de body con límite de tamaño. Responde 413 si content-length (o el texto leído)
+// supera 64 KB. Lo usan todas las rutas que reciben body (arco, login, usuarios, RAT).
 export const LIMITE_BODY_BYTES = 64 * 1024;
 
 export type LecturaBody = { body: Record<string, unknown> | null } | { respuesta: NextResponse };
 
+// Body obligatorio como objeto JSON: { body } o { respuesta } (413 si es grande, 400 si no es JSON objeto).
+export type LecturaBodyObligatorio = { body: Record<string, unknown> } | { respuesta: NextResponse };
+
+export async function leerBodyOError(req: Request): Promise<LecturaBodyObligatorio> {
+  const lectura = await leerBodyAcotado(req);
+  if ("respuesta" in lectura) return lectura;
+  if (!lectura.body) return { respuesta: respuestaJsonInvalido() };
+  return { body: lectura.body };
+}
+
+// Devuelve el body como objeto JSON, o { body: null } si no es JSON objeto. Límite 64 KB (413 si se supera).
 export async function leerBodyAcotado(req: Request): Promise<LecturaBody> {
   const declarado = Number(req.headers.get("content-length") ?? 0);
   if (declarado > LIMITE_BODY_BYTES) return { respuesta: json({ error: "Cuerpo demasiado grande" }, 413) };

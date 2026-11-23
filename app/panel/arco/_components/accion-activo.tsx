@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { enviarJson, erroresDe } from "../../_components/api-cliente";
 
 type Props = {
   solicitudId: string;
@@ -15,73 +16,65 @@ type Props = {
 // Único componente cliente de la vista: toma y libera la solicitud (activo) y refresca los datos del servidor.
 export function AccionActivo({ solicitudId, activo, tomadaPorMi, puedeGestionar, terminada, etiquetaEstado }: Props) {
   const router = useRouter();
+  const contenedor = useRef<HTMLDivElement>(null);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState("");
+  const [acciones, setAcciones] = useState(0);
+
+  // H4: al tomar o liberar, el botón cambia de rama y se desmonta (el foco iría a body). El contenedor persiste entre
+  // ramas, así que el foco vuelve a él tras cada acción.
+  useEffect(() => {
+    if (acciones > 0) contenedor.current?.focus();
+  }, [acciones]);
 
   async function ejecutar(metodo: "POST" | "DELETE") {
     setEnviando(true);
     setError("");
-    const r = await fetch(`/api/v1/arco/${solicitudId}/activo`, { method: metodo });
-    setEnviando(false);
-    if (!r.ok) {
-      const data = await r.json().catch(() => ({}));
-      setError(data.error ?? "No se pudo completar la acción");
-      // Refresca para reflejar quién tiene la solicitud ahora; el error se conserva en estado y se muestra en todas las ramas.
+    try {
+      const r = await enviarJson(`/api/v1/arco/${solicitudId}/activo`, metodo);
+      if (!r.ok) setError(erroresDe(r.data).error ?? "No se pudo completar la acción");
+    } finally {
+      setEnviando(false);
+      setAcciones((n) => n + 1);
+      // Refresca siempre: tras un 409 la rama puede cambiar (p. ej. "Otro administrador" o "Solicitud cerrada").
       router.refresh();
-      return;
     }
-    router.refresh();
   }
 
-  // El error se muestra en cualquier rama: tras el refresco la rama puede cambiar (p. ej. 409 -> "Otro administrador").
-  const avisoError = error ? <p className="error-campo" role="alert">{error}</p> : null;
-
+  let contenido;
   if (activo && tomadaPorMi) {
-    return (
-      <div className="accion-solicitud">
+    contenido = (
+      <>
         <p className="muted">Estás gestionando esta solicitud. Libérala cuando termines.</p>
-        <button className="btn btn-primario btn-pill" disabled={enviando} onClick={() => ejecutar("DELETE")}>
+        <button type="button" className="btn btn-primario btn-pill" disabled={enviando} onClick={() => ejecutar("DELETE")}>
           Liberar solicitud
         </button>
-        {avisoError}
-      </div>
+      </>
+    );
+  } else if (activo) {
+    contenido = (
+      <p className="muted" role="status">Otro administrador está gestionando esta solicitud. Podrás tomarla si no tiene actividad durante 30 minutos.</p>
+    );
+  } else if (terminada) {
+    contenido = <p className="muted" role="status">Solicitud {etiquetaEstado.toLowerCase()}: ya no se puede tomar.</p>;
+  } else if (!puedeGestionar) {
+    contenido = <p className="muted" role="status">Tu rol puede consultar esta solicitud, pero no tomarla.</p>;
+  } else {
+    contenido = (
+      <>
+        <p className="muted">Toma la solicitud para trabajarla. Nadie más podrá gestionarla mientras la tengas.</p>
+        <button type="button" className="btn btn-primario btn-pill" disabled={enviando} onClick={() => ejecutar("POST")}>
+          Tomar solicitud
+        </button>
+      </>
     );
   }
 
-  if (activo) {
-    return (
-      <div className="accion-solicitud">
-        <p className="muted" role="status">Otro administrador está gestionando esta solicitud. Podrás tomarla si no tiene actividad durante 30 minutos.</p>
-        {avisoError}
-      </div>
-    );
-  }
-
-  if (terminada) {
-    return (
-      <div className="accion-solicitud">
-        <p className="muted" role="status">Solicitud {etiquetaEstado.toLowerCase()}: ya no se puede tomar.</p>
-        {avisoError}
-      </div>
-    );
-  }
-
-  if (!puedeGestionar) {
-    return (
-      <div className="accion-solicitud">
-        <p className="muted" role="status">Tu rol puede consultar esta solicitud, pero no tomarla.</p>
-        {avisoError}
-      </div>
-    );
-  }
-
+  // El error se muestra en cualquier rama: tras el refresco la rama puede cambiar.
   return (
-    <div className="accion-solicitud">
-      <p className="muted">Toma la solicitud para trabajarla. Nadie más podrá gestionarla mientras la tengas.</p>
-      <button className="btn btn-primario btn-pill" disabled={enviando} onClick={() => ejecutar("POST")}>
-        Tomar solicitud
-      </button>
-      {avisoError}
+    <div ref={contenedor} tabIndex={-1} className="accion-solicitud">
+      {contenido}
+      {error && <p className="error-campo" role="alert">{error}</p>}
     </div>
   );
 }

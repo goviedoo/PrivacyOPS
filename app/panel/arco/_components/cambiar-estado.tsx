@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ESTADOS_CON_JUSTIFICATIVO } from "@/modules/arco/estados";
+import { CampoFormulario, atributosCampo, useFocoErrores } from "../../_components/campo";
+import { enviarJson, erroresDe } from "../../_components/api-cliente";
 
 type Props = { solicitudId: string; siguientes: string[] };
 
@@ -14,50 +16,54 @@ const ACCION: Record<string, { texto: string; clase: string }> = {
   CERRADA: { texto: "Cerrar solicitud", clase: "btn btn-primario btn-pill" },
 };
 
+const ID_JUSTIFICATIVO = "justificativo";
+
 // Acciones sobre una solicitud que el administrador tiene tomada. Responder, rechazar y cerrar exigen texto.
 export function CambiarEstado({ solicitudId, siguientes }: Props) {
   const router = useRouter();
   const [justificativo, setJustificativo] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [errores, setErrores] = useState<Record<string, string>>({});
+  const [general, setGeneral] = useState("");
   const vacio = justificativo.trim() === "";
+  const contenedor = useFocoErrores<HTMLDivElement>(errores);
 
   async function ejecutar(destino: string) {
     setEnviando(true);
     setErrores({});
-    const r = await fetch(`/api/v1/arco/${solicitudId}/estado`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ a: destino, justificativo }),
-    });
-    setEnviando(false);
-    if (r.ok) {
-      setJustificativo("");
-      return router.refresh();
+    setGeneral("");
+    try {
+      const r = await enviarJson(`/api/v1/arco/${solicitudId}/estado`, "PATCH", { a: destino, justificativo });
+      if (r.ok) {
+        setJustificativo("");
+        router.refresh();
+        return;
+      }
+      const data = erroresDe(r.data);
+      const campos = data.errors ?? {};
+      setErrores(campos);
+      // Un error de campo va junto a su control; el general solo si no hay error de campo.
+      setGeneral(campos[ID_JUSTIFICATIVO] ? "" : (data.error ?? "No se pudo cambiar el estado"));
+    } finally {
+      setEnviando(false);
     }
-    const data = await r.json().catch(() => ({}));
-    setErrores(data.errors ?? { general: data.error ?? "No se pudo cambiar el estado" });
   }
 
   const requiere = (destino: string) => ESTADOS_CON_JUSTIFICATIVO.includes(destino as (typeof ESTADOS_CON_JUSTIFICATIVO)[number]);
   const hayAccionQueRequiereTexto = siguientes.some(requiere);
 
   return (
-    <div className="acciones-arco">
+    <div ref={contenedor} className="acciones-arco">
       {hayAccionQueRequiereTexto && (
-        <div className="campo">
-          <label htmlFor="justificativo">
-            Justificativo o respuesta al titular <span className="obligatorio">*</span>
-          </label>
+        <CampoFormulario id={ID_JUSTIFICATIVO} etiqueta="Justificativo o respuesta al titular" requerido error={errores[ID_JUSTIFICATIVO]}>
           <textarea
-            id="justificativo"
+            id={ID_JUSTIFICATIVO}
             rows={4}
             value={justificativo}
             onChange={(e) => setJustificativo(e.target.value)}
-            aria-invalid={Boolean(errores.justificativo)}
+            {...atributosCampo(ID_JUSTIFICATIVO, undefined, errores[ID_JUSTIFICATIVO])}
           />
-          {errores.justificativo && <span className="error-campo" role="alert">{errores.justificativo}</span>}
-        </div>
+        </CampoFormulario>
       )}
       <div className="botones-arco">
         {siguientes.map((destino) => {
@@ -71,7 +77,7 @@ export function CambiarEstado({ solicitudId, siguientes }: Props) {
         })}
       </div>
       {hayAccionQueRequiereTexto && vacio && <p className="muted">Escribe el justificativo para habilitar las acciones que lo requieren.</p>}
-      {errores.general && <p className="error-campo" role="alert">{errores.general}</p>}
+      {general && <p className="error-campo" role="alert">{general}</p>}
     </div>
   );
 }

@@ -8,7 +8,7 @@
 **Basado en:** `Requerimientos_PrivacyOps_MVP_v2.md` e `Informe Primer Avance.pdf` (Sección V)
 **Reemplaza:** Historias de Usuario del Informe Primer Avance (Tablas 5 y 6)
 
-> **Nota de alcance:** estas historias actualizan la v1 al MVP v2: **monoempresa**, **tres roles internos (Superadministrador, Auditor y Operativo)**, **titular sin cuenta**, **acreditación implícita del titular**, **formulario público ARCO+**, **acuse por correo**, **RAT alineado a la hoja RAT del Excel (solo como referencia de campos)**, **incidentes a nivel de sistema** y **reportes PDF descargables**. La APDP aún no está operativa, por lo que el envío directo a ella queda pendiente y se reemplaza por descarga/entrega por correo configurable. Se eliminan las historias de consentimiento, del portal del titular y el cálculo automático del RAT (HU-17).
+> **Nota de alcance:** estas historias actualizan la v1 al MVP v2: **monoempresa**, **tres roles internos (Superadministrador, Auditor y Operativo)**, **titular sin cuenta**, **acreditación implícita del titular**, **formulario público ARCO+**, **acuse por correo**, **RAT alineado a la hoja RAT del Excel (solo como referencia de campos)**, **incidentes a nivel de sistema**. La generación de reportes PDF, el envío de correos (acuses, decisiones y reportes) y la configuración de correo quedan **pendientes** en la iteración actual. El envío directo a la APDP también queda pendiente, porque la APDP aún no está operativa. Se eliminan las historias de consentimiento, del portal del titular y el cálculo automático del RAT (HU-17).
 
 ---
 
@@ -51,7 +51,7 @@
 | **Solicitud ARCO+** | Recibida → En revisión → Respondida / Rechazada → Cerrada |
 | **RAT** | Borrador → En revisión → Aprobado → Desactivado. **Vencido** es una alerta derivada, no un estado manual. |
 | **Incidente** | Abierto → En evaluación → En mitigación → Cerrado |
-| **Reporte** | Generado → Enviado / Fallido / Simulado (demo) |
+| **Reporte** | Generado → Enviado / Fallido (envío por correo pendiente) |
 
 > Transiciones adicionales definidas en las historias: Solicitud ARCO+ Cerrada → En revisión (reapertura, HU-13); RAT En revisión → Borrador (con motivo) y Aprobado → En revisión (al modificarlo, HU-16); Incidente Cerrado → En evaluación (reapertura, HU-27).
 >
@@ -179,6 +179,8 @@
 `RF-19` · `RNF-15` · **Talla M** · **Must**
 
 > El titular de datos desea recibir un correo con el número de caso para tener constancia de que su solicitud fue recibida.
+>
+> **Estado:** pendiente (envío de correo fuera de la iteración actual).
 
 **Criterios de aceptación**
 1. Tras crear la solicitud, el sistema envía automáticamente un correo al titular.
@@ -193,6 +195,8 @@
 `RF-19` · `RNF-15` · **Talla S** · **Should**
 
 > El Operativo desea reenviar el acuse de recibo de una solicitud para asegurar que el titular reciba su número de caso.
+>
+> **Estado:** pendiente (envío de correo fuera de la iteración actual).
 
 **Criterios de aceptación**
 1. Desde el detalle de la solicitud, el Operativo puede reenviar el acuse.
@@ -244,7 +248,7 @@
 2. Puede **aceptar** o **rechazar** la solicitud.
 3. Si acepta, debe registrar el texto de respuesta; el estado cambia automáticamente a **Respondida**.
 4. Si rechaza, debe registrar el motivo del rechazo; el estado cambia automáticamente a **Rechazada**.
-5. En ambos casos se envía una notificación por correo al titular con la decisión y el fundamento correspondiente.
+5. En ambos casos se envía una notificación por correo al titular con la decisión y el fundamento correspondiente. *(Pendiente: envío de correo fuera de la iteración actual.)*
 6. El cambio de estado se registra con fecha y hora.
 7. Cualquier usuario con rol Operativo puede gestionar la solicitud; **no se asigna responsable**.
 8. Toda la operación queda en auditoría.
@@ -477,6 +481,8 @@
 `RF-17` · `RNF-14` · **Talla M** · **Should**
 
 > El Auditor desea generar un reporte de mitigación en PDF para documentar las acciones de contención y las medidas correctivas de un incidente.
+>
+> **Estado:** pendiente (generación de PDF fuera de la iteración actual).
 
 **Criterios de aceptación**
 1. El reporte se genera a partir de un incidente evaluado.
@@ -491,14 +497,16 @@
 `RF-17` · `RNF-15` · **Talla S** · **Could**
 
 > El Auditor desea descargar el reporte de mitigación y registrar la evidencia de su entrega para conservar respaldo del cumplimiento mientras la APDP no esté operativa.
+>
+> **Estado:** pendiente (descarga, entrega y envío fuera de la iteración actual).
 
 **Criterios de aceptación**
 1. El sistema permite descargar el PDF del reporte generado.
 2. Antes de descargar se solicita confirmación del reporte seleccionado.
 3. Se puede registrar la entrega indicando destinatario o medio de entrega, fecha/hora, hash del archivo y usuario.
-4. Opcionalmente, se puede enviar el reporte por correo a una dirección configurada; en la demo se usa el **modo simulación** y el intento se registra como **Simulado**.
+4. Opcionalmente, se puede enviar el reporte por correo a una dirección configurada. *(Pendiente.)*
 5. Si el envío falla, se puede reintentar sin perder el historial de intentos.
-6. El reporte pasa a **Enviado**, **Simulado** o **Fallido** según corresponda.
+6. El reporte pasa a **Enviado** o **Fallido** según corresponda. *(Pendiente.)*
 7. El envío directo a la APDP queda pendiente hasta que la APDP disponga de un canal operativo; la descarga y la entrega por correo permiten cumplir el respaldo mientras tanto.
 8. La descarga, el envío y los reintentos quedan en auditoría.
 
@@ -506,6 +514,8 @@
 `RF-18` · `RNF-14` · **Talla L** · **Could**
 
 > El Auditor desea generar un reporte específico para incidentes de alto riesgo y enviarlo por correo al destinatario configurado, de modo que esté disponible para la notificación cuando la APDP lo requiera.
+>
+> **Estado:** pendiente (generación de PDF y envío fuera de la iteración actual; la notificación a la APDP también queda pendiente).
 
 **Criterios de aceptación**
 1. El reporte está disponible para incidentes de alto riesgo o cuando la evaluación justifica la notificación.
@@ -521,6 +531,8 @@
 `RF-17` · `RF-18` · `RNF-15` · **Talla M** · **Should**
 
 > El Auditor desea consultar los reportes generados y la evidencia de sus entregas para demostrar el cumplimiento ante una fiscalización.
+>
+> **Estado:** pendiente (depende de HU-28 a HU-30, fuera de la iteración actual).
 
 **Criterios de aceptación**
 1. El listado muestra ID, tipo de reporte (mitigación / alto riesgo), incidente asociado, fecha, destinatario, estado y hash.
@@ -534,14 +546,14 @@
 `RF-17` · `RF-18` · **Talla S** · **Could**
 
 > El Superadministrador desea configurar el correo y las plantillas de envío de reportes para que las entregas se generen con los datos correctos.
+>
+> **Estado:** pendiente (configuración de correo fuera de la iteración actual).
 
 **Criterios de aceptación**
 1. Se puede configurar una dirección de correo destinataria, validando su formato. La dirección de la APDP se usará cuando esta esté operativa.
 2. Se puede configurar el asunto y el cuerpo base del correo de envío.
-3. Se puede activar o desactivar el modo simulación para la demo.
-4. Los cambios quedan registrados en auditoría.
-5. En el MVP existe una sola dirección activa para reportes.
-6. Si el modo simulación está activo, el sistema no envía correos reales y registra el intento como **Simulado**.
+3. Los cambios quedan registrados en auditoría.
+4. En el MVP existe una sola dirección activa para reportes.
 
 ---
 
@@ -603,7 +615,7 @@
 7. **Testabilidad:** pruebas unitarias, de integración y de aceptación por servicio (RNF-09).
 8. **Despliegue:** instalación reproducible con Docker Compose y documentación (RNF-10).
 9. **Observabilidad:** logs de error sin exponer datos sensibles (RNF-12).
-10. **Entrega de correos:** acuses y reportes registran estado, reintentos y evidencia (RNF-15).
+10. **Entrega de correos:** acuses y reportes registran estado, reintentos y evidencia (RNF-15). *(Pendiente: envío de correos fuera de la iteración actual.)*
 
 ### Definición de Terminado (DoD)
 
@@ -658,7 +670,7 @@ Una historia se considera terminada cuando:
 | RNF-14 | HU-28, HU-30 | Cubierto |
 | RNF-15 | HU-07, HU-08, HU-29, HU-31 | Cubierto (acuse y entrega) |
 
-> **Nota:** RF-17 y RF-18 quedan cubiertos en su parte de generación, descarga y entrega. El envío automático a la APDP (HU-29, HU-30 y HU-32) queda en estado **pendiente** hasta que la APDP disponga de un canal operativo.
+> **Nota:** RF-17 y RF-18 están cubiertos por las historias, pero su implementación (generación de PDF, descarga, envío por correo y configuración de correo) y el envío automático a la APDP (HU-29, HU-30 y HU-32) están **pendientes** en la iteración actual.
 
 ---
 
@@ -694,12 +706,16 @@ Una historia se considera terminada cuando:
 | Portal del titular con login y seguimiento | Reemplazado por formulario público + acuse por correo. |
 | Módulo de consentimientos (RAN-02 / RF-09) | Fuera del alcance acordado en v2. |
 | RBAC granular y permisos personalizados | El MVP implementa tres roles fijos (Superadministrador, Auditor y Operativo); el modelo queda preparado para permisos granulares futuros. |
-| Envío automático a la APDP | La APDP aún no está operativa; el MVP permite descargar el reporte y enviarlo por correo a un destinatario configurable. |
+| Envío automático a la APDP | La APDP aún no está operativa. Pendiente: notificación a la APDP. |
 | Cálculo automático del RAT con IA | Retirado del backlog de historias; se abordará como tarea técnica interna. |
 | Acreditación documental explícita del titular | El MVP compara de forma implícita los datos de la solicitud con los ya existentes. |
 | Módulo avanzado de riesgos / DPIA | Fuera del alcance del MVP. |
 | Firma electrónica avanzada de reportes | El MVP usa hash/firma de integridad. |
 | Carga de archivos adjuntos (evidencia de solicitudes y RAT) | Retirado del alcance: no es necesario para el proyecto. Se eliminan HU-12 y HU-18. |
+| Envío de correos (acuses HU-07 y HU-08, decisión HU-11, reportes HU-29 a HU-31) | Pendiente por decisión de alcance: proveedor de correo y plantillas sin definir. |
+| Generación de PDF de reportes (HU-28, HU-30) | Pendiente por decisión de alcance. |
+| Configuración de correo y plantillas de reportes (HU-32) | Pendiente por decisión de alcance. |
+| Modo simulación para la demo | Retirado: no se implementa. |
 
 ---
 
@@ -708,13 +724,13 @@ Una historia se considera terminada cuando:
 | Iteración | Contenido | Historias |
 |---|---|---|
 | 1 | Base de acceso, usuarios, roles, dashboard y auditoría | HU-01 a HU-05, HU-33, HU-34 |
-| 2 | Formulario público ARCO+ y acuse | HU-06 a HU-08 |
+| 2 | Formulario público ARCO+ (acuse y reenvío pendientes) | HU-06 a HU-08 |
 | 3 | Gestión interna ARCO+ | HU-09 a HU-14, HU-35 |
 | 4 | RAT: registro y edición | HU-15, HU-16 |
 | 5 | RAT: consulta y vencimientos | HU-19 y HU-20 |
 | 6 | KPIs, riesgos y plan de mitigación | HU-21 a HU-23 |
 | 7 | Incidentes y evaluación de impacto | HU-24 a HU-27 |
-| 8 | Reportes PDF, descarga y entrega (HU-29, HU-30 y HU-32 como Could) | HU-28 a HU-32 |
+| 8 | Reportes PDF, descarga y entrega (pendiente; fuera de la iteración actual) | HU-28 a HU-32 |
 | 9 | Integración, pruebas end-to-end y hardening | Todas |
 | 10 | Demostración, documentación y cierre | Todas |
 

@@ -1,3 +1,4 @@
+import { validarCorreo } from "../../lib/validacion-comun";
 import { SOLI_TIPO } from "./dominios";
 import { rutValido } from "./rut";
 
@@ -10,8 +11,6 @@ export type EntradaSolicitud = {
   descripcion?: unknown;
   politica_aceptada?: unknown;
 };
-
-const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const texto = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
@@ -26,9 +25,8 @@ export function validarSolicitud(e: EntradaSolicitud): Record<string, string> {
   else if (nombre.length > 200) errores.nombre_completo = "Máximo 200 caracteres";
   else if (nombre.split(/\s+/).length < 2) errores.nombre_completo = "Ingresa nombre y apellido";
 
-  const correo = texto(e.correo_titular);
-  if (!correo) errores.correo_titular = "Obligatorio";
-  else if (correo.length > 255 || !CORREO.test(correo)) errores.correo_titular = "Correo no válido";
+  const errCorreo = validarCorreo(e.correo_titular);
+  if (errCorreo) errores.correo_titular = errCorreo;
 
   if (!(SOLI_TIPO as readonly string[]).includes(texto(e.soli_tipo))) errores.soli_tipo = "Selecciona un tipo de solicitud";
 

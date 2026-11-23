@@ -5,6 +5,9 @@ import { useState } from "react";
 import { BASE_INFO, CAMPOS_SUBTABLA, SUBTABLA_DE_BASE, type Base, type Subtabla } from "@/modules/rat/licitud-reglas";
 import { ESTADO } from "@/modules/rat/dominios";
 import { LONGITUD_SUBTABLA } from "@/modules/rat/longitudes";
+import { CampoFormulario, atributosCampo, useFocoErrores } from "../../_components/campo";
+import { enviarJson, erroresDe } from "../../_components/api-cliente";
+import { fechaCorta } from "../../_components/fecha";
 
 // Etiquetas de la prueba que pide cada base (02-modelo-bd.md §2).
 const ETIQUETAS: Record<string, string> = {
@@ -58,8 +61,10 @@ export function BaseLicitudPanel({ rat }: { rat: PanelLicitud }) {
   const [base, setBase] = useState<Base | "">(rat.estadoBaseLicitud === "revisado" && rat.baseLicitudConfirmada ? rat.baseLicitudConfirmada : (rat.candidatos[0] ?? ""));
   const [valores, setValores] = useState<Record<string, string>>({});
   const [errores, setErrores] = useState<Record<string, string>>({});
-  const [aviso, setAviso] = useState("");
+  const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [confirmandoReabrir, setConfirmandoReabrir] = useState(false);
+  const contenedor = useFocoErrores<HTMLDivElement>(errores);
 
   const sub: Subtabla | null = base ? SUBTABLA_DE_BASE[base] : null;
   const campos = sub ? [...CAMPOS_SUBTABLA[sub].requeridos, ...CAMPOS_SUBTABLA[sub].opcionales] : [];
@@ -75,36 +80,40 @@ export function BaseLicitudPanel({ rat }: { rat: PanelLicitud }) {
     if (!base) return;
     setEnviando(true);
     setErrores({});
-    setAviso("");
-    const licitud = Object.fromEntries(campos.map((c) => [c, c === "es_precontractual" ? valor(c) === "si" : valor(c)]));
-    const r = await fetch(`/api/v1/rat/${rat.ratId}/base-licitud`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ base, licitud }),
-    });
-    setEnviando(false);
-    const data = await r.json();
-    if (!r.ok) {
-      setErrores(data.errors ?? {});
-      setAviso(data.error ?? "No se pudo confirmar la base");
-      return;
+    setAviso(null);
+    try {
+      const licitud = Object.fromEntries(campos.map((c) => [c, c === "es_precontractual" ? valor(c) === "si" : valor(c)]));
+      const r = await enviarJson(`/api/v1/rat/${rat.ratId}/base-licitud`, "POST", { base, licitud });
+      if (!r.ok) {
+        const data = erroresDe(r.data);
+        setErrores(data.errors ?? {});
+        setAviso({ tipo: "error", texto: data.error ?? "No se pudo confirmar la base" });
+        return;
+      }
+      setAviso({ tipo: "ok", texto: "Base confirmada" });
+      setValores({});
+      router.refresh();
+    } finally {
+      setEnviando(false);
     }
-    setAviso("Base confirmada");
-    setValores({});
-    router.refresh();
   }
 
+  // H13: reabrir borra la subtabla de licitud; pide confirmación explícita (mismo patrón que estado-cuenta).
   async function reabrir() {
     setEnviando(true);
-    setAviso("");
-    const r = await fetch(`/api/v1/rat/${rat.ratId}/base-licitud`, { method: "DELETE" });
-    setEnviando(false);
-    if (!r.ok) {
-      setAviso((await r.json()).error ?? "No se pudo reabrir");
-      return;
+    setAviso(null);
+    try {
+      const r = await enviarJson(`/api/v1/rat/${rat.ratId}/base-licitud`, "DELETE");
+      if (!r.ok) {
+        setAviso({ tipo: "error", texto: erroresDe(r.data).error ?? "No se pudo reabrir" });
+        return;
+      }
+      setConfirmandoReabrir(false);
+      setValores({});
+      router.refresh();
+    } finally {
+      setEnviando(false);
     }
-    setValores({});
-    router.refresh();
   }
 
   if (rat.candidatos.length === 0) {
@@ -112,12 +121,12 @@ export function BaseLicitudPanel({ rat }: { rat: PanelLicitud }) {
   }
 
   return (
-    <div className="base-panel">
+    <div ref={contenedor} className="base-panel">
       {rat.estadoBaseLicitud === "revisado" && rat.baseLicitudConfirmada && (
         <div className="aviso aviso-ok" role="status">
           <strong>Base confirmada:</strong> {BASE_INFO[rat.baseLicitudConfirmada].etiqueta} ({BASE_INFO[rat.baseLicitudConfirmada].articulo})
           {rat.baseRevisadaPor && <> · por {rat.baseRevisadaPor}</>}
-          {rat.baseRevisadaAt && <> · {new Date(rat.baseRevisadaAt).toLocaleDateString("es-CL")}</>}
+          {rat.baseRevisadaAt && <> · {fechaCorta(rat.baseRevisadaAt)}</>}
         </div>
       )}
       {rat.cambio && (
@@ -125,7 +134,9 @@ export function BaseLicitudPanel({ rat }: { rat: PanelLicitud }) {
           La sugerencia cambió a <strong>{BASE_INFO[rat.candidatos[0]].etiqueta}</strong>. La base confirmada no se modificó: confírmala de nuevo si corresponde.
         </div>
       )}
-      {aviso && <p className="aviso" role="alert">{aviso}</p>}
+      {aviso && (
+        <p className={aviso.tipo === "ok" ? "aviso aviso-ok" : "aviso aviso-error"} role={aviso.tipo === "ok" ? "status" : "alert"}>{aviso.texto}</p>
+      )}
 
       <p className="muted">Elige la base que corresponde a este tratamiento. Las opciones salen de la finalidad y del titular.</p>
       <div className="opciones-base" role="radiogroup" aria-label="Base de licitud">
@@ -144,40 +155,54 @@ export function BaseLicitudPanel({ rat }: { rat: PanelLicitud }) {
 
       {base && !pendiente && campos.length > 0 && (
         <div className="rejilla">
-          {campos.map((c) => (
-            <div key={c} className={AREA.has(c) ? "campo campo-ancho" : "campo"}>
-              {c === "es_precontractual" ? (
-                <label className="casilla">
-                  <input type="checkbox" checked={valor(c) === "si"} onChange={(e) => setValores((p) => ({ ...p, [c]: e.target.checked ? "si" : "no" }))} disabled={bloqueado || enviando} />
-                  {ETIQUETAS[c]}
-                </label>
-              ) : (
-                <>
-                  <label htmlFor={`lic-${c}`}>
-                    {ETIQUETAS[c] ?? c}{requeridos.has(c) && <span className="obligatorio"> *</span>}
+          {campos.map((c) => {
+            const id = `lic-${c}`;
+            if (c === "es_precontractual") {
+              return (
+                <div key={c} className="campo campo-ancho">
+                  <label className="casilla">
+                    <input type="checkbox" checked={valor(c) === "si"} onChange={(e) => setValores((p) => ({ ...p, [c]: e.target.checked ? "si" : "no" }))} disabled={bloqueado || enviando} />
+                    {ETIQUETAS[c]}
                   </label>
-                  {AREA.has(c) ? (
-                    <textarea id={`lic-${c}`} rows={2} maxLength={maxLongitud(c)} value={valor(c)} disabled={bloqueado || enviando} onChange={(e) => setValores((p) => ({ ...p, [c]: e.target.value }))} />
-                  ) : (
-                    <input id={`lic-${c}`} type={FECHAS.has(c) ? "date" : "text"} maxLength={maxLongitud(c)} value={valor(c)} disabled={bloqueado || enviando} onChange={(e) => setValores((p) => ({ ...p, [c]: e.target.value }))} />
-                  )}
-                </>
-              )}
-              {errores[c] && <span className="error-campo" role="alert">{errores[c]}</span>}
-            </div>
-          ))}
+                  {errores[c] && <span className="error-campo" role="alert">{errores[c]}</span>}
+                </div>
+              );
+            }
+            const control = AREA.has(c) ? (
+              <textarea id={id} rows={2} maxLength={maxLongitud(c)} value={valor(c)} disabled={bloqueado || enviando} onChange={(e) => setValores((p) => ({ ...p, [c]: e.target.value }))} {...atributosCampo(id, undefined, errores[c])} />
+            ) : (
+              <input id={id} type={FECHAS.has(c) ? "date" : "text"} maxLength={maxLongitud(c)} value={valor(c)} disabled={bloqueado || enviando} onChange={(e) => setValores((p) => ({ ...p, [c]: e.target.value }))} {...atributosCampo(id, undefined, errores[c])} />
+            );
+            return (
+              <CampoFormulario key={c} id={id} etiqueta={ETIQUETAS[c] ?? c} requerido={requeridos.has(c)} marca={requeridos.has(c) ? "*" : null} error={errores[c]} className={AREA.has(c) ? "campo campo-ancho" : "campo"}>
+                {control}
+              </CampoFormulario>
+            );
+          })}
         </div>
       )}
       {errores.cat_base_licitud_id && <span className="error-campo" role="alert">{errores.cat_base_licitud_id}</span>}
 
-      <div className="acciones">
-        {rat.estadoBaseLicitud === "revisado" && (
-          <button type="button" className="btn" disabled={bloqueado || enviando} onClick={reabrir}>Reabrir base</button>
-        )}
-        <button type="button" className="btn btn-primario" disabled={bloqueado || enviando || !base || pendiente} onClick={confirmar}>
-          {rat.estadoBaseLicitud === "revisado" ? "Guardar base" : "Confirmar base"}
-        </button>
-      </div>
+      {confirmandoReabrir ? (
+        <div className="confirmacion" role="group" aria-labelledby="confirmar-reabrir">
+          <p id="confirmar-reabrir">
+            <strong>¿Reabrir la base de licitud?</strong> Se borran los datos de la prueba que ya guardaste. Tendrás que completarlos y confirmar la base de nuevo.
+          </p>
+          <div className="acciones">
+            <button type="button" className="btn btn-peligro" disabled={enviando} onClick={reabrir}>{enviando ? "Reabriendo…" : "Sí, reabrir"}</button>
+            <button type="button" className="btn" disabled={enviando} onClick={() => setConfirmandoReabrir(false)}>Cancelar</button>
+          </div>
+        </div>
+      ) : (
+        <div className="acciones">
+          {rat.estadoBaseLicitud === "revisado" && (
+            <button type="button" className="btn" disabled={bloqueado || enviando} onClick={() => setConfirmandoReabrir(true)}>Reabrir base</button>
+          )}
+          <button type="button" className="btn btn-primario" disabled={bloqueado || enviando || !base || pendiente} onClick={confirmar}>
+            {rat.estadoBaseLicitud === "revisado" ? "Guardar base" : "Confirmar base"}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

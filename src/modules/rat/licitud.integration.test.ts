@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { actualizarRat, confirmarBase, crearRat, obtenerRat, reabrirBase } from "./service";
 import { ErrorDominio } from "./errors";
 import { ESTADO } from "./dominios";
+import { vaciarAuditoriaDePrueba } from "../../../tests/helpers/auditoria-prueba";
 
 // Base de licitud contra MySQL real. Reglas: §1 (sugerencia y confirmación), R2 (una subtabla por base revisada).
 const db = new PrismaClient();
@@ -51,7 +52,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await db.auditoria.deleteMany();
+  await vaciarAuditoriaDePrueba();
   await db.tratamiento.deleteMany();
   await db.referencia_evidencia.deleteMany();
 });

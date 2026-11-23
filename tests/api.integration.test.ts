@@ -8,6 +8,7 @@ import { GET as detalle, PUT as editar } from "../app/api/v1/rat/[id]/route";
 import { PATCH as estado } from "../app/api/v1/rat/[id]/estado/route";
 import { GET as catalogosRoute } from "../app/api/v1/catalogos/route";
 import { DELETE as reabrirRoute, POST as confirmarRoute } from "../app/api/v1/rat/[id]/base-licitud/route";
+import { vaciarAuditoriaDePrueba } from "./helpers/auditoria-prueba";
 
 // Llama a los handlers directamente contra rat_test (reconstruida por global-setup.ts).
 const db = new PrismaClient();
@@ -54,14 +55,16 @@ const base = () => ({
 beforeAll(async () => {
   await db.usuario_administrador.upsert({
     where: { correo_electronico: CORREO },
-    create: { usuario_id: "USR-API", correo_electronico: CORREO, tipo_rol: "OPERATIVO", password_hash: await hash(PASSWORD, 4) },
+    create: { usuario_id: "USR-API", correo_electronico: CORREO, tipo_rol: "AUDITOR", password_hash: await hash(PASSWORD, 4) },
     update: {},
   });
 });
 
 beforeEach(async () => {
-  await db.auditoria.deleteMany();
+  await vaciarAuditoriaDePrueba();
   await db.tratamiento.deleteMany();
+  // El login con contraseña errónea de este archivo no debe dejar la cuenta con fallos acumulados.
+  await db.usuario_administrador.update({ where: { correo_electronico: CORREO }, data: { intentos_fallidos: 0, bloqueado_hasta: null } });
 });
 
 afterAll(() => db.$disconnect());
@@ -74,7 +77,7 @@ describe("API v1 (handlers contra MySQL real)", () => {
     const ok = await call(login)(req("/api/v1/auth/login", "POST", { email: CORREO, password: PASSWORD }, ""), sinCtx);
     expect(ok.status).toBe(200);
     const cuerpo = await ok.json();
-    expect(cuerpo).toEqual({ id: "USR-API", email: CORREO, rol: "OPERATIVO" });
+    expect(cuerpo).toEqual({ id: "USR-API", email: CORREO, rol: "AUDITOR" });
     cookie = (ok.headers.get("set-cookie") ?? "").split(";")[0];
     expect(cookie).toMatch(/^rat_session=/);
   });

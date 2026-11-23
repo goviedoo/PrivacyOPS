@@ -92,10 +92,25 @@ BEGIN
 END`,
 ];
 
+// HU-34 criterio 4: la auditoría es inmutable. Cualquier UPDATE o DELETE sobre auditoria falla en la BD,
+// con independencia de la aplicación.
+export const TRIGGERS_AUDITORIA: string[] = [
+  "DROP TRIGGER IF EXISTS trg_auditoria_inmutable_bu",
+  "DROP TRIGGER IF EXISTS trg_auditoria_inmutable_bd",
+  `CREATE TRIGGER trg_auditoria_inmutable_bu BEFORE UPDATE ON auditoria FOR EACH ROW
+BEGIN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'La auditoría es inmutable: no se puede modificar';
+END`,
+  `CREATE TRIGGER trg_auditoria_inmutable_bd BEFORE DELETE ON auditoria FOR EACH ROW
+BEGIN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'La auditoría es inmutable: no se puede eliminar';
+END`,
+];
+
 export async function aplicarTriggers(databaseUrl: string) {
   const conn = await mysql.createConnection({ uri: databaseUrl, multipleStatements: false });
   try {
-    for (const sql of TRIGGERS_LICITUD) await conn.query(sql);
+    for (const sql of [...TRIGGERS_LICITUD, ...TRIGGERS_AUDITORIA]) await conn.query(sql);
   } finally {
     await conn.end();
   }

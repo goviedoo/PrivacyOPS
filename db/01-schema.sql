@@ -107,6 +107,13 @@ CREATE TABLE usuario_administrador (
     tipo_rol           varchar(30)  NOT NULL,
     correo_electronico varchar(255) NOT NULL UNIQUE,
     password_hash      varchar(255) NOT NULL,           -- extensión: login (bcrypt)
+    nombre             varchar(120) NOT NULL DEFAULT '', -- HU-03: nombre completo
+    telefono           varchar(30)  NULL,               -- HU-03: opcional
+    activo             boolean      NOT NULL DEFAULT TRUE, -- HU-04: desactivación lógica
+    ultimo_acceso      datetime(3)  NULL,               -- HU-04: se actualiza en cada inicio de sesión
+    version_sesion     int          NOT NULL DEFAULT 0, -- HU-04/HU-02: el token lleva esta versión; al cambiar, la sesión deja de valer
+    intentos_fallidos  int          NOT NULL DEFAULT 0, -- límite de login: fallos consecutivos desde el último acceso correcto (o último bloqueo)
+    bloqueado_hasta    datetime(3)  NULL,               -- límite de login: cuenta bloqueada hasta esta fecha (NULL = sin bloqueo)
     CONSTRAINT fk_usuario_rol FOREIGN KEY (tipo_rol) REFERENCES rol(rol_id)
 );
 
@@ -127,11 +134,19 @@ CREATE TABLE sesion (
 );
 
 -- accion en TEXT (no varchar(255)): los motivos de cambio de estado del RAT se guardan aquí.
+-- HU-34: entidad/entidad_id, resultado (EXITO | FALLIDO | DENEGADO), origen y valores anterior/nuevo.
+-- Inmutable: los triggers trg_auditoria_inmutable_bu/_bd (src/lib/db-triggers.ts) impiden UPDATE y DELETE.
 CREATE TABLE auditoria (
-    auditoria_id varchar(60) NOT NULL PRIMARY KEY,
-    usuario_id   varchar(30) NOT NULL,
-    fecha_hora   datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-    accion       text        NOT NULL,
+    auditoria_id   varchar(60) NOT NULL PRIMARY KEY,
+    usuario_id     varchar(30) NOT NULL,
+    fecha_hora     datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    accion         text        NOT NULL,
+    entidad        varchar(60) NULL,
+    entidad_id     varchar(60) NULL,
+    resultado      varchar(20) NOT NULL DEFAULT 'EXITO' CHECK (resultado IN ('EXITO', 'FALLIDO', 'DENEGADO')),
+    origen         varchar(20) NOT NULL DEFAULT 'WEB',
+    valor_anterior text        NULL,
+    valor_nuevo    text        NULL,
     CONSTRAINT fk_auditoria_usuario FOREIGN KEY (usuario_id) REFERENCES usuario_administrador(usuario_id)
 );
 

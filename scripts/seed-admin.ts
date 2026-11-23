@@ -10,7 +10,13 @@ async function main() {
   const passwordHash = await hash(password, 12);
   const u = await prisma.usuario_administrador.upsert({
     where: { correo_electronico: correo },
-    create: { usuario_id: "USR-ADMIN", correo_electronico: correo, tipo_rol: "OPERATIVO", password_hash: passwordHash },
+    create: {
+      usuario_id: "USR-ADMIN",
+      correo_electronico: correo,
+      tipo_rol: "SUPERADMIN", // HU-03 criterio 3: el Superadministrador se aprovisiona aquí, no desde el formulario
+      nombre: process.env.ADMIN_NOMBRE ?? "Superadministrador",
+      password_hash: passwordHash,
+    },
     update: {},
   });
   console.log(`admin: ${u.correo_electronico} (id ${u.usuario_id})`);
