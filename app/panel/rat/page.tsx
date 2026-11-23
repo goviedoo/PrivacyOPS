@@ -34,17 +34,14 @@ export default async function ListaRat() {
         <Link className="btn btn-primario" href="/panel/rat/nuevo"><Icono nombre="mas" /> Nuevo RAT</Link>
       </div>
 
-      <div className="indicadores">
+      <section className="pulso pulso-4" aria-label="Resumen del registro">
         {indicadores.map((x) => (
-          <div key={x.etiqueta} className="indicador">
-            <div className={`indicador-icono ${x.tono}`}><Icono nombre={x.icono} /></div>
-            <div>
-              <div className="indicador-valor">{x.valor}</div>
-              <div className="indicador-etiqueta">{x.etiqueta}</div>
-            </div>
+          <div key={x.etiqueta} className={`pulso-item${x.tono ? ` tono-${x.tono}` : ""}${x.valor === 0 ? " en-cero" : ""}`}>
+            <span className="pulso-cabecera"><span className="pulso-etiqueta">{x.etiqueta}</span><Icono nombre={x.icono} /></span>
+            <span className="pulso-valor">{x.valor}</span>
           </div>
         ))}
-      </div>
+      </section>
 
       <section className="tarjeta tarjeta-tabla">
         <div className="cabecera-tarjeta">

@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { COOKIE, sesionActual } from "@/lib/auth";
-import { Icono, Logo, type NombreIcono } from "../_components/iconos";
-import { MigasSeccion, NavCumplimiento } from "./_components/navegacion";
+import { Icono, Logo } from "../_components/iconos";
+import { MigasSeccion, NavPanel } from "./_components/navegacion";
 
 const ROL_TEXTO: Record<string, string> = { OPERATIVO: "Operativo", AUDITOR: "Auditor" };
 
@@ -11,16 +11,6 @@ async function cerrarSesion() {
   (await cookies()).delete(COOKIE);
   redirect("/login");
 }
-
-// Módulos del MVP aún sin ruta: se muestran deshabilitados.
-const PENDIENTES: { n: string; i: NombreIcono }[] = [
-  { n: "Inicio", i: "inicio" },
-  { n: "Incidentes", i: "alerta" },
-  { n: "Reportes de mitigación", i: "herramienta" },
-  { n: "Riesgos y KPIs", i: "grafico" },
-  { n: "Usuarios y roles", i: "usuarios" },
-  { n: "Auditoría", i: "historial" },
-];
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const sesion = await sesionActual();
@@ -36,14 +26,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
           </div>
         </div>
         <nav className="nav">
-          <div className="nav-titulo">Cumplimiento</div>
-          <NavCumplimiento />
-          <div className="nav-titulo">Próximamente</div>
-          {PENDIENTES.map(({ n, i }) => (
-            <span key={n} className="nav-item deshabilitado" aria-disabled="true">
-              <Icono nombre={i} /> {n}
-            </span>
-          ))}
+          <NavPanel />
         </nav>
         <div className="sidebar-pie">
           <div className="usuario-chip">
