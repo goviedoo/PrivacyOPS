@@ -1,4 +1,5 @@
 import { REQUERIDOS_APROBADO, REQUERIDOS_BORRADOR, REQUERIDOS_EN_REVISION } from "./requeridos";
+import { LONGITUD_RAT, type Limite } from "./longitudes";
 import {
   ESTADO,
   ESTADOS_ACTIVIDAD,
@@ -43,6 +44,28 @@ export function parseFecha(v: unknown): Date | null {
   return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v ? null : d;
 }
 
+// Tipo y longitud según el mapa (longitudes.ts). Vacío (null o solo espacios) no se valida aquí: lo cubre "Obligatorio".
+// Longitud en caracteres (code points), como la cuenta MySQL para VARCHAR en utf8mb4.
+export function erroresTipoLongitud(datos: Record<string, unknown>, mapa: Record<string, Limite>): Record<string, string> {
+  const errores: Record<string, string> = {};
+  for (const [campo, limite] of Object.entries(mapa)) {
+    const v = datos[campo];
+    if (vacio(v)) continue;
+    if (limite === "fecha") {
+      if (!(v instanceof Date) && (typeof v !== "string" || parseFecha(v) === null)) {
+        errores[campo] = typeof v === "string" ? "Fecha no válida" : "Debe ser texto";
+      }
+      continue;
+    }
+    if (typeof v !== "string") {
+      errores[campo] = "Debe ser texto";
+    } else if (typeof limite === "number" && Array.from(v).length > limite) {
+      errores[campo] = `Máximo ${limite} caracteres`;
+    }
+  }
+  return errores;
+}
+
 export function validarRat(datos: Record<string, unknown>, destino: DestinoValidacion): Record<string, string> {
   const requeridos: readonly string[] = [
     ...REQUERIDOS_BORRADOR,
@@ -62,5 +85,6 @@ export function validarRat(datos: Record<string, unknown>, destino: DestinoValid
   if (datos.fecha_ultima_revision != null && parseFecha(datos.fecha_ultima_revision) === null) {
     errores.fecha_ultima_revision = "Fecha no válida";
   }
+  for (const [campo, e] of Object.entries(erroresTipoLongitud(datos, LONGITUD_RAT))) errores[campo] ??= e;
   return errores;
 }

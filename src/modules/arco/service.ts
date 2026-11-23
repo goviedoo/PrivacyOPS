@@ -6,12 +6,15 @@ import { ESTADO_ARCO_INICIAL, INACTIVIDAD_TOMA_MIN } from "./dominios";
 import { ESTADOS_CON_JUSTIFICATIVO, puedeTransicionar, siguientesEstados, type EstadoArco } from "./estados";
 
 const ESTADO_ARCO_TEXTO: Record<string, string> = { CERRADA: "cerrada", RECHAZADA: "rechazada" };
-import { calcularFechaLimite, plazoVencido } from "./plazo";
+import { calcularFechaLimite, plazoVencidoSolicitud } from "./plazo";
 import { normalizarRut } from "./rut";
 import { validarSolicitud, type EntradaSolicitud } from "./validacion";
 
 type Db = PrismaClient;
 type Tx = Prisma.TransactionClient;
+
+// Tope del justificativo al cambiar de estado (mismo límite que la descripción de la solicitud).
+const JUSTIFICATIVO_MAX_CARACTERES = 5000;
 
 const MENSAJE_EN_USO = "La solicitud está siendo manipulada por otro administrador";
 
@@ -95,7 +98,7 @@ export async function tomarSolicitud(db: Db, solicitudId: string, usuarioId: str
       const actual = await tx.solicitud_arco.findUnique({ where: { solicitud_arco_id: solicitudId } });
       if (!actual) throw new ErrorDominio("NO_ENCONTRADO", "Solicitud no encontrada");
       if (actual.usuario_activo_id === usuarioId) {
-        return { ...actual, plazo_vencido: plazoVencido(actual.fecha_hora_limite, ahora) };
+        return { ...actual, plazo_vencido: plazoVencidoSolicitud(actual, ahora) };
       }
       // Toma inactiva: el administrador que la tenía no ha actuado en INACTIVIDAD_TOMA_MIN minutos.
       const ultima = await tx.historial_solicitud_arco.findFirst({
@@ -118,7 +121,7 @@ export async function tomarSolicitud(db: Db, solicitudId: string, usuarioId: str
       usuarioId,
       accion: relevo ? `TOMAR ${solicitudId} (relevo por inactividad de ${relevo})` : `TOMAR ${solicitudId}`,
     });
-    return { ...s, plazo_vencido: plazoVencido(s.fecha_hora_limite, ahora) };
+    return { ...s, plazo_vencido: plazoVencidoSolicitud(s, ahora) };
   });
 }
 
@@ -160,6 +163,9 @@ export async function cambiarEstadoArco(
     const texto = justificativo?.trim() || null;
     if (ESTADOS_CON_JUSTIFICATIVO.includes(a as EstadoArco) && !texto) {
       throw new ErrorDominio("VALIDACION", "Datos no válidos", { justificativo: "Obligatorio para este estado" });
+    }
+    if (texto && texto.length > JUSTIFICATIVO_MAX_CARACTERES) {
+      throw new ErrorDominio("VALIDACION", "Datos no válidos", { justificativo: "Máximo 5000 caracteres" });
     }
     // Un estado terminal (sin transiciones posteriores) libera la solicitud: no debe quedar "En gestión".
     const terminal = siguientesEstados(a).length === 0;

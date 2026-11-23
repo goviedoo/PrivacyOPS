@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BASE_INFO, CAMPOS_SUBTABLA, SUBTABLA_DE_BASE, type Base, type Subtabla } from "@/modules/rat/licitud-reglas";
 import { ESTADO } from "@/modules/rat/dominios";
+import { LONGITUD_SUBTABLA } from "@/modules/rat/longitudes";
 
 // Etiquetas de la prueba que pide cada base (02-modelo-bd.md §2).
 const ETIQUETAS: Record<string, string> = {
@@ -65,6 +66,10 @@ export function BaseLicitudPanel({ rat }: { rat: PanelLicitud }) {
   const requeridos = new Set(sub ? CAMPOS_SUBTABLA[sub].requeridos : []);
   const valor = (c: string) => valores[c] ?? inicial(rat.estadoBaseLicitud === "revisado" && base === rat.baseLicitudConfirmada ? rat.licitud : null, c);
   const pendiente = base ? BASE_INFO[base].pendiente : false;
+  const maxLongitud = (c: string): number | undefined => {
+    const limite = sub ? LONGITUD_SUBTABLA[sub][c] : undefined;
+    return typeof limite === "number" ? limite : undefined;
+  };
 
   async function confirmar() {
     if (!base) return;
@@ -152,9 +157,9 @@ export function BaseLicitudPanel({ rat }: { rat: PanelLicitud }) {
                     {ETIQUETAS[c] ?? c}{requeridos.has(c) && <span className="obligatorio"> *</span>}
                   </label>
                   {AREA.has(c) ? (
-                    <textarea id={`lic-${c}`} rows={2} value={valor(c)} disabled={bloqueado || enviando} onChange={(e) => setValores((p) => ({ ...p, [c]: e.target.value }))} />
+                    <textarea id={`lic-${c}`} rows={2} maxLength={maxLongitud(c)} value={valor(c)} disabled={bloqueado || enviando} onChange={(e) => setValores((p) => ({ ...p, [c]: e.target.value }))} />
                   ) : (
-                    <input id={`lic-${c}`} type={FECHAS.has(c) ? "date" : "text"} value={valor(c)} disabled={bloqueado || enviando} onChange={(e) => setValores((p) => ({ ...p, [c]: e.target.value }))} />
+                    <input id={`lic-${c}`} type={FECHAS.has(c) ? "date" : "text"} maxLength={maxLongitud(c)} value={valor(c)} disabled={bloqueado || enviando} onChange={(e) => setValores((p) => ({ ...p, [c]: e.target.value }))} />
                   )}
                 </>
               )}

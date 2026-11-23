@@ -59,6 +59,43 @@ describe("validarRat", () => {
   });
 });
 
+describe("validarRat: tipo y longitud (límites de columna)", () => {
+  it("acepta exactamente el máximo y rechaza un carácter más", () => {
+    expect(validarRat({ ...base, proceso: "a".repeat(120) }, ESTADO.BORRADOR)).toEqual({});
+    expect(validarRat({ ...base, proceso: "a".repeat(121) }, ESTADO.BORRADOR)).toEqual({ proceso: "Máximo 120 caracteres" });
+    expect(validarRat({ ...base, actividad_tratamiento: "a".repeat(151) }, ESTADO.BORRADOR)).toEqual({ actividad_tratamiento: "Máximo 150 caracteres" });
+    expect(validarRat({ ...base, sistemas: "a".repeat(256) }, ESTADO.BORRADOR)).toEqual({ sistemas: "Máximo 255 caracteres" });
+    expect(validarRat({ ...base, referencia_aviso: "a".repeat(256) }, ESTADO.BORRADOR)).toEqual({ referencia_aviso: "Máximo 255 caracteres" });
+  });
+
+  it("cuenta caracteres (no unidades UTF-16): un emoji cuenta como uno", () => {
+    expect(validarRat({ ...base, proceso: "😀".repeat(120) }, ESTADO.BORRADOR)).toEqual({});
+    expect(validarRat({ ...base, proceso: "😀".repeat(121) }, ESTADO.BORRADOR)).toEqual({ proceso: "Máximo 120 caracteres" });
+  });
+
+  it("el área propietaria admite 120 caracteres (nombre de area_propietaria)", () => {
+    expect(validarRat({ ...base, area_propietaria: "a".repeat(121) }, ESTADO.BORRADOR)).toEqual({ area_propietaria: "Máximo 120 caracteres" });
+  });
+
+  it("rechaza valores no textuales en campos de texto", () => {
+    const e = validarRat({ ...base, proceso: 123, descripcion: ["x"], sistemas: { a: 1 }, operaciones: true }, ESTADO.BORRADOR);
+    expect(e).toEqual({
+      proceso: "Debe ser texto",
+      descripcion: "Debe ser texto",
+      sistemas: "Debe ser texto",
+      operaciones: "Debe ser texto",
+    });
+  });
+
+  it("un valor no textual en un campo obligatorio no se da por vacío", () => {
+    expect(validarRat({ ...base, responsable_interno: 0 }, ESTADO.BORRADOR)).toEqual({ responsable_interno: "Debe ser texto" });
+  });
+
+  it("el dominio de enum prevalece sobre el error de tipo", () => {
+    expect(validarRat({ ...base, origen_datos: 5 }, ESTADO.BORRADOR)).toEqual({ origen_datos: "Valor no válido" });
+  });
+});
+
 describe("parseFecha", () => {
   it("acepta YYYY-MM-DD y Date; rechaza fechas inexistentes", () => {
     expect(parseFecha("2026-10-01")?.toISOString()).toBe("2026-10-01T00:00:00.000Z");

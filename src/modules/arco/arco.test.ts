@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PLAZO_RESPUESTA_DIAS } from "./dominios";
-import { calcularFechaLimite, plazoVencido } from "./plazo";
+import { calcularFechaLimite, plazoVencido, plazoVencidoSolicitud } from "./plazo";
 import { digitoVerificador, normalizarRut, rutValido } from "./rut";
 import { validarSolicitud } from "./validacion";
 
@@ -46,6 +46,23 @@ describe("plazo de respuesta", () => {
     expect(plazoVencido(limite, new Date("2026-12-19T09:59:59Z"))).toBe(false);
     expect(plazoVencido(limite, new Date("2026-12-19T10:00:01Z"))).toBe(true);
     expect(plazoVencido(null, new Date())).toBe(false);
+  });
+
+  it("plazoVencidoSolicitud: una solicitud CERRADA nunca cuenta como vencida", () => {
+    const limite = new Date("2026-12-19T10:00:00Z");
+    const despues = new Date("2026-12-25T10:00:00Z");
+    expect(plazoVencidoSolicitud({ estado_arco_id: "CERRADA", fecha_hora_limite: limite }, despues)).toBe(false);
+  });
+
+  it("plazoVencidoSolicitud: abiertas (incluida RECHAZADA) se rigen por la fecha límite", () => {
+    const limite = new Date("2026-12-19T10:00:00Z");
+    const antes = new Date("2026-12-18T10:00:00Z");
+    const despues = new Date("2026-12-20T10:00:00Z");
+    for (const estado_arco_id of ["RECIBIDA", "EN_PROCESO", "RESPONDIDA", "RECHAZADA"]) {
+      expect(plazoVencidoSolicitud({ estado_arco_id, fecha_hora_limite: limite }, antes)).toBe(false);
+      expect(plazoVencidoSolicitud({ estado_arco_id, fecha_hora_limite: limite }, despues)).toBe(true);
+    }
+    expect(plazoVencidoSolicitud({ estado_arco_id: "RECIBIDA", fecha_hora_limite: null }, despues)).toBe(false);
   });
 });
 

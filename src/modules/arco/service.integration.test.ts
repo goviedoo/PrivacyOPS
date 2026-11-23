@@ -193,6 +193,17 @@ describe("solicitud ARCO: cambio de estado", () => {
     expect(acciones).toContain(`ESTADO ${solicitud_arco_id} RESPONDIDA -> CERRADA: ${"x".repeat(500)}`);
   });
 
+  it("el justificativo no puede superar 5000 caracteres (422) y no cambia el estado", async () => {
+    const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
+    await tomarSolicitud(db, solicitud_arco_id, ADMIN_A);
+    await cambiarEstadoArco(db, solicitud_arco_id, "EN_PROCESO", null, ADMIN_A);
+    const e = await error(cambiarEstadoArco(db, solicitud_arco_id, "RESPONDIDA", "a".repeat(5001), ADMIN_A));
+    expect(e.codigo).toBe("VALIDACION");
+    expect(e.errores).toEqual({ justificativo: "Máximo 5000 caracteres" });
+    expect((await db.solicitud_arco.findUniqueOrThrow({ where: { solicitud_arco_id } })).estado_arco_id).toBe("EN_PROCESO");
+    await cambiarEstadoArco(db, solicitud_arco_id, "RESPONDIDA", "a".repeat(5000), ADMIN_A);
+  });
+
   it("sin tomarla, o tomada por otro, no se puede cambiar el estado", async () => {
     const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
     expect((await error(cambiarEstadoArco(db, solicitud_arco_id, "EN_PROCESO", null, ADMIN_A))).codigo).toBe("CONFLICTO");

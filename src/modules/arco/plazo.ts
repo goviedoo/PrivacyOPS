@@ -11,3 +11,12 @@ export function calcularFechaLimite(creacion: Date, dias: number = PLAZO_RESPUES
 export function plazoVencido(fechaLimite: Date | null | undefined, ahora: Date): boolean {
   return fechaLimite != null && fechaLimite.getTime() < ahora.getTime();
 }
+
+// Regla única para "con plazo vencido": una solicitud CERRADA ya no corre plazo (misma regla que la UI:
+// textoPlazo(..., cerrada) y el chip de plazo en lista y detalle).
+export function plazoVencidoSolicitud(
+  s: { estado_arco_id: string; fecha_hora_limite: Date | null | undefined },
+  ahora: Date,
+): boolean {
+  return s.estado_arco_id !== "CERRADA" && plazoVencido(s.fecha_hora_limite, ahora);
+}

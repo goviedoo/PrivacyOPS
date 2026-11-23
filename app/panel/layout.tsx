@@ -2,6 +2,9 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { COOKIE, sesionActual } from "@/lib/auth";
 import { Icono, Logo, type NombreIcono } from "../_components/iconos";
+import { MigasSeccion, NavCumplimiento } from "./_components/navegacion";
+
+const ROL_TEXTO: Record<string, string> = { OPERATIVO: "Operativo", AUDITOR: "Auditor" };
 
 async function cerrarSesion() {
   "use server";
@@ -34,12 +37,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         </div>
         <nav className="nav">
           <div className="nav-titulo">Cumplimiento</div>
-          <a href="/panel/rat" aria-current="page">
-            <Icono nombre="documento" /> Registro de tratamientos
-          </a>
-          <a href="/panel/arco">
-            <Icono nombre="bandeja" /> Solicitudes ARCO+
-          </a>
+          <NavCumplimiento />
           <div className="nav-titulo">Próximamente</div>
           {PENDIENTES.map(({ n, i }) => (
             <span key={n} className="nav-item deshabilitado" aria-disabled="true">
@@ -52,7 +50,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
             <div className="avatar" aria-hidden="true">AD</div>
             <div>
               <div className="usuario-nombre">Administrador</div>
-              <div className="usuario-rol">{sesion.rol}</div>
+              <div className="usuario-rol">{ROL_TEXTO[sesion.rol] ?? sesion.rol}</div>
             </div>
           </div>
           <form action={cerrarSesion}>
@@ -64,8 +62,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         <header className="topbar">
           <div className="migas">
             <span>Privacy OPS</span>
-            <Icono nombre="derecha" className="icono" />
-            <strong>Registro de tratamientos (RAT)</strong>
+            <MigasSeccion />
           </div>
           <div className="topbar-acciones">
             <span className="badge badge-exito">Ley 21.719</span>

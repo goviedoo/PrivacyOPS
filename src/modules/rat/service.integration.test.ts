@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { actualizarRat, cambiarEstado, confirmarBase, crearRat, listarRat, obtenerRat } from "./service";
 import { ErrorDominio } from "./errors";
 import { ESTADO } from "./dominios";
+import { errorDominio } from "@/lib/api";
 
 // Corre contra MySQL real (base rat_test, reconstruida por tests/global-setup.ts). Limpia sólo tablas RAT.
 const db = new PrismaClient();
@@ -179,5 +180,49 @@ describe("RAT (MySQL real)", () => {
       codigo: "VALIDACION",
       errores: { cat_finalidad_id: "Selecciona una opción válida" },
     });
+  });
+
+  it("crear rechaza no-texto y longitudes excedidas con VALIDACION (422, no 500 de la BD)", async () => {
+    const e = await error(crearRat(db, { ...base(), proceso: 123, actividad_tratamiento: "a".repeat(151) }, USUARIO));
+    expect(e.codigo).toBe("VALIDACION");
+    expect(e.errores).toEqual({ proceso: "Debe ser texto", actividad_tratamiento: "Máximo 150 caracteres" });
+    expect(errorDominio(e).status).toBe(422);
+    expect(await db.tratamiento.count()).toBe(0);
+  });
+
+  it("crear rechaza un nombre de área de más de 120 caracteres con VALIDACION", async () => {
+    const e = await error(crearRat(db, { ...base(), area_propietaria: "a".repeat(121) }, USUARIO));
+    expect(e.errores).toEqual({ area_propietaria: "Máximo 120 caracteres" });
+    expect(await db.area_propietaria.count({ where: { nombre: "a".repeat(121) } })).toBe(0);
+  });
+
+  it("editar: un área vaciada da VALIDACION (422) y no se sustituye por la anterior", async () => {
+    const r = await crearRat(db, base(), USUARIO);
+    const e = await error(actualizarRat(db, r.tratamiento_id, { area_propietaria: "" }, USUARIO));
+    expect(e.codigo).toBe("VALIDACION");
+    expect(e.errores).toEqual({ area_propietaria: "Obligatorio" });
+    expect(errorDominio(e).status).toBe(422);
+    const actual = await obtenerRat(db, r.tratamiento_id);
+    expect(actual?.area_propietaria).toBe("RRHH");
+  });
+
+  it("editar rechaza un campo de texto con tipo incorrecto (422)", async () => {
+    const r = await crearRat(db, base(), USUARIO);
+    const e = await error(actualizarRat(db, r.tratamiento_id, { sistemas: ["x"] }, USUARIO));
+    expect(e.errores).toEqual({ sistemas: "Debe ser texto" });
+  });
+
+  it("confirmar base rechaza datos de licitud de tipo incorrecto o demasiado largos (422)", async () => {
+    const r = await crearRat(db, completo(), USUARIO);
+    await cambiarEstado(db, r.tratamiento_id, { a: ESTADO.EN_REVISION }, USUARIO);
+    const rat = await obtenerRat(db, r.tratamiento_id);
+    const sugerida = rat!.sugerenciaBase.candidatos[0];
+
+    const noTexto = await error(confirmarBase(db, r.tratamiento_id, { base: sugerida, licitud: { contrato_ref: 42 } }, USUARIO));
+    expect(noTexto.errores).toEqual({ contrato_ref: "Debe ser texto" });
+    const largo = await error(confirmarBase(db, r.tratamiento_id, { base: sugerida, licitud: { contrato_ref: "c".repeat(256) } }, USUARIO));
+    expect(largo.errores).toEqual({ contrato_ref: "Máximo 255 caracteres" });
+    expect(errorDominio(largo).status).toBe(422);
+    expect((await obtenerRat(db, r.tratamiento_id))?.estado_base_licitud).toBe("sugerido");
   });
 });

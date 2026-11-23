@@ -7,6 +7,7 @@ import type { obtenerRat } from "@/modules/rat/service";
 import { REQUERIDOS_APROBADO, REQUERIDOS_BORRADOR, REQUERIDOS_EN_REVISION } from "@/modules/rat/requeridos";
 import { BASE_INFO, sugerirBase, type Base } from "@/modules/rat/licitud-reglas";
 import { ESTADO } from "@/modules/rat/dominios";
+import { LONGITUD_RAT } from "@/modules/rat/longitudes";
 import { BaseLicitudPanel, type PanelLicitud } from "./base-licitud-panel";
 import { Icono } from "../../../_components/iconos";
 
@@ -143,9 +144,11 @@ function construir(valores: Record<string, string>): Record<string, unknown> {
 function Campo({ c, valor, error, onChange, disabled }: { c: Campo; valor: string; error?: string; onChange: (v: string) => void; disabled: boolean }) {
   const id = `f-${c.name}`;
   const m = marca(c.name);
+  const limite = LONGITUD_RAT[c.name];
+  const maxLength = typeof limite === "number" ? limite : undefined;
   const control =
     c.tipo === "area" ? (
-      <textarea id={id} name={c.name} rows={3} value={valor} disabled={disabled} onChange={(e) => onChange(e.target.value)} />
+      <textarea id={id} name={c.name} rows={3} maxLength={maxLength} value={valor} disabled={disabled} onChange={(e) => onChange(e.target.value)} />
     ) : c.tipo === "select" ? (
       <select id={id} name={c.name} value={valor} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
         <option value="">— elegir —</option>
@@ -154,7 +157,7 @@ function Campo({ c, valor, error, onChange, disabled }: { c: Campo; valor: strin
         ))}
       </select>
     ) : (
-      <input id={id} name={c.name} type={c.tipo === "fecha" ? "date" : "text"} value={valor} disabled={disabled} onChange={(e) => onChange(e.target.value)} />
+      <input id={id} name={c.name} type={c.tipo === "fecha" ? "date" : "text"} maxLength={maxLength} value={valor} disabled={disabled} onChange={(e) => onChange(e.target.value)} />
     );
   const entrada = c.entradaLicitud;
   return (
@@ -220,6 +223,8 @@ export function FormularioRat({ catalogos, rat }: { catalogos: Catalogos; rat?: 
   }, [catalogos, valores.cat_finalidad_id, valores.cat_categoria_titular_id, valores.categoria_dato_max_id]);
 
   const pasoConError = (i: number) => lista[i].campos.some((c) => errores[c.name]);
+  // Campos que el formulario muestra: los de los pasos y el motivo de la transición.
+  const visibles = new Set<string>([...campos.map((c) => c.name), "motivo"]);
 
   // Guardar y transiciones comparten manejo: error → errores por campo; ok → devuelve el JSON.
   async function enviar(url: string, method: string, body: unknown) {
@@ -231,8 +236,11 @@ export function FormularioRat({ catalogos, rat }: { catalogos: Catalogos; rat?: 
     const data = await r.json();
     if (!r.ok) {
       setErrores(data.errors ?? {});
-      setAviso(data.errors ? "Revisa los campos marcados" : data.error);
-      if (data.errors) {
+      // Solo "Revisa los campos marcados" si el error se ve en algún campo; si no (p. ej. cat_base_licitud_id), va el mensaje del servidor.
+      const claves = Object.keys(data.errors ?? {});
+      const hayVisible = claves.some((k) => visibles.has(k));
+      setAviso(hayVisible ? "Revisa los campos marcados" : data.error ?? "No se pudo guardar");
+      if (hayVisible) {
         // Lleva al primer paso que tenga un error.
         const primero = lista.findIndex((p) => p.campos.some((c) => data.errors[c.name]));
         if (primero >= 0) setPaso(primero);
@@ -359,6 +367,8 @@ export function FormularioRat({ catalogos, rat }: { catalogos: Catalogos; rat?: 
             <textarea id="f-motivo" rows={2} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
             {errores.motivo && <span className="error-campo" role="alert">{errores.motivo}</span>}
           </div>
+          {/* Errores de la base de licitud (p. ej. "Confirma la base antes de validar"): no pertenecen a ningún campo de los pasos. */}
+          {errores.cat_base_licitud_id && <p className="error-campo" role="alert">{errores.cat_base_licitud_id}</p>}
           <div className="acciones">
             {TRANSICIONES[rat.estado_registro].map((t) => (
               <button key={t.a} type="button" className={`btn ${t.v}`} disabled={enviando} onClick={() => transicionar(t.a)}>

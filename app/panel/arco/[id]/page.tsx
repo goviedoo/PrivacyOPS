@@ -19,9 +19,19 @@ function pasoActual(estado: string): number {
   return i === -1 ? 1 : i; // Rechazada: la revisión ya se hizo; el paso activo es "Rechazada" (fila aparte).
 }
 
-// Clase visual de cada paso. Rechazada no pasa por Respondida: ahí el paso queda pendiente.
-function claseDePaso(i: number, actual: number, estado: string): "hecho" | "actual" | "pendiente" {
-  if (estado === "RECHAZADA") return i <= 1 ? "hecho" : "pendiente";
+// Clase visual de cada paso. Rechazada puede venir de Recibida (sin revisión) o de En revisión: "En revisión"
+// sólo está hecho si la solicitud pasó por EN_PROCESO; Respondida nunca ocurre en Rechazada (pendiente).
+function claseDePaso(
+  i: number,
+  actual: number,
+  estado: string,
+  revisionHecha: boolean,
+): "hecho" | "actual" | "pendiente" {
+  if (estado === "RECHAZADA") {
+    if (i === 0) return "hecho";
+    if (i === 1 && revisionHecha) return "hecho";
+    return "pendiente";
+  }
   return i < actual ? "hecho" : i === actual ? "actual" : "pendiente";
 }
 
@@ -77,7 +87,7 @@ export default async function DetalleArco({ params }: { params: Promise<{ id: st
           <h2>Flujo de la solicitud</h2>
           <ol className="flujo">
             {PASOS.map((p, i) => {
-              const clase = claseDePaso(i, actual, s.estado_arco_id);
+              const clase = claseDePaso(i, actual, s.estado_arco_id, s.paso_revision_hecho);
               return (
                 <li key={p.id} className={`paso-flujo ${clase}`} aria-current={clase === "actual" ? "step" : undefined}>
                   <span className="punto" aria-hidden="true" />

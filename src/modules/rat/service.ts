@@ -5,7 +5,8 @@ import { ErrorDominio } from "./errors";
 import { estadoAlEditar, transicionar } from "./state-machine";
 import { BASE_INFO, BASES, CAMPOS_SUBTABLA, SUBTABLA_DE_BASE, sugerirBase, validarLicitud, type Base, type Subtabla } from "./licitud-reglas";
 import { VIGENCIA_MESES, completitud, estadoRevision, type EstadoRevision } from "./vigencia";
-import { parseFecha, validarRat, type DestinoValidacion } from "./validation";
+import { parseFecha, validarRat, erroresTipoLongitud, type DestinoValidacion } from "./validation";
+import { LONGITUD_AREA, LONGITUD_BASE_REVISADA_POR, LONGITUD_SUBTABLA } from "./longitudes";
 
 type Db = PrismaClient;
 type Tx = Prisma.TransactionClient;
@@ -67,6 +68,9 @@ async function exigirCatalogos(db: Db, datos: Datos) {
 async function resolverArea(tx: Tx, nombre: unknown): Promise<string> {
   const n = typeof nombre === "string" ? nombre.trim() : "";
   if (!n) throw new ErrorDominio("VALIDACION", "Datos no válidos", { area_propietaria: "Obligatorio" });
+  if (n.length > LONGITUD_AREA) {
+    throw new ErrorDominio("VALIDACION", "Datos no válidos", { area_propietaria: `Máximo ${LONGITUD_AREA} caracteres` });
+  }
   const existente = await tx.area_propietaria.findUnique({ where: { nombre: n } });
   if (existente) return existente.area_prop_id;
   const creada = await tx.area_propietaria.create({
@@ -137,6 +141,9 @@ function delegado(db: Db | Tx, s: Subtabla): DelegadoSubtabla {
 function datosSubtabla(base: Base, licitud: Datos): Datos {
   const sub = SUBTABLA_DE_BASE[base] as Subtabla;
   const { requeridos, opcionales } = CAMPOS_SUBTABLA[sub];
+  // Tipo y longitud antes de tocar la BD: un no-texto o un texto largo daría 500 en vez de 422.
+  const errores = erroresTipoLongitud(licitud, LONGITUD_SUBTABLA[sub]);
+  if (Object.keys(errores).length) throw new ErrorDominio("VALIDACION", "Datos de licitud no válidos", errores);
   const out: Datos = {};
   for (const c of [...requeridos, ...opcionales]) {
     let v = licitud[c];
@@ -226,7 +233,8 @@ export async function actualizarRat(db: Db, id: string, datos: Datos, usuarioId:
   const merged: Datos = {
     ...actual,
     ...cambios,
-    area_propietaria: cambios.area_propietaria ?? (await nombreArea(db, actual.area_propietaria_id)),
+    // Si el cliente envía area_propietaria (aunque sea null), se valida ese valor; no se sustituye por el actual.
+    area_propietaria: "area_propietaria" in cambios ? cambios.area_propietaria : await nombreArea(db, actual.area_propietaria_id),
   };
   if (actual.estado_base_licitud === "sugerido") {
     const sugerida = (await candidatosPara(db, merged))[0] ?? null;
@@ -305,6 +313,8 @@ export async function confirmarBase(db: Db, id: string, { base, licitud }: { bas
   if (!candidatos.includes(b)) throw error("La base no corresponde a la finalidad y al titular de este RAT");
   const erroresLicitud = validarLicitud(b, licitud);
   if (Object.keys(erroresLicitud).length) throw new ErrorDominio("VALIDACION", "Datos de licitud incompletos", erroresLicitud);
+  // Antes de la FK de evidencia: un valor de tipo incorrecto no debe llegar a Prisma.
+  const datos = datosSubtabla(b, licitud);
 
   const sub = SUBTABLA_DE_BASE[b] as Subtabla;
   // registro_evidencia_ref es clave foránea: la evidencia debe existir antes.
@@ -317,7 +327,9 @@ export async function confirmarBase(db: Db, id: string, { base, licitud }: { bas
     }
   }
   const usuario = await db.usuario_administrador.findUnique({ where: { usuario_id: usuarioId }, select: { correo_electronico: true } });
-  const datos = datosSubtabla(b, licitud);
+  // base_revisada_por es VARCHAR(120): si el correo no cabe, se guarda el id de usuario (VARCHAR(30)).
+  const correo = usuario?.correo_electronico;
+  const revisadaPor = correo && correo.length <= LONGITUD_BASE_REVISADA_POR ? correo : usuarioId;
 
   try {
     return await db.$transaction(async (tx) => {
@@ -329,7 +341,7 @@ export async function confirmarBase(db: Db, id: string, { base, licitud }: { bas
         data: {
           cat_base_licitud_id: b,
           estado_base_licitud: "revisado",
-          base_revisada_por: usuario?.correo_electronico ?? usuarioId,
+          base_revisada_por: revisadaPor,
           base_revisada_at: new Date(),
           estado_registro: destino,
         },
