@@ -28,7 +28,6 @@ export default async function ListaRat() {
     <>
       <div className="cabecera-pagina">
         <div>
-          <span className="sobretitulo">Cumplimiento · Ley 21.719</span>
           <h1>Registro de tratamientos (RAT)</h1>
           <p className="muted">Inventario de las actividades de tratamiento de datos personales de la organización.</p>
         </div>

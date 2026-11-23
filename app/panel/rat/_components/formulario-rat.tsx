@@ -115,6 +115,13 @@ const ESTADO_BADGE: Record<string, string> = {
   [ESTADO.DADO_DE_BAJA]: "badge",
 };
 
+// Revisión periódica: mismo texto y tono que la columna "Revisión" de la lista.
+const REVISION_BADGE: Record<string, [string, string]> = {
+  VIGENTE: ["vigente", "badge badge-exito"],
+  VENCIDA: ["vencida", "badge badge-peligro"],
+  SIN_FECHA: ["sin fecha", "badge"],
+};
+
 // v: variante visual del botón (primario avanza, secundario devuelve, peligro desactiva).
 const TRANSICIONES: Record<string, { a: string; texto: string; v: string }[]> = {
   [ESTADO.BORRADOR]: [{ a: ESTADO.EN_REVISION, texto: "Enviar a revisión", v: "btn-primario" }],
@@ -293,7 +300,7 @@ export function FormularioRat({ catalogos, rat }: { catalogos: Catalogos; rat?: 
       {rat && (
         <div className="barra-estado">
           <span className={ESTADO_BADGE[rat.estado_registro] ?? "badge"}>{rat.estado_registro}</span>
-          <span className="badge">Revisión: {rat.estadoRevision}</span>
+          <span className={REVISION_BADGE[rat.estadoRevision]?.[1] ?? "badge"}>Revisión {REVISION_BADGE[rat.estadoRevision]?.[0] ?? rat.estadoRevision}</span>
           <span className={rat.estado_base_licitud === "revisado" ? "badge badge-exito" : "badge badge-advertencia"}>Base: {rat.estado_base_licitud === "revisado" ? "confirmada" : "sugerida"}</span>
           <div className="progreso" title="Completitud del registro">
             <span>Completitud</span>

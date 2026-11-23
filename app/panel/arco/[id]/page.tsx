@@ -7,7 +7,8 @@ import { siguientesEstados } from "@/modules/arco/estados";
 import { AccionActivo } from "../_components/accion-activo";
 import { ActualizarDetalle } from "../_components/actualizar-detalle";
 import { CambiarEstado } from "../_components/cambiar-estado";
-import { ESTADO_ARCO, formatoFecha, formatoRut, textoPlazo } from "../_components/formato";
+import { Icono } from "../../../_components/iconos";
+import { ESTADO_ARCO, TONO_ESTADO_ARCO, formatoFecha, formatoRut, textoPlazo, tonoPlazo } from "../_components/formato";
 
 // Pasos del flujo (mockup, pág. 8). Rechazada se muestra aparte porque ramifica desde la revisión.
 // El nombre de cada paso sale de ESTADO_ARCO, el mismo que usan la lista y el encabezado.
@@ -46,18 +47,28 @@ export default async function DetalleArco({ params }: { params: Promise<{ id: st
   const esOperativo = sesion?.rol === "OPERATIVO";
   const tomadaPorMi = s.activo && s.usuario_activo_id === sesion?.usuarioId;
   const etiquetaEstado = ESTADO_ARCO[s.estado_arco_id] ?? s.estado_arco_id;
+  const cerrada = s.estado_arco_id === "CERRADA";
 
   return (
     <>
-      <h1>{s.numero_caso} · {s.titulares.nombre_completo}</h1>
+      <div className="cabecera-pagina">
+        <div>
+          <Link className="volver" href="/panel/arco"><Icono nombre="izquierda" /> Solicitudes ARCO+</Link>
+          <h1>{s.numero_caso} · {s.titulares.nombre_completo}</h1>
+        </div>
+      </div>
       <ActualizarDetalle />
-      <div className="encabezado-arco">
-        <Link className="btn btn-pill" href="/panel/arco">← Volver</Link>
-        <span className="badge badge-info">{s.soli_tipo}</span>
-        <span className="badge badge-info">{etiquetaEstado}</span>
-        <span className={s.estado_arco_id === "CERRADA" ? "badge" : s.plazo_vencido ? "badge badge-peligro" : "badge badge-exito"}>
-          {textoPlazo(s.fecha_hora_limite, s.plazo_vencido, ahora, s.estado_arco_id === "CERRADA")}
+      <div className="barra-estado">
+        <span className="badge badge-info sin-punto">{s.soli_tipo}</span>
+        <span className={TONO_ESTADO_ARCO[s.estado_arco_id] ?? "badge"}>{etiquetaEstado}</span>
+        <span className={tonoPlazo(s.fecha_hora_limite, s.plazo_vencido, ahora, cerrada)}>
+          {textoPlazo(s.fecha_hora_limite, s.plazo_vencido, ahora, cerrada)}
         </span>
+        {s.activo && (
+          <span className="gestion gestion-tomada barra-derecha">
+            <Icono nombre="candado" /> {tomadaPorMi ? "La estás gestionando tú" : "En gestión por otro administrador"}
+          </span>
+        )}
       </div>
 
       <div className="detalle-arco">

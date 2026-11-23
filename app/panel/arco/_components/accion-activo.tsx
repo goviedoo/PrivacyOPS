@@ -40,7 +40,7 @@ export function AccionActivo({ solicitudId, activo, tomadaPorMi, puedeGestionar,
     return (
       <div className="accion-solicitud">
         <p className="muted">Estás gestionando esta solicitud. Libérala cuando termines.</p>
-        <button className="btn btn-primario btn-pill" disabled={enviando} onClick={() => ejecutar("DELETE")}>
+        <button className="btn btn-primario" disabled={enviando} onClick={() => ejecutar("DELETE")}>
           Liberar solicitud
         </button>
         {avisoError}
@@ -78,7 +78,7 @@ export function AccionActivo({ solicitudId, activo, tomadaPorMi, puedeGestionar,
   return (
     <div className="accion-solicitud">
       <p className="muted">Toma la solicitud para trabajarla. Nadie más podrá gestionarla mientras la tengas.</p>
-      <button className="btn btn-primario btn-pill" disabled={enviando} onClick={() => ejecutar("POST")}>
+      <button className="btn btn-primario" disabled={enviando} onClick={() => ejecutar("POST")}>
         Tomar solicitud
       </button>
       {avisoError}

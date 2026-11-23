@@ -8,10 +8,10 @@ type Props = { solicitudId: string; siguientes: string[] };
 
 // Acciones del mockup (pág. 8): cada transición disponible es un botón con su verbo.
 const ACCION: Record<string, { texto: string; clase: string }> = {
-  EN_PROCESO: { texto: "Pasar a revisión", clase: "btn btn-pill" },
-  RESPONDIDA: { texto: "Aceptar y responder", clase: "btn btn-primario btn-pill" },
-  RECHAZADA: { texto: "Rechazar solicitud", clase: "btn btn-peligro btn-pill" },
-  CERRADA: { texto: "Cerrar solicitud", clase: "btn btn-primario btn-pill" },
+  EN_PROCESO: { texto: "Pasar a revisión", clase: "btn" },
+  RESPONDIDA: { texto: "Aceptar y responder", clase: "btn btn-primario" },
+  RECHAZADA: { texto: "Rechazar solicitud", clase: "btn btn-peligro" },
+  CERRADA: { texto: "Cerrar solicitud", clase: "btn btn-primario" },
 };
 
 // Acciones sobre una solicitud que el administrador tiene tomada. Responder, rechazar y cerrar exigen texto.
@@ -61,7 +61,7 @@ export function CambiarEstado({ solicitudId, siguientes }: Props) {
       )}
       <div className="botones-arco">
         {siguientes.map((destino) => {
-          const accion = ACCION[destino] ?? { texto: destino, clase: "btn btn-pill" };
+          const accion = ACCION[destino] ?? { texto: destino, clase: "btn" };
           const bloqueada = enviando || (requiere(destino) && vacio);
           return (
             <button key={destino} type="button" className={accion.clase} disabled={bloqueada} onClick={() => ejecutar(destino)}>

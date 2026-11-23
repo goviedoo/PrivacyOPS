@@ -9,6 +9,26 @@ export const ESTADO_ARCO: Record<string, string> = {
   RECHAZADA: "Rechazada",
 };
 
+// Tono del badge de cada estado: mismo vocabulario de color que los estados del RAT.
+export const TONO_ESTADO_ARCO: Record<string, string> = {
+  RECIBIDA: "badge badge-info",
+  EN_PROCESO: "badge badge-advertencia",
+  RESPONDIDA: "badge badge-exito",
+  CERRADA: "badge",
+  RECHAZADA: "badge badge-peligro",
+};
+
+// Días bajo los que el plazo se marca como próximo a vencer (aviso antes de que venza).
+const DIAS_AVISO_PLAZO = 5;
+
+// Tono del badge de plazo: vencido en rojo, próximo a vencer en ámbar, holgado en verde, cerrada neutro.
+export function tonoPlazo(limite: Date | null, vencido: boolean, ahora: Date, cerrada = false): string {
+  if (cerrada || !limite) return "badge";
+  if (vencido) return "badge badge-peligro";
+  const dias = Math.ceil((limite.getTime() - ahora.getTime()) / DIA_MS);
+  return dias <= DIAS_AVISO_PLAZO ? "badge badge-alerta" : "badge badge-exito";
+}
+
 const fecha = new Intl.DateTimeFormat("es-CL", { dateStyle: "medium", timeZone: "America/Santiago" });
 export const formatoFecha = (d: Date | null) => (d ? fecha.format(d) : "Sin fecha");
 
