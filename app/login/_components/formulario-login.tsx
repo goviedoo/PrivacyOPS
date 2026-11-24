@@ -61,7 +61,8 @@ export function FormularioLogin({ motivo }: { motivo?: string }) {
           <h1>Iniciar sesión</h1>
           <p className="muted">Acceso exclusivo para usuarios internos de la organización.</p>
           {aviso && <p className="aviso aviso-alerta" role="status">{aviso}</p>}
-          <form onSubmit={enviar} noValidate>
+          {/* method="post": si el JavaScript no carga, la contraseña no debe viajar en la URL (GET). */}
+          <form method="post" onSubmit={enviar} noValidate>
             <div className="campo">
               <label htmlFor="email">Correo electrónico</label>
               <input id="email" name="email" type="text" autoComplete="username" placeholder="nombre@datalexia.cl"
