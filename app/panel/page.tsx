@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { sesionActual } from "@/lib/auth";
 import { paginaDenegada, puede } from "@/modules/usuarios/permisos";
 import { dashboardParaRol, obtenerDashboard } from "@/modules/dashboard/indicadores";
+import { umbralesArco } from "@/lib/alertas-config";
 import { Icono } from "../_components/iconos";
 import { AccesoDenegado } from "./_components/acceso-denegado";
 import { CriticidadBadge } from "./_components/insignias";
@@ -10,7 +11,8 @@ import { EstadoVacio } from "./_components/estado";
 import { Indicador } from "./_components/indicador";
 
 // Destino de cada tipo de alerta. Solo se enlaza lo que tiene pantalla en el MVP.
-const RUTA_ALERTA: Record<string, string> = { ARCO_VENCIDA: "/panel/arco", ARCO_POR_VENCER: "/panel/arco" };
+// Las alertas ARCO abren la bandeja ya filtrada por ese plazo (HU-14 criterio 5).
+const RUTA_ALERTA: Record<string, string> = { ARCO_VENCIDA: "/panel/arco?plazo=vencida", ARCO_POR_VENCER: "/panel/arco?plazo=por_vencer" };
 
 // HU-33: dashboard general para todos los roles con dashboard · consultar (Superadministrador, Auditor y Operativo).
 export default async function Inicio() {
@@ -19,6 +21,7 @@ export default async function Inicio() {
 
   // H1: los indicadores RAT solo llegan a quien puede consultar RAT (matriz). Auditor y Superadministrador sí; Operativo no.
   const puedeVerRat = puede(sesion.rol, "rat", "consultar");
+  const ventanaArco = Math.max(...umbralesArco());
   const d = dashboardParaRol(await obtenerDashboard(prisma, new Date()), sesion.rol, puedeVerRat);
   const { rat } = d;
   const puedeNuevoRat = puede(sesion.rol, "rat", "gestionar");
@@ -40,11 +43,11 @@ export default async function Inicio() {
       </div>
 
       <div className="indicadores indicadores-seis">
-        <Indicador href="/panel/arco" etiqueta="Solicitudes ARCO+ pendientes" valor={d.arco.pendientes} detalle={`${d.arco.por_vencer} por vencer`} icono="bandeja" tono="info" />
+        <Indicador href="/panel/arco" etiqueta="Solicitudes ARCO+ pendientes" valor={d.arco.pendientes} detalle={`${d.arco.por_vencer} por vencer (≤ ${ventanaArco} días)`} icono="bandeja" tono="info" />
         {puedeVerRat && <Indicador href="/panel/rat" etiqueta="RAT en revisión" valor={rat.en_revision} detalle={`de ${rat.total} registrados`} icono="documento" tono="info" />}
         <Indicador pronto etiqueta="Incidentes abiertos" icono="alerta" />
         <Indicador pronto etiqueta="Riesgos críticos vigentes" icono="grafico" />
-        <Indicador href="/panel/arco" etiqueta="Solicitudes ARCO+ vencidas" valor={d.arco.vencidas} detalle="Plazo legal vencido" icono="alerta" tono="peligro" />
+        <Indicador href="/panel/arco?plazo=vencida" etiqueta="Solicitudes ARCO+ vencidas" valor={d.arco.vencidas} detalle="Plazo legal vencido" icono="alerta" tono="peligro" />
         <Indicador pronto etiqueta="Reportes pendientes de envío" icono="herramienta" />
       </div>
 
@@ -95,6 +98,19 @@ export default async function Inicio() {
                     </div>
                   );
                 })}
+                {/* HU-20: vencimientos derivados de la fecha de revisión (RAT Validados). No cambian el estado. */}
+                <div className="estado-fila">
+                  <div className="estado-cabecera">
+                    <Link href="/panel/rat?vencimiento=por_vencer">Por vencer</Link>
+                    <span>{rat.por_vencer}</span>
+                  </div>
+                </div>
+                <div className="estado-fila">
+                  <div className="estado-cabecera">
+                    <Link href="/panel/rat?vencimiento=vencido">Vencidos</Link>
+                    <span>{rat.vencidos}</span>
+                  </div>
+                </div>
               </div>
             </section>
           )}

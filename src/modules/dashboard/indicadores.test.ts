@@ -54,21 +54,27 @@ describe("ratDesdeGrupos (HU-33)", () => {
         { estado_registro: "Validado", n: 4 },
         { estado_registro: "Dado de baja", n: 1 },
       ]),
-    ).toEqual({ total: 10, borradores: 2, en_revision: 3, aprobados: 4 });
+    ).toEqual({ total: 10, borradores: 2, en_revision: 3, aprobados: 4, por_vencer: 0, vencidos: 0 });
   });
 
   it("sin grupos: todo a cero", () => {
-    expect(ratDesdeGrupos([])).toEqual({ total: 0, borradores: 0, en_revision: 0, aprobados: 0 });
+    expect(ratDesdeGrupos([])).toEqual({ total: 0, borradores: 0, en_revision: 0, aprobados: 0, por_vencer: 0, vencidos: 0 });
+  });
+
+  it("incluye los vencimientos derivados que recibe (HU-20)", () => {
+    expect(ratDesdeGrupos([{ estado_registro: "Validado", n: 2 }], { por_vencer: 1, vencidos: 1 })).toEqual({
+      total: 2, borradores: 0, en_revision: 0, aprobados: 2, por_vencer: 1, vencidos: 1,
+    });
   });
 });
 
 describe("dashboardParaRol (HU-33, A)", () => {
   const d: Dashboard = {
     arco: { pendientes: 3, vencidas: 1, por_vencer: 2 },
-    rat: { total: 10, borradores: 2, en_revision: 3, aprobados: 4 },
+    rat: { total: 10, borradores: 2, en_revision: 3, aprobados: 4, por_vencer: 1, vencidos: 1 },
     alertas: [{ tipo: "ARCO_VENCIDA", titulo: "t", referencia: "r", criticidad: "alta" }],
   };
-  const ceros = { total: 0, borradores: 0, en_revision: 0, aprobados: 0 };
+  const ceros = { total: 0, borradores: 0, en_revision: 0, aprobados: 0, por_vencer: 0, vencidos: 0 };
 
   it("SUPERADMIN y AUDITOR ven el bloque RAT", () => {
     expect(dashboardParaRol(d, "SUPERADMIN", true).rat).toEqual(d.rat);

@@ -61,7 +61,7 @@ export default async function DetalleArco({ params }: { params: Promise<{ id: st
         <Link className="btn btn-pill" href="/panel/arco">← Volver</Link>
         <span className="badge badge-info">{s.soli_tipo}</span>
         <span className="badge badge-info">{etiquetaEstado}</span>
-        <PlazoBadge limite={s.fecha_hora_limite} vencido={s.plazo_vencido} ahora={ahora} cerrada={s.estado_arco_id === "CERRADA"} />
+        <PlazoBadge limite={s.fecha_hora_limite} vencido={s.plazo_vencido} ahora={ahora} cerrada={s.estado_arco_id === "CERRADA"} porVencer={s.plazo_por_vencer} />
       </div>
 
       <div className="detalle-arco">

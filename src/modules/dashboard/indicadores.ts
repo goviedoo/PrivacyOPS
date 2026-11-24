@@ -1,18 +1,19 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
+import { umbralesArco, umbralesRat } from "../../lib/alertas-config";
 import { ESTADO } from "../rat/dominios";
+import { contarVencimientos, vencimientoRat } from "../rat/vencimiento";
+import { finVentanaPorVencer } from "../arco/plazo";
 import { puede } from "../usuarios/matriz";
 
 // HU-33: indicadores agregados. No incluyen datos personales del titular (solo número de caso y tipo).
 export type Dashboard = {
   arco: { pendientes: number; vencidas: number; por_vencer: number };
-  rat: { total: number; borradores: number; en_revision: number; aprobados: number };
+  // por_vencer y vencidos: vencimientos derivados (HU-20) de los RAT Validados, que son los vigentes para KPIs (HU-16 criterio 6).
+  rat: { total: number; borradores: number; en_revision: number; aprobados: number; por_vencer: number; vencidos: number };
   alertas: { tipo: "ARCO_VENCIDA" | "ARCO_POR_VENCER"; titulo: string; referencia: string; criticidad: "alta" | "media" }[];
 };
 
-export const DIAS_POR_VENCER = 5;
 export const MAX_ALERTAS = 10;
-
-const DIA_MS = 24 * 60 * 60 * 1000;
 
 // Estados ARCO que cuentan como pendientes (en curso y sin resolver).
 const ESTADOS_PENDIENTES = ["RECIBIDA", "EN_PROCESO"] as const;
@@ -27,15 +28,15 @@ export type SolicitudParaIndicadores = {
 
 // Criterios de plazo en SQL, equivalentes a plazoVencidoSolicitud (src/modules/arco/plazo.ts):
 // - vencida: no CERRADA y fecha límite anterior a ahora (sin fecha límite no cuenta).
-// - por vencer: no CERRADA, no vencida (límite >= ahora) y límite dentro de DIAS_POR_VENCER días.
+// - por vencer: no CERRADA, no vencida (límite >= ahora) y límite dentro de la ventana de aviso (umbralesArco,
+//   ALERTA_ARCO_UMBRALES; la ventana es el día de Santiago de max(umbrales)). Igual que plazoPorVencer en plazo.ts.
 // Así los conteos y las alertas no cargan todas las solicitudes en memoria.
 export function condicionVencidas(ahora: Date): Prisma.solicitud_arcoWhereInput {
   return { estado_arco_id: { not: "CERRADA" }, fecha_hora_limite: { lt: ahora } };
 }
 
-export function condicionPorVencer(ahora: Date): Prisma.solicitud_arcoWhereInput {
-  const limite = new Date(ahora.getTime() + DIAS_POR_VENCER * DIA_MS);
-  return { estado_arco_id: { not: "CERRADA" }, fecha_hora_limite: { gte: ahora, lte: limite } };
+export function condicionPorVencer(ahora: Date, umbrales: readonly number[] = umbralesArco()): Prisma.solicitud_arcoWhereInput {
+  return { estado_arco_id: { not: "CERRADA" }, fecha_hora_limite: { gte: ahora, lte: finVentanaPorVencer(ahora, umbrales) } };
 }
 
 // Alertas: alta antes que media; dentro de cada criticidad, la fecha límite más cercana primero. Máximo MAX_ALERTAS.
@@ -66,21 +67,36 @@ export function construirAlertas(
 }
 
 // Conteo de RAT por estado (groupBy) a bloque del dashboard.
-export function ratDesdeGrupos(ratPorEstado: { estado_registro: string; n: number }[]): Dashboard["rat"] {
+export function ratDesdeGrupos(
+  ratPorEstado: { estado_registro: string; n: number }[],
+  vencimientos: { por_vencer: number; vencidos: number } = { por_vencer: 0, vencidos: 0 },
+): Dashboard["rat"] {
   const contar = (estado: string) => ratPorEstado.filter((r) => r.estado_registro === estado).reduce((acc, r) => acc + r.n, 0);
   return {
     total: ratPorEstado.reduce((acc, r) => acc + r.n, 0),
     borradores: contar(ESTADO.BORRADOR),
     en_revision: contar(ESTADO.EN_REVISION),
     aprobados: contar(ESTADO.VALIDADO),
+    por_vencer: vencimientos.por_vencer,
+    vencidos: vencimientos.vencidos,
   };
+}
+
+// HU-20: vencimientos de los RAT Validados (vigentes, HU-16 criterio 6). Se derivan de la fecha de última revisión.
+export async function contarVencimientosRat(db: PrismaClient, ahora: Date, umbrales: readonly number[] = umbralesRat()) {
+  const validados = await db.tratamiento.findMany({ where: { estado_registro: ESTADO.VALIDADO }, select: { fecha_ultima_revision: true } });
+  return contarVencimientos(
+    validados.map((r) => vencimientoRat({ fechaUltimaRevision: r.fecha_ultima_revision })),
+    ahora,
+    umbrales,
+  );
 }
 
 // A: el bloque RAT solo se muestra si el rol puede consultar RAT (matriz); si no, va a cero.
 // Función pura (sin dependencias de servidor) para que la UI y la ruta usen la misma regla.
 export function dashboardParaRol(d: Dashboard, rol: string, puedeVerRat: boolean): Dashboard {
   if (puedeVerRat && puede(rol, "rat", "consultar")) return d;
-  return { ...d, rat: { total: 0, borradores: 0, en_revision: 0, aprobados: 0 } };
+  return { ...d, rat: { total: 0, borradores: 0, en_revision: 0, aprobados: 0, por_vencer: 0, vencidos: 0 } };
 }
 
 const SELECCION_ALERTA = {
@@ -92,11 +108,11 @@ const SELECCION_ALERTA = {
 } satisfies Prisma.solicitud_arcoSelect;
 
 // E: solo se traen filas para las alertas (MAX_ALERTAS por grupo, las de límite más cercano); el resto son COUNT.
-export async function obtenerDashboard(db: PrismaClient, ahora: Date): Promise<Dashboard> {
+export async function obtenerDashboard(db: PrismaClient, ahora: Date, umbrales: readonly number[] = umbralesArco()): Promise<Dashboard> {
   const [pendientes, vencidas, porVencer, filasVencidas, filasPorVencer, ratPorEstado] = await Promise.all([
     db.solicitud_arco.count({ where: { estado_arco_id: { in: [...ESTADOS_PENDIENTES] } } }),
     db.solicitud_arco.count({ where: condicionVencidas(ahora) }),
-    db.solicitud_arco.count({ where: condicionPorVencer(ahora) }),
+    db.solicitud_arco.count({ where: condicionPorVencer(ahora, umbrales) }),
     db.solicitud_arco.findMany({
       where: condicionVencidas(ahora),
       select: SELECCION_ALERTA,
@@ -104,7 +120,7 @@ export async function obtenerDashboard(db: PrismaClient, ahora: Date): Promise<D
       take: MAX_ALERTAS,
     }),
     db.solicitud_arco.findMany({
-      where: condicionPorVencer(ahora),
+      where: condicionPorVencer(ahora, umbrales),
       select: SELECCION_ALERTA,
       orderBy: { fecha_hora_limite: "asc" },
       take: MAX_ALERTAS,
@@ -113,7 +129,10 @@ export async function obtenerDashboard(db: PrismaClient, ahora: Date): Promise<D
   ]);
   return {
     arco: { pendientes, vencidas, por_vencer: porVencer },
-    rat: ratDesdeGrupos(ratPorEstado.map((g) => ({ estado_registro: g.estado_registro, n: g._count._all }))),
+    rat: ratDesdeGrupos(
+      ratPorEstado.map((g) => ({ estado_registro: g.estado_registro, n: g._count._all })),
+      await contarVencimientosRat(db, ahora),
+    ),
     alertas: construirAlertas(filasVencidas, filasPorVencer),
   };
 }

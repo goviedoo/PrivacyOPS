@@ -7,6 +7,10 @@ import { BASE_INFO, BASES, CAMPOS_SUBTABLA, SUBTABLA_DE_BASE, sugerirBase, valid
 import { VIGENCIA_MESES, completitud, estadoRevision, type EstadoRevision } from "./vigencia";
 import { parseFecha, validarRat, erroresTipoLongitud, type DestinoValidacion } from "./validation";
 import { LONGITUD_AREA, LONGITUD_BASE_REVISADA_POR, LONGITUD_SUBTABLA } from "./longitudes";
+import { umbralesRat } from "../../lib/alertas-config";
+import { paginarRat, filtrarRat, nivelRiesgoDe, ordenarRat, type FilaRat } from "./bandeja";
+import type { FiltrosRat } from "./filtros";
+import { estadoVencimiento, vencimientoRat } from "./vencimiento";
 
 type Db = PrismaClient;
 type Tx = Prisma.TransactionClient;
@@ -414,4 +418,53 @@ export async function obtenerRat(db: Db, id: string) {
     },
     licitud: sub ? await delegado(db, sub).findUnique({ where: { tratamiento_id: id } }) : null,
   };
+}
+
+// HU-19 y HU-35: bandeja RAT paginada con filtros, orden y etiquetas derivadas Por vencer / Vencido (HU-20).
+// Solo lectura: nada de aquí cambia el estado del RAT ni desactiva registros (HU-20 criterios 4 y 6).
+// shortcut: se carga la tabla completa y se filtra, ordena y pagina en memoria (volumen del MVP); con volumen,
+// pasar filtros y orden a SQL.
+export async function listarBandejaRat(
+  db: Db,
+  filtros: FiltrosRat,
+  pagina: { page: number; pageSize: number },
+  { hoy = new Date(), umbrales = umbralesRat(), meses = VIGENCIA_MESES } = {},
+) {
+  const [rats, evaluaciones] = await Promise.all([
+    db.tratamiento.findMany({
+      include: { area_propietaria: { select: { nombre: true } }, cat_finalidad: { select: { nombre: true } } },
+      orderBy: [{ created_at: "asc" }, { tratamiento_id: "asc" }],
+    }),
+    // Nivel de riesgo: el asignado en la evaluación más reciente de cada RAT.
+    db.registro_evaluacion_riesgo.findMany({
+      select: { tratamiento_id: true, nivel_asignado: true },
+      orderBy: [{ fecha_hora: "desc" }, { reg_eva_riesgo_id: "desc" }],
+    }),
+  ]);
+  const nivelPorRat = new Map<string, string>();
+  for (const e of evaluaciones) if (!nivelPorRat.has(e.tratamiento_id)) nivelPorRat.set(e.tratamiento_id, e.nivel_asignado);
+
+  const filas: FilaRat[] = rats.map((r) => {
+    const fechaVencimiento = vencimientoRat({ fechaUltimaRevision: r.fecha_ultima_revision }, meses);
+    return {
+      tratamiento_id: r.tratamiento_id,
+      actividad_tratamiento: r.actividad_tratamiento,
+      area_propietaria_id: r.area_propietaria_id,
+      area: r.area_propietaria.nombre,
+      finalidad: r.cat_finalidad.nombre,
+      estado_registro: r.estado_registro,
+      nivel_riesgo: nivelRiesgoDe(nivelPorRat.get(r.tratamiento_id)),
+      completitud: completitud(r),
+      fecha_ultima_revision: r.fecha_ultima_revision,
+      created_at: r.created_at,
+      vencimiento: estadoVencimiento(fechaVencimiento, hoy, umbrales),
+      fecha_vencimiento: fechaVencimiento,
+    };
+  });
+  return paginarRat(ordenarRat(filtrarRat(filas, filtros), filtros.orden, filtros.dir), pagina.page, pagina.pageSize);
+}
+
+// Catálogos para los selectores de la bandeja (área propietaria).
+export async function areasParaFiltro(db: Db) {
+  return db.area_propietaria.findMany({ select: { area_prop_id: true, nombre: true }, orderBy: { nombre: "asc" } });
 }

@@ -40,7 +40,10 @@ export function EstadoRatBadge({ estado }: { estado: string }) {
 }
 
 // Plazo de una solicitud ARCO+: "Vence en N días", "Vence hoy", "Vencida hace N días" o "Sin plazo activo" si está cerrada.
-export function PlazoBadge({ limite, vencido, ahora, cerrada }: { limite: Date | null; vencido: boolean; ahora: Date; cerrada: boolean }) {
-  const clase = cerrada ? "badge" : vencido ? "badge badge-peligro" : "badge badge-exito";
-  return <span className={clase}>{textoPlazo(limite, vencido, ahora, cerrada)}</span>;
+// porVencer: dentro de la ventana de aviso (HU-14). Va en ámbar con el prefijo "Por vencer" para no depender solo del color.
+export function PlazoBadge({ limite, vencido, ahora, cerrada, porVencer = false }: { limite: Date | null; vencido: boolean; ahora: Date; cerrada: boolean; porVencer?: boolean }) {
+  if (cerrada) return <span className="badge">{textoPlazo(limite, vencido, ahora, cerrada)}</span>;
+  if (vencido) return <span className="badge badge-peligro">{textoPlazo(limite, vencido, ahora, cerrada)}</span>;
+  if (porVencer) return <span className="badge badge-advertencia">Por vencer · {textoPlazo(limite, vencido, ahora, cerrada)}</span>;
+  return <span className="badge badge-exito">{textoPlazo(limite, vencido, ahora, cerrada)}</span>;
 }

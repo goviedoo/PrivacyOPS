@@ -36,7 +36,7 @@ async function titularVerificado(tx: Tx, rut: string, nombre: string, correo: st
   return titular;
 }
 
-// HU-02: el titular envía una solicitud. Nace en RECIBIDA con plazo máximo de 30 días desde la creación.
+// HU-02: el titular envía una solicitud. Nace en RECIBIDA con plazo máximo de PLAZO_ARCO_DIAS (30 por defecto) desde la creación.
 // Sin sesión: no hay usuario que auditar (auditoria.usuario_id es obligatorio; ver SPEC ARCO).
 export async function crearSolicitudArco(db: Db, entrada: EntradaSolicitud, ahora: Date = new Date()) {
   const errores = validarSolicitud(entrada);

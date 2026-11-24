@@ -6,12 +6,23 @@ export type EstadoRevision = "VIGENTE" | "VENCIDA" | "SIN_FECHA";
 // Meses de vigencia de una revisión. Antes se leía de la tabla Regla, que el script no tiene.
 export const VIGENCIA_MESES = 12;
 
-export function estadoRevision(fecha: unknown, hoy: Date, meses = VIGENCIA_MESES): EstadoRevision {
+// Suma meses a un día UTC sin desbordar: 31 ene + 1 mes = 28/29 feb (no 3 mar).
+export function sumarMeses(f: Date, meses: number): Date {
+  const anio = f.getUTCFullYear();
+  const mes = f.getUTCMonth() + meses;
+  const ultimoDiaDelMes = new Date(Date.UTC(anio, mes + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(anio, mes, Math.min(f.getUTCDate(), ultimoDiaDelMes)));
+}
+
+// Último día en que la revisión sigue vigente: fecha de última revisión + meses de vigencia. Null sin fecha válida.
+export function vencimientoPorRevision(fecha: unknown, meses = VIGENCIA_MESES): Date | null {
   const f = parseFecha(fecha);
-  if (!f) return "SIN_FECHA";
-  const vence = new Date(f);
-  // shortcut: setUTCMonth desborda en meses cortos (31 ene + 1 mes = 3 mar), cuando importe usar fin de mes.
-  vence.setUTCMonth(vence.getUTCMonth() + meses);
+  return f ? sumarMeses(f, meses) : null;
+}
+
+export function estadoRevision(fecha: unknown, hoy: Date, meses = VIGENCIA_MESES): EstadoRevision {
+  const vence = vencimientoPorRevision(fecha, meses);
+  if (!vence) return "SIN_FECHA";
   const hoyDia = Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth(), hoy.getUTCDate());
   return hoyDia <= vence.getTime() ? "VIGENTE" : "VENCIDA";
 }

@@ -15,6 +15,8 @@ export type FiltrosAuditoria = {
   accion?: string;
   page: number;
   pageSize: number;
+  // Orden por fecha/hora. Por defecto, el más reciente primero.
+  orden?: "asc" | "desc";
 };
 
 export type EntradaAuditoriaVista = {
@@ -51,7 +53,7 @@ export async function listarAuditoria(db: PrismaClient, f: FiltrosAuditoria) {
     db.auditoria.count({ where }),
     db.auditoria.findMany({
       where,
-      orderBy: [{ fecha_hora: "desc" }, { auditoria_id: "desc" }],
+      orderBy: [{ fecha_hora: f.orden ?? "desc" }, { auditoria_id: f.orden ?? "desc" }],
       skip: (page - 1) * pageSize,
       take: pageSize,
       select: {

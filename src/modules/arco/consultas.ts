@@ -1,30 +1,51 @@
-import type { PrismaClient } from "@prisma/client";
-import { plazoVencidoSolicitud } from "./plazo";
+import type { Prisma, PrismaClient } from "@prisma/client";
+import { umbralesArco } from "../../lib/alertas-config";
+import { plazoPorVencerSolicitud, plazoVencidoSolicitud } from "./plazo";
+import { construirWhereArco, ordenPrisma, type FiltrosArco, type ResultadoBusquedaArco } from "./busqueda";
 
 type Db = PrismaClient;
 
-// Lista de administración: sin datos personales del titular (minimización); el detalle sí los muestra.
-export async function listarSolicitudesArco(db: Db, ahora: Date = new Date()) {
+// Campos de la bandeja. Sin datos del titular (minimización): el detalle sí los muestra.
+const SELECCION_BANDEJA = {
+  solicitud_arco_id: true,
+  numero_caso: true,
+  soli_tipo: true,
+  estado_arco_id: true,
+  fecha_hora_creacion: true,
+  fecha_hora_limite: true,
+  activo: true,
+} satisfies Prisma.solicitud_arcoSelect;
+
+// Bandeja: búsqueda, filtros, orden y paginación en SQL. Si la página pedida está fuera de rango, se muestra la última.
+export async function buscarSolicitudesArco(
+  db: Db,
+  filtros: FiltrosArco,
+  ahora: Date = new Date(),
+  umbrales: readonly number[] = umbralesArco(),
+): Promise<ResultadoBusquedaArco> {
+  const where = construirWhereArco(filtros, ahora, umbrales);
+  const total = await db.solicitud_arco.count({ where });
+  const paginas = Math.max(1, Math.ceil(total / filtros.pageSize));
+  const page = Math.min(filtros.page, paginas);
   const filas = await db.solicitud_arco.findMany({
-    orderBy: { fecha_hora_creacion: "asc" },
-    select: {
-      solicitud_arco_id: true,
-      numero_caso: true,
-      soli_tipo: true,
-      estado_arco_id: true,
-      fecha_hora_creacion: true,
-      fecha_hora_limite: true,
-      activo: true,
-      usuario_activo_id: true,
-    },
+    where,
+    orderBy: ordenPrisma(filtros.orden),
+    skip: (page - 1) * filtros.pageSize,
+    take: filtros.pageSize,
+    select: SELECCION_BANDEJA,
   });
-  return filas.map((s) => ({ ...s, plazo_vencido: plazoVencidoSolicitud(s, ahora) }));
+  const items = filas.map((s) => ({
+    ...s,
+    plazo_vencido: plazoVencidoSolicitud(s, ahora),
+    plazo_por_vencer: plazoPorVencerSolicitud(s, ahora, umbrales),
+  }));
+  return { items, total, page, pageSize: filtros.pageSize, paginas };
 }
 
 // Detalle: datos del titular y de la solicitud. Null si no existe.
 // paso_revision_hecho: la solicitud pasó alguna vez por EN_PROCESO. El historial no guarda el estado, así que
 // se lee de la auditoría, donde cada cambio de estado queda como "ESTADO <id> <de> -> <a>[: motivo]".
-export async function obtenerSolicitudArco(db: Db, id: string, ahora: Date = new Date()) {
+export async function obtenerSolicitudArco(db: Db, id: string, ahora: Date = new Date(), umbrales: readonly number[] = umbralesArco()) {
   const s = await db.solicitud_arco.findUnique({
     where: { solicitud_arco_id: id },
     include: { titulares: { select: { rut: true, nombre_completo: true, correo_titular: true } } },
@@ -38,5 +59,10 @@ export async function obtenerSolicitudArco(db: Db, id: string, ahora: Date = new
     const cabecera = c.accion.split(":")[0];
     return cabecera.endsWith(" -> EN_PROCESO");
   });
-  return { ...s, plazo_vencido: plazoVencidoSolicitud(s, ahora), paso_revision_hecho };
+  return {
+    ...s,
+    plazo_vencido: plazoVencidoSolicitud(s, ahora),
+    plazo_por_vencer: plazoPorVencerSolicitud(s, ahora, umbrales),
+    paso_revision_hecho,
+  };
 }
