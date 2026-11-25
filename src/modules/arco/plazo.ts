@@ -1,5 +1,6 @@
 import { enVentanaDeAviso, plazoArcoDias } from "../../lib/alertas-config";
 import { ZONA_NEGOCIO, finDiaSantiago } from "../../lib/fecha";
+import { correPlazo } from "./estados";
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 
@@ -14,13 +15,13 @@ export function plazoVencido(fechaLimite: Date | null | undefined, ahora: Date):
   return fechaLimite != null && fechaLimite.getTime() < ahora.getTime();
 }
 
-// Regla única para "con plazo vencido": una solicitud CERRADA ya no corre plazo (misma regla que la UI:
+// Regla única para "con plazo vencido": una solicitud RESPONDIDA o CERRADA ya no corre plazo (misma regla que la UI:
 // textoPlazo(..., cerrada) y el chip de plazo en lista y detalle).
 export function plazoVencidoSolicitud(
   s: { estado_arco_id: string; fecha_hora_limite: Date | null | undefined },
   ahora: Date,
 ): boolean {
-  return s.estado_arco_id !== "CERRADA" && plazoVencido(s.fecha_hora_limite, ahora);
+  return correPlazo(s.estado_arco_id) && plazoVencido(s.fecha_hora_limite, ahora);
 }
 
 // Día de calendario de Santiago ("YYYY-MM-DD"). Los días restantes se cuentan por día de calendario, no por 24 h,
@@ -42,7 +43,7 @@ export function diasRestantes(limite: Date, ahora: Date): number {
 }
 
 // "Por vencer": el plazo sigue corriendo (no vencido) y los días restantes caen dentro de la ventana de aviso
-// (umbrales configurados, ver alertas-config.ts). Una solicitud CERRADA no entra aquí: usar plazoPorVencerSolicitud.
+// (umbrales configurados, ver alertas-config.ts). Una solicitud RESPONDIDA o CERRADA no entra aquí: usar plazoPorVencerSolicitud.
 export function plazoPorVencer(limite: Date | null | undefined, ahora: Date, umbrales: readonly number[]): boolean {
   if (limite == null || plazoVencido(limite, ahora)) return false;
   return enVentanaDeAviso(diasRestantes(limite, ahora), umbrales);
@@ -53,7 +54,7 @@ export function plazoPorVencerSolicitud(
   ahora: Date,
   umbrales: readonly number[],
 ): boolean {
-  return s.estado_arco_id !== "CERRADA" && plazoPorVencer(s.fecha_hora_limite, ahora, umbrales);
+  return correPlazo(s.estado_arco_id) && plazoPorVencer(s.fecha_hora_limite, ahora, umbrales);
 }
 
 // Último instante de la ventana "por vencer" en SQL: fin del día de Santiago que está `max(umbrales)` días después de hoy.

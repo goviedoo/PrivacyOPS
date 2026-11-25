@@ -5,11 +5,11 @@ import { sesionActual } from "@/lib/auth";
 import { paginaDenegada, puede } from "@/modules/usuarios/permisos";
 import { AccesoDenegado } from "../../_components/acceso-denegado";
 import { obtenerSolicitudArco } from "@/modules/arco/consultas";
-import { siguientesEstados } from "@/modules/arco/estados";
+import { correPlazo, siguientesEstados } from "@/modules/arco/estados";
 import { AccionActivo } from "../_components/accion-activo";
 import { ActualizarDetalle } from "../_components/actualizar-detalle";
 import { CambiarEstado } from "../_components/cambiar-estado";
-import { ESTADO_ARCO, formatoRut } from "../_components/formato";
+import { ESTADO_ARCO, TONO_ESTADO_ARCO, formatoRut } from "../_components/formato";
 import { fechaCorta } from "../../_components/fecha";
 import { PlazoBadge } from "../../_components/insignias";
 
@@ -60,8 +60,8 @@ export default async function DetalleArco({ params }: { params: Promise<{ id: st
       <div className="encabezado-arco">
         <Link className="btn btn-pill" href="/panel/arco">← Volver</Link>
         <span className="badge badge-info">{s.soli_tipo}</span>
-        <span className="badge badge-info">{etiquetaEstado}</span>
-        <PlazoBadge limite={s.fecha_hora_limite} vencido={s.plazo_vencido} ahora={ahora} cerrada={s.estado_arco_id === "CERRADA"} porVencer={s.plazo_por_vencer} />
+        <span className={TONO_ESTADO_ARCO[s.estado_arco_id] ?? "badge"}>{etiquetaEstado}</span>
+        <PlazoBadge limite={s.fecha_hora_limite} vencido={s.plazo_vencido} ahora={ahora} cerrada={!correPlazo(s.estado_arco_id)} porVencer={s.plazo_por_vencer} />
       </div>
 
       <div className="detalle-arco">

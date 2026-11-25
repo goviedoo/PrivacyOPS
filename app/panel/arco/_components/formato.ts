@@ -11,6 +11,15 @@ export const ESTADO_ARCO: Record<string, string> = {
   RECHAZADA: "Rechazada",
 };
 
+// Color del estado: en curso (Recibida azul, En revisión ámbar), con decisión (Respondida verde, Rechazada roja), Cerrada neutra.
+export const TONO_ESTADO_ARCO: Record<string, string> = {
+  RECIBIDA: "badge badge-info",
+  EN_PROCESO: "badge badge-advertencia",
+  RESPONDIDA: "badge badge-exito",
+  RECHAZADA: "badge badge-peligro",
+  CERRADA: "badge",
+};
+
 // Texto del plazo por días de calendario de Santiago (no por 24 h): "Vence hoy", "Vence en 1 día", "Vencida hace 2 días".
 export function textoPlazo(limite: Date | null, vencido: boolean, ahora: Date, cerrada = false): string {
   if (cerrada) return "Sin plazo activo"; // El estado ya dice "Cerrada"; aquí sólo se indica que no corre plazo.

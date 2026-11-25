@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { Modulo } from "@/modules/usuarios/permisos";
@@ -40,8 +40,19 @@ function seccionActual(pathname: string | null) {
 // HU-05 criterio 2: solo se muestran las secciones con permiso de consulta para el rol.
 export function NavPanel({ modulos }: { modulos: readonly string[] }) {
   const actual = seccionActual(usePathname());
+  const marca = useRef<HTMLSpanElement>(null);
+
+  // En pantallas angostas el menú es una fila desplazable: se desplaza (solo la fila, no la página) hasta la sección actual.
+  useEffect(() => {
+    const nav = marca.current?.closest<HTMLElement>(".nav");
+    const activo = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !activo || nav.scrollWidth <= nav.clientWidth) return;
+    nav.scrollLeft += activo.getBoundingClientRect().left - nav.getBoundingClientRect().left - 16;
+  }, [actual]);
+
   return (
     <>
+      <span ref={marca} hidden />
       {GRUPOS.map((g) => {
         const items = SECCIONES.filter((s) => s.grupo === g.id && modulos.includes(s.modulo));
         if (items.length === 0) return null;

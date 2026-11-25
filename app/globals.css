@@ -500,3 +500,97 @@ button.matriz-celda:hover { box-shadow: 0 0 0 2px var(--superficie), 0 0 0 4px v
 @media (prefers-reduced-motion: reduce) {
   .aviso-pendiente, .interruptor, .interruptor::after, .volver .icono { transition: none; }
 }
+
+/* ——— Visualización de datos: tablas, estado de tratamientos y pantallas medianas ——— */
+
+/* Estado de tratamientos (Inicio): una barra por tramos y una leyenda con la cifra de cada estado. */
+.barra-segmentada { display: flex; gap: 2px; height: 12px; margin: 4px 0 16px; border-radius: 4px; overflow: hidden; background: var(--neutro); }
+.barra-segmentada > span { min-width: 6px; }
+.seg-borrador { background: #8494a4; }
+.seg-revision { background: #2a6aa0; }
+.seg-validado { background: #3a8f50; }
+.seg-baja { background: repeating-linear-gradient(135deg, #8494a4 0 3px, #d3dbe3 3px 6px); }
+.leyenda-estados { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; font-size: 13px; }
+.leyenda-estados li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 44px; align-items: center; gap: 10px; color: var(--texto-2); }
+.leyenda-estados strong { color: var(--texto); font-variant-numeric: tabular-nums; }
+.leyenda-estados small { text-align: right; font-size: 12px; color: var(--texto-2); font-variant-numeric: tabular-nums; }
+.leyenda-estados .en-cero strong { color: var(--texto-2); font-weight: 500; }
+.leyenda-punto { width: 10px; height: 10px; border-radius: 3px; }
+
+/* Celdas */
+.tabla .celda-pila { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.tabla .celda-pila small { font-size: 12px; color: var(--texto-2); }
+.tabla .celda-texto { min-width: 110px; }
+.tabla .valor-largo { overflow-wrap: anywhere; }
+.completitud { display: inline-flex; flex-direction: column; gap: 4px; min-width: 64px; }
+.completitud-barra { display: block; width: 64px; height: 4px; border-radius: 999px; background: var(--borde); overflow: hidden; }
+.completitud-barra > span { display: block; height: 100%; background: var(--azul-accion); border-radius: inherit; }
+.gestion-tomada { color: var(--info-fg); font-weight: 600; }
+.accion-log { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.accion-log strong { font-weight: 600; color: var(--texto); }
+.accion-detalle { font-size: 12px; color: var(--texto-2); overflow-wrap: anywhere; }
+.accion-log code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 11px; color: var(--texto-2); }
+
+/* Las tablas se ajustan al ancho de su tarjeta (no al de la ventana): con menú lateral o sin él. */
+.tarjeta-tabla { container: tabla / inline-size; }
+@container tabla (max-width: 1200px) {
+  .tabla th, .tabla td { padding-left: 14px; padding-right: 14px; }
+  .tabla th:first-child, .tabla td:first-child { padding-left: 24px; }
+  .tabla th:last-child, .tabla td:last-child { padding-right: 24px; }
+}
+/* Angosta: cada fila pasa a ser un bloque con sus datos etiquetados, sin desplazamiento horizontal. */
+@container tabla (max-width: 760px) {
+  .pista-scroll:has(+ .tabla-contenedor .tabla-apilable) { display: none; }
+  .tabla-apilable, .tabla-apilable tbody { display: block; }
+  .tabla-apilable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  .tabla-apilable tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); align-items: start; gap: 12px 20px; padding: 16px 20px; border-top: 1px solid var(--borde); }
+  .tabla-apilable td, .tabla-apilable td:first-child, .tabla-apilable td:last-child { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding: 0; border: 0; }
+  .tabla-apilable td[data-label]::before { content: attr(data-label) / ""; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--texto-2); }
+  /* Encabezado de cada bloque: la primera celda y la principal, sin etiqueta y a todo el ancho; la acción arriba a la derecha. */
+  .tabla-apilable tr { position: relative; }
+  .tabla-apilable td:first-child, .tabla-apilable td.celda-principal { grid-column: 1 / -1; }
+  .tabla-apilable td:first-child::before, .tabla-apilable td.celda-principal::before { display: none; }
+  .tabla-apilable td:first-child:has(+ td.celda-principal) { margin-bottom: -10px; }
+  .tabla-apilable td.celda-principal { font-size: 14px; }
+  .tabla-apilable tr:has(td.celda-accion) > td:first-child, .tabla-apilable tr:has(td.celda-accion) > td.celda-principal { padding-right: 72px; }
+  .tabla-apilable td.celda-accion { position: absolute; top: 12px; right: 16px; width: auto; }
+  .tabla-apilable td.celda-accion a, .tabla-apilable td.celda-accion .btn { min-height: 40px; min-width: 40px; display: inline-flex; align-items: center; justify-content: center; }
+  .tabla-apilable .celda-texto { min-width: 0; }
+  /* Las columnas ordenables siguen disponibles como una fila de enlaces. */
+  .tabla-ordenable thead { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; display: block; }
+  .tabla-ordenable thead tr { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 10px 20px; border-top: 1px solid var(--borde); background: var(--fondo-zona); }
+  .tabla-ordenable thead tr::before { content: "Ordenar por"; font-size: 12px; color: var(--texto-2); }
+  .tabla-ordenable thead th { padding: 0; border: 0; background: none; text-transform: none; letter-spacing: 0; font-size: 12px; }
+  .tabla-ordenable thead th.sin-orden { display: none; }
+  .tabla-ordenable thead th[aria-sort="ascending"] a::after { content: " ↑"; }
+  .tabla-ordenable thead th[aria-sort="descending"] a::after { content: " ↓"; }
+}
+
+/* Inicio en pantallas medianas (ventana a media pantalla): las alertas a todo el ancho y debajo, lado a lado,
+   el estado de tratamientos y los accesos rápidos. */
+@media (max-width: 1200px) {
+  .inicio-cuerpo { grid-template-columns: minmax(0, 1fr); }
+  .inicio-cuerpo > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; align-items: start; }
+  .inicio-cuerpo > div > .tarjeta { margin-bottom: 0; }
+}
+@media (max-width: 560px) {
+  .indicadores-seis { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Menú en pantallas angostas: barra superior compacta con la navegación en una fila desplazable,
+   en vez de la columna completa que empujaba el contenido hacia abajo. */
+@media (max-width: 900px) {
+  .tarjeta.tarjeta-tabla { padding: 0; }
+  .sidebar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 16px 0; overflow: visible; }
+  .sidebar .marca { padding: 0; }
+  .sidebar .marca-logo { width: 34px; height: 34px; flex-basis: 34px; border-radius: 10px; }
+  .sidebar .marca-logo img { width: 22px; height: 22px; }
+  .sidebar .marca-nombre { font-size: 16px; }
+  .sidebar-pie { grid-column: 2; grid-row: 1; margin: 0; padding: 0; border: 0; }
+  .sidebar-pie .usuario-chip { display: none; }
+  .sidebar-pie button { padding: 8px 10px; font-size: 13px; }
+  .nav { grid-column: 1 / -1; flex-direction: row; gap: 4px; margin: 0 -16px; padding: 0 16px 10px; overflow-x: auto; scrollbar-width: none; scroll-padding: 0 16px; }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav a { flex: none; padding: 8px 12px; white-space: nowrap; }
+  .nav [aria-current="page"]::before { display: none; }
+}

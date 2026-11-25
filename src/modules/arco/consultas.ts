@@ -1,7 +1,7 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { umbralesArco } from "../../lib/alertas-config";
 import { plazoPorVencerSolicitud, plazoVencidoSolicitud } from "./plazo";
-import { construirWhereArco, ordenPrisma, type FiltrosArco, type ResultadoBusquedaArco } from "./busqueda";
+import { construirWhereArco, ordenPrisma, repartirPagina, TRAMOS_PLAZO, type FiltrosArco, type ResultadoBusquedaArco } from "./busqueda";
 
 type Db = PrismaClient;
 
@@ -27,13 +27,18 @@ export async function buscarSolicitudesArco(
   const total = await db.solicitud_arco.count({ where });
   const paginas = Math.max(1, Math.ceil(total / filtros.pageSize));
   const page = Math.min(filtros.page, paginas);
-  const filas = await db.solicitud_arco.findMany({
-    where,
-    orderBy: ordenPrisma(filtros.orden),
-    skip: (page - 1) * filtros.pageSize,
-    take: filtros.pageSize,
-    select: SELECCION_BANDEJA,
-  });
+  const skip = (page - 1) * filtros.pageSize;
+  const buscar = (w: Prisma.solicitud_arcoWhereInput, tramo: { skip: number; take: number }) =>
+    db.solicitud_arco.findMany({ where: w, orderBy: ordenPrisma(filtros.orden), ...tramo, select: SELECCION_BANDEJA });
+  let filas;
+  if (filtros.orden === "plazo_asc") {
+    const wheres = TRAMOS_PLAZO.map((estados) => ({ AND: [where, { estado_arco_id: { in: [...estados] } }] }));
+    const conteos = await Promise.all(wheres.map((w) => db.solicitud_arco.count({ where: w })));
+    const tramos = repartirPagina(conteos, skip, filtros.pageSize);
+    filas = (await Promise.all(wheres.map((w, i) => (tramos[i].take > 0 ? buscar(w, tramos[i]) : [])))).flat();
+  } else {
+    filas = await buscar(where, { skip, take: filtros.pageSize });
+  }
   const items = filas.map((s) => ({
     ...s,
     plazo_vencido: plazoVencidoSolicitud(s, ahora),

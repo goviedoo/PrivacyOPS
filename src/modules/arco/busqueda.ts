@@ -5,17 +5,18 @@ import { leerPaginacion } from "../../lib/paginacion";
 import { finDiaSantiago, inicioDiaSantiago } from "../../lib/fecha";
 import { leerTexto } from "../../lib/query";
 import { SOLI_TIPO, type SoliTipo } from "./dominios";
-import { ESTADOS_ARCO, type EstadoArco } from "./estados";
+import { ESTADOS_ARCO, ESTADOS_PENDIENTES, ESTADOS_POR_CERRAR, ESTADOS_SIN_PLAZO, type EstadoArco } from "./estados";
 import { diaSantiago, finVentanaPorVencer } from "./plazo";
 
 export const PLAZOS_FILTRO = ["por_vencer", "vencida"] as const;
 export type PlazoFiltro = (typeof PLAZOS_FILTRO)[number];
 
 // Orden de la tabla. Por estado: el código interno (CERRADA, EN_PROCESO...), no el orden del flujo.
-export const ORDENES = ["fecha_asc", "fecha_desc", "estado_asc", "estado_desc"] as const;
+// Por plazo: primero las pendientes según su fecha límite, después las que falta cerrar y al final las cerradas.
+export const ORDENES = ["plazo_asc", "fecha_asc", "fecha_desc", "estado_asc", "estado_desc"] as const;
 export type Orden = (typeof ORDENES)[number];
 
-export const ORDEN_DEFECTO: Orden = "fecha_asc";
+export const ORDEN_DEFECTO: Orden = "plazo_asc";
 export const MAX_CARACTERES_BUSQUEDA = 100;
 
 // Filtros ya validados (tipos del servidor).
@@ -165,16 +166,40 @@ export function construirWhereArco(f: Omit<FiltrosArco, "orden" | "page" | "page
     condiciones.push({ fecha_hora_creacion: { ...(f.desde && { gte: f.desde }), ...(f.hasta && { lte: f.hasta }) } });
   }
   if (f.plazo === "vencida") {
-    condiciones.push({ estado_arco_id: { not: "CERRADA" }, fecha_hora_limite: { lt: ahora } });
+    condiciones.push({ estado_arco_id: { notIn: [...ESTADOS_SIN_PLAZO] }, fecha_hora_limite: { lt: ahora } });
   }
   if (f.plazo === "por_vencer") {
-    condiciones.push({ estado_arco_id: { not: "CERRADA" }, fecha_hora_limite: { gte: ahora, lte: finVentanaPorVencer(ahora, umbrales) } });
+    condiciones.push({ estado_arco_id: { notIn: [...ESTADOS_SIN_PLAZO] }, fecha_hora_limite: { gte: ahora, lte: finVentanaPorVencer(ahora, umbrales) } });
   }
   return condiciones.length > 0 ? { AND: condiciones } : {};
 }
 
+// Fecha límite más próxima primero; sin fecha límite, al final.
+export const ORDEN_PLAZO = [
+  { fecha_hora_limite: { sort: "asc", nulls: "last" } },
+  { fecha_hora_creacion: "asc" },
+  { solicitud_arco_id: "asc" },
+] satisfies Prisma.solicitud_arcoOrderByWithRelationInput[];
+
+// Tramos del orden por plazo: sin esto, las cerradas (con los límites más antiguos) saldrían primero.
+export const TRAMOS_PLAZO: readonly (readonly EstadoArco[])[] = [ESTADOS_PENDIENTES, ESTADOS_POR_CERRAR, ["CERRADA"]];
+
+// Qué filas de cada tramo caen en la página, según cuántas filas tiene cada uno.
+export function repartirPagina(conteos: readonly number[], skip: number, take: number): { skip: number; take: number }[] {
+  let saltar = skip;
+  let faltan = take;
+  return conteos.map((n) => {
+    const desde = Math.min(saltar, n);
+    const cuantas = Math.min(faltan, n - desde);
+    saltar -= desde;
+    faltan -= cuantas;
+    return { skip: desde, take: cuantas };
+  });
+}
+
 // Orden estable: el desempate es la fecha (o el id, si ya se ordena por fecha).
 export function ordenPrisma(orden: Orden): Prisma.solicitud_arcoOrderByWithRelationInput[] {
+  if (orden === "plazo_asc") return [...ORDEN_PLAZO];
   const dir: "asc" | "desc" = orden.endsWith("_desc") ? "desc" : "asc";
   return orden.startsWith("fecha")
     ? [{ fecha_hora_creacion: dir }, { solicitud_arco_id: "asc" }]

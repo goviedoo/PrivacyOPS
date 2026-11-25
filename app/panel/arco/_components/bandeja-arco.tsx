@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { SOLI_TIPO } from "@/modules/arco/dominios";
-import { ESTADOS_ARCO } from "@/modules/arco/estados";
+import { ESTADOS_ARCO, correPlazo } from "@/modules/arco/estados";
 import {
   FILTROS_BANDEJA_VACIOS,
   MAX_CARACTERES_BUSQUEDA,
@@ -18,11 +18,13 @@ import { enviarJson, erroresDe } from "../../_components/api-cliente";
 import { EstadoVacio } from "../../_components/estado";
 import { fechaCorta } from "../../_components/fecha";
 import { PlazoBadge } from "../../_components/insignias";
-import { ESTADO_ARCO } from "./formato";
+import { Icono } from "../../../_components/iconos";
+import { ESTADO_ARCO, TONO_ESTADO_ARCO } from "./formato";
 
 type Props = { inicial: RespuestaBusquedaArco; filtrosIniciales: FiltrosBandeja };
 
 const ETIQUETA_ORDEN: Record<Orden, string> = {
+  plazo_asc: "Plazo: vence antes primero",
   fecha_asc: "Recibida: más antigua primero",
   fecha_desc: "Recibida: más reciente primero",
   estado_asc: "Estado, A a Z",
@@ -180,7 +182,7 @@ export function BandejaArco({ inicial, filtrosIniciales }: Props) {
         <>
           <p className="muted pista-scroll">Desliza la tabla horizontalmente para ver todas las columnas.</p>
           <div className="tabla-contenedor" aria-busy={cargando}>
-            <table className="tabla">
+            <table className="tabla tabla-apilable">
               <caption className="sr-only">Solicitudes ARCO+ · {resultado.total} resultados</caption>
               <thead>
                 <tr>
@@ -196,25 +198,29 @@ export function BandejaArco({ inicial, filtrosIniciales }: Props) {
               <tbody>
                 {resultado.items.map((s) => (
                   <tr key={s.solicitud_arco_id}>
-                    <td>
+                    <td data-label="Caso" className="id celda-principal">
                       <Link href={`/panel/arco/${s.solicitud_arco_id}`}>{s.numero_caso}</Link>
                     </td>
-                    <td>{s.soli_tipo}</td>
-                    <td><span className="badge">{ESTADO_ARCO[s.estado_arco_id] ?? s.estado_arco_id}</span></td>
-                    <td>{fechaCorta(s.fecha_hora_creacion)}</td>
-                    <td>
+                    <td data-label="Derecho" className="actividad">{s.soli_tipo}</td>
+                    <td data-label="Estado"><span className={TONO_ESTADO_ARCO[s.estado_arco_id] ?? "badge"}>{ESTADO_ARCO[s.estado_arco_id] ?? s.estado_arco_id}</span></td>
+                    <td data-label="Recibida" className="numero">{fechaCorta(s.fecha_hora_creacion)}</td>
+                    <td data-label="Plazo">
                       <PlazoBadge
                         limite={s.fecha_hora_limite ? new Date(s.fecha_hora_limite) : null}
                         vencido={s.plazo_vencido}
                         ahora={ahora}
-                        cerrada={s.estado_arco_id === "CERRADA"}
+                        cerrada={!correPlazo(s.estado_arco_id)}
                         porVencer={s.plazo_por_vencer}
                       />
                     </td>
-                    <td>
-                      {s.activo ? <span className="badge badge-info">En gestión</span> : <span className="muted">Disponible</span>}
+                    <td data-label="Gestión">
+                      {s.activo ? (
+                        <span className="gestion gestion-tomada"><Icono nombre="candado" /> En gestión</span>
+                      ) : (
+                        <span className="gestion">Disponible</span>
+                      )}
                     </td>
-                    <td>
+                    <td className="celda-accion">
                       <Link className="btn btn-pill" href={`/panel/arco/${s.solicitud_arco_id}`} aria-label={`Ver solicitud ${s.numero_caso}`}>Ver</Link>
                     </td>
                   </tr>

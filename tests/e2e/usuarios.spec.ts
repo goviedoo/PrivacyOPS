@@ -191,10 +191,10 @@ test.describe("HU-04 · edición, rol y desactivación", () => {
 
   test("los cambios quedan en auditoría con valores anterior y nuevo", async ({ page }) => {
     await page.goto("/panel/auditoria?accion=CAMBIAR_ROL");
-    await expect(page.getByRole("cell", { name: "CAMBIAR_ROL", exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("cell", { name: /CAMBIAR_ROL/ }).first()).toBeVisible();
     await page.goto("/panel/auditoria?accion=DESACTIVAR_USUARIO");
-    await expect(page.getByRole("cell", { name: "DESACTIVAR_USUARIO", exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("cell", { name: /DESACTIVAR_USUARIO/ }).first()).toBeVisible();
     await page.goto("/panel/auditoria?accion=CREAR_USUARIO");
-    await expect(page.getByRole("cell", { name: "CREAR_USUARIO", exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("cell", { name: /CREAR_USUARIO/ }).first()).toBeVisible();
   });
 });

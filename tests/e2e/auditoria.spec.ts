@@ -39,14 +39,14 @@ test.describe("HU-34 · auditoría", () => {
   test("los inicios de sesión exitosos aparecen en la auditoría", async ({ page }) => {
     await loginUI(page, "AUDITOR");
     await page.goto("/panel/auditoria?accion=INICIO_SESION");
-    await expect(page.getByRole("cell", { name: "INICIO_SESION", exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("cell", { name: /INICIO_SESION/ }).first()).toBeVisible();
     await expect(page.getByRole("cell", { name: "Operativo E2E" }).first()).toBeVisible();
   });
 
   test("los cierres de sesión quedan registrados (HU-02 criterio 5)", async ({ page }) => {
     await loginUI(page, "AUDITOR");
     await page.goto("/panel/auditoria?accion=CIERRE_SESION");
-    await expect(page.getByRole("cell", { name: "CIERRE_SESION", exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("cell", { name: /CIERRE_SESION/ }).first()).toBeVisible();
     await expect(page.getByRole("cell", { name: "Operativo E2E" }).first()).toBeVisible();
   });
 
@@ -54,7 +54,7 @@ test.describe("HU-34 · auditoría", () => {
     await loginUI(page, "AUDITOR");
     // El intento fallido se guarda como LOGIN_FALLIDO (no empieza por INICIO_SESION): se filtra por la cuenta desechable.
     await page.goto(`/panel/auditoria?usuario_id=${encodeURIComponent(cuentaFallo.id)}`);
-    const fila = page.getByRole("row").filter({ has: page.getByRole("cell", { name: "LOGIN_FALLIDO", exact: true }) });
+    const fila = page.getByRole("row").filter({ has: page.getByRole("cell", { name: /LOGIN_FALLIDO/ }) });
     await expect(fila.getByRole("cell", { name: cuentaFallo.nombre, exact: true })).toBeVisible();
     await expect(fila.getByRole("cell", { name: "Fallido", exact: true })).toBeVisible();
   });

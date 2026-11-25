@@ -18,10 +18,10 @@ const UMBRALES = [7, 3, 1];
 const sp = (valores: Record<string, string>) => new URLSearchParams(valores);
 
 describe("parsearFiltrosArco", () => {
-  it("sin parámetros: sin filtros, orden por fecha ascendente, página 1 y tamaño 20", () => {
+  it("sin parámetros: sin filtros, orden por plazo, página 1 y tamaño 20", () => {
     const r = parsearFiltrosArco(new URLSearchParams());
     expect(r.errores).toEqual({});
-    expect(r.valor).toEqual({ orden: "fecha_asc", page: 1, pageSize: 20 });
+    expect(r.valor).toEqual({ orden: "plazo_asc", page: 1, pageSize: 20 });
   });
 
   it("lee todos los filtros válidos, con la palabra clave sin espacios sobrantes", () => {
@@ -60,7 +60,7 @@ describe("parsearFiltrosArco", () => {
     const r = parsearFiltrosArco(sp({ estado: "ARCHIVADA", tipo: "Otro", plazo: "ayer", orden: "nombre" }));
     expect(r.errores).toEqual({ estado: "Valor no válido", tipo: "Valor no válido", plazo: "Valor no válido", orden: "Valor no válido" });
     expect(r.valor.estado).toBeUndefined();
-    expect(r.valor.orden).toBe("fecha_asc");
+    expect(r.valor.orden).toBe("plazo_asc");
   });
 
   it("acepta los dos filtros de plazo de HU-14 y rechaza otros", () => {
@@ -137,9 +137,9 @@ describe("construirWhereArco", () => {
     ]);
   });
 
-  it("'vencida' excluye cerradas y exige límite anterior a ahora", () => {
+  it("'vencida' excluye respondidas y cerradas y exige límite anterior a ahora", () => {
     const where = construirWhereArco({ plazo: "vencida" }, AHORA, UMBRALES) as Where;
-    expect(where.AND).toEqual([{ estado_arco_id: { not: "CERRADA" }, fecha_hora_limite: { lt: AHORA } }]);
+    expect(where.AND).toEqual([{ estado_arco_id: { notIn: ["RESPONDIDA", "CERRADA"] }, fecha_hora_limite: { lt: AHORA } }]);
   });
 
   it("'por vencer' excluye cerradas y exige límite entre ahora y el fin de la ventana", () => {
@@ -165,7 +165,7 @@ describe("ordenPrisma", () => {
 describe("cuerpo de la búsqueda y filtros de la UI", () => {
   it("aCuerpoBusqueda envía solo los campos con valor, con la palabra clave recortada", () => {
     const cuerpo = aCuerpoBusqueda({ ...FILTROS_BANDEJA_VACIOS, q: "  Ana ", page: 3 });
-    expect(cuerpo).toEqual({ orden: "fecha_asc", page: 3, q: "Ana" });
+    expect(cuerpo).toEqual({ orden: "plazo_asc", page: 3, q: "Ana" });
   });
 
   it("aFiltrosBandeja vuelve a fechas YYYY-MM-DD de Santiago (ida y vuelta)", () => {

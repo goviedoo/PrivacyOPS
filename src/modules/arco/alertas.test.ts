@@ -76,6 +76,17 @@ describe("plazo por vencer (HU-14 criterio 3)", () => {
     expect(plazoVencidoSolicitud(s, AHORA)).toBe(false);
   });
 
+  it("una solicitud RESPONDIDA no corre plazo: ni por vencer ni vencida", () => {
+    expect(plazoPorVencerSolicitud({ estado_arco_id: "RESPONDIDA", fecha_hora_limite: enDias(2) }, AHORA, UMBRALES)).toBe(false);
+    expect(plazoVencidoSolicitud({ estado_arco_id: "RESPONDIDA", fecha_hora_limite: enDias(-2) }, AHORA)).toBe(false);
+  });
+
+  it("el dashboard excluye respondidas y cerradas de vencidas y por vencer", () => {
+    const sinPlazo = { notIn: ["RESPONDIDA", "CERRADA"] };
+    expect((condicionVencidas(AHORA) as { estado_arco_id: unknown }).estado_arco_id).toEqual(sinPlazo);
+    expect((condicionPorVencer(AHORA, UMBRALES) as { estado_arco_id: unknown }).estado_arco_id).toEqual(sinPlazo);
+  });
+
   it("con umbrales configurados más cortos la ventana se reduce", () => {
     expect(plazoPorVencer(enDias(5), AHORA, [3])).toBe(false);
     expect(plazoPorVencer(enDias(3), AHORA, [3])).toBe(true);

@@ -100,7 +100,7 @@ export default async function Usuarios({ searchParams }: Props) {
           </EstadoVacio>
         ) : (
           <div className="tabla-scroll">
-            <table className="tabla">
+            <table className="tabla tabla-apilable">
               <caption className="sr-only">Usuarios internos</caption>
               <thead>
                 <tr>
@@ -115,13 +115,13 @@ export default async function Usuarios({ searchParams }: Props) {
               <tbody>
                 {usuarios.map((u) => (
                   <tr key={u.usuario_id}>
-                    <td className="actividad">{u.nombre}</td>
-                    <td>{u.correo_electronico}</td>
-                    <td><RolBadge rol={u.tipo_rol} /></td>
-                    <td><EstadoCuentaBadge activo={u.activo} /></td>
-                    <td>{fechaHora(u.ultimo_acceso)}</td>
+                    <td data-label="Nombre" className="actividad celda-principal">{u.nombre}</td>
+                    <td data-label="Correo" className="valor-largo">{u.correo_electronico}</td>
+                    <td data-label="Rol"><RolBadge rol={u.tipo_rol} /></td>
+                    <td data-label="Estado"><EstadoCuentaBadge activo={u.activo} /></td>
+                    <td data-label="Último acceso" className="numero">{fechaHora(u.ultimo_acceso)}</td>
                     {puedeGestionar && (
-                      <td>
+                      <td className="celda-accion">
                         <Link className="btn" href={`/panel/usuarios/${u.usuario_id}`} aria-label={`Editar a ${u.nombre}`}>Editar</Link>
                       </td>
                     )}

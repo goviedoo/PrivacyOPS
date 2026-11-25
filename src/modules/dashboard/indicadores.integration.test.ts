@@ -41,15 +41,17 @@ describe("obtenerDashboard (HU-33, conteos en SQL)", () => {
     const en = (d: number) => new Date(ahora.getTime() + d * DIA);
     await solicitud("RECIBIDA", en(-1), "Acceso"); // vencida y pendiente
     await solicitud("EN_PROCESO", en(2), "Rectificación"); // por vencer y pendiente
-    await solicitud("RESPONDIDA", en(1), "Supresión"); // por vencer, no pendiente
+    await solicitud("RESPONDIDA", en(1), "Supresión"); // respondida: ya no corre plazo, no es por vencer
+    await solicitud("RESPONDIDA", en(-3), "Portabilidad"); // respondida tras el límite: tampoco cuenta como vencida
+    await solicitud("RECHAZADA", en(-2), "Oposición"); // rechazada sin cerrar: sigue corriendo plazo
     await solicitud("CERRADA", en(-1), "Oposición"); // cerrada: ni vencida ni por vencer
     await solicitud("RECIBIDA", en(10), "Bloqueo"); // lejana: solo pendiente
 
     const d = await obtenerDashboard(db, ahora);
-    expect(d.arco).toEqual({ pendientes: 3, vencidas: 1, por_vencer: 2 });
+    expect(d.arco).toEqual({ pendientes: 3, vencidas: 2, por_vencer: 1 });
     expect(d.alertas.map((a) => [a.tipo, a.titulo])).toEqual([
+      ["ARCO_VENCIDA", "Solicitud ARCO de Oposición vencida"],
       ["ARCO_VENCIDA", "Solicitud ARCO de Acceso vencida"],
-      ["ARCO_POR_VENCER", "Solicitud ARCO de Supresión por vencer"],
       ["ARCO_POR_VENCER", "Solicitud ARCO de Rectificación por vencer"],
     ]);
   });

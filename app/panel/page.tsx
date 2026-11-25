@@ -26,10 +26,13 @@ export default async function Inicio() {
   const { rat } = d;
   const puedeNuevoRat = puede(sesion.rol, "rat", "gestionar");
   const puedeCrearUsuario = puede(sesion.rol, "cuentas", "gestionar");
+  // El resto del total (Dado de baja) va en su propio tramo, para que la barra sume el total real.
+  const otros = rat.total - rat.borradores - rat.en_revision - rat.aprobados;
   const estados = [
-    { etiqueta: "Borradores", valor: rat.borradores },
-    { etiqueta: "En revisión", valor: rat.en_revision },
-    { etiqueta: "Validados", valor: rat.aprobados },
+    { etiqueta: "Borradores", valor: rat.borradores, clase: "seg-borrador" },
+    { etiqueta: "En revisión", valor: rat.en_revision, clase: "seg-revision" },
+    { etiqueta: "Validados", valor: rat.aprobados, clase: "seg-validado" },
+    ...(otros > 0 ? [{ etiqueta: "Dados de baja", valor: otros, clase: "seg-baja" }] : []),
   ];
 
   return (
@@ -84,20 +87,26 @@ export default async function Inicio() {
               <h2>Estado de tratamientos</h2>
               <p className="muted">RAT registrados</p>
               <div className="bloque-tarjeta">
-                {estados.map((e) => {
-                  const pct = rat.total > 0 ? Math.round((e.valor / rat.total) * 100) : 0;
-                  return (
-                    <div key={e.etiqueta} className="estado-fila">
-                      <div className="estado-cabecera">
-                        <span>{e.etiqueta}</span>
-                        <span>{e.valor}</span>
-                      </div>
-                      <div className="progreso-barra" role="img" aria-label={`${e.etiqueta}: ${e.valor} de ${rat.total}`}>
-                        <span style={{ width: `${pct}%` }} />
-                      </div>
-                    </div>
-                  );
-                })}
+                {/* Una barra con un tramo por estado (proporción del total) y una leyenda con la cifra de cada uno. */}
+                <div
+                  className="barra-segmentada"
+                  role="img"
+                  aria-label={rat.total > 0 ? estados.map((e) => `${e.etiqueta}: ${e.valor}`).join(", ") : "Aún no hay RAT registrados"}
+                >
+                  {estados.filter((e) => e.valor > 0).map((e) => (
+                    <span key={e.etiqueta} className={e.clase} style={{ flexGrow: e.valor }} title={`${e.etiqueta}: ${e.valor} de ${rat.total}`} />
+                  ))}
+                </div>
+                <ul className="leyenda-estados">
+                  {estados.map((e) => (
+                    <li key={e.etiqueta} className={e.valor === 0 ? "en-cero" : undefined}>
+                      <span className={`leyenda-punto ${e.clase}`} aria-hidden="true" />
+                      <span>{e.etiqueta}</span>
+                      <strong>{e.valor}</strong>
+                      <small>{rat.total > 0 ? `${Math.round((e.valor / rat.total) * 100)}%` : "—"}</small>
+                    </li>
+                  ))}
+                </ul>
                 {/* HU-20: vencimientos derivados de la fecha de revisión (RAT Validados). No cambian el estado. */}
                 <div className="estado-fila">
                   <div className="estado-cabecera">

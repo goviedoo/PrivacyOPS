@@ -7,6 +7,7 @@ import { ENTIDAD_POR_MODULO, ENTIDADES_AUDITADAS, type Modulo } from "@/modules/
 import { listarUsuarios } from "@/modules/usuarios/servicio";
 import { listarAuditoria } from "@/modules/auditoria/consulta";
 import { leerFiltrosAuditoria, queryAuditoria } from "@/modules/auditoria/filtros";
+import { describirAccion } from "@/modules/auditoria/etiquetas";
 import { AccesoDenegado } from "../_components/acceso-denegado";
 import { EstadoVacio } from "../_components/estado";
 import { fechaHora } from "../_components/fecha";
@@ -136,7 +137,7 @@ export default async function Auditoria({ searchParams }: Props) {
         ) : (
           <>
             <div className="tabla-scroll">
-              <table className="tabla">
+              <table className="tabla tabla-apilable">
                 <caption className="sr-only">Operaciones críticas registradas</caption>
                 <thead>
                   <tr>
@@ -150,17 +151,26 @@ export default async function Auditoria({ searchParams }: Props) {
                   </tr>
                 </thead>
                 <tbody>
-                  {items.map((e) => (
-                    <tr key={e.auditoria_id}>
-                      <td>{fechaHora(e.fecha_hora)}</td>
-                      <td>{e.usuario_nombre ?? e.usuario_id}</td>
-                      <td className="actividad">{e.accion}</td>
-                      <td>{e.entidad ? (ETIQUETA_ENTIDAD[e.entidad] ?? e.entidad) : "—"}</td>
-                      <td className="id">{e.entidad_id ?? "—"}</td>
-                      <td><ResultadoBadge resultado={e.resultado} /></td>
-                      <td>{e.origen}</td>
-                    </tr>
-                  ))}
+                  {items.map((e) => {
+                    const a = describirAccion(e.accion);
+                    return (
+                      <tr key={e.auditoria_id}>
+                        <td data-label="Fecha y hora" className="numero">{fechaHora(e.fecha_hora)}</td>
+                        <td data-label="Usuario">{e.usuario_nombre ?? e.usuario_id}</td>
+                        <td data-label="Acción" className="celda-principal">
+                          <span className="accion-log">
+                            <strong>{a.nombre}</strong>
+                            {a.detalle && <span className="accion-detalle">{a.detalle}</span>}
+                            <code>{a.codigo}</code>
+                          </span>
+                        </td>
+                        <td data-label="Entidad">{e.entidad ? (ETIQUETA_ENTIDAD[e.entidad] ?? e.entidad) : "—"}</td>
+                        <td data-label="ID entidad" className="id">{e.entidad_id ?? "—"}</td>
+                        <td data-label="Resultado"><ResultadoBadge resultado={e.resultado} /></td>
+                        <td data-label="Origen">{e.origen}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

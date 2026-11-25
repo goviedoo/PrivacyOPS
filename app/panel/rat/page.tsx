@@ -36,7 +36,6 @@ const COLUMNAS: { orden: OrdenRat; etiqueta: string }[] = [
   { orden: "actividad", etiqueta: "Actividad" },
   { orden: "area", etiqueta: "Área" },
   { orden: "estado", etiqueta: "Estado" },
-  { orden: "revision", etiqueta: "Última revisión" },
   { orden: "vencimiento", etiqueta: "Vencimiento" },
 ];
 
@@ -140,7 +139,7 @@ export default async function ListaRat({ searchParams }: Props) {
         ) : (
           <>
             <div className="tabla-scroll">
-              <table className="tabla">
+              <table className="tabla tabla-apilable tabla-ordenable">
                 <caption className="sr-only">Actividades de tratamiento, ordenadas por {COLUMNAS.find((c) => c.orden === filtros.orden)?.etiqueta ?? "creación"}</caption>
                 <thead>
                   <tr>
@@ -149,27 +148,38 @@ export default async function ListaRat({ searchParams }: Props) {
                         <Link href={enlaceOrden(c.orden)}>{c.etiqueta}</Link>
                       </th>
                     ))}
-                    <th scope="col">Finalidad</th>
-                    <th scope="col">Riesgo</th>
-                    <th scope="col">Completitud</th>
-                    <th scope="col" aria-label="Abrir" />
+                    <th scope="col" className="sin-orden">Finalidad</th>
+                    <th scope="col" className="sin-orden">Riesgo</th>
+                    <th scope="col" className="sin-orden">Completitud</th>
+                    <th scope="col" className="sin-orden" aria-label="Abrir" />
                   </tr>
                 </thead>
                 <tbody>
                   {lista.items.map((r) => (
                     <tr key={r.tratamiento_id}>
-                      <td className="id">
+                      <td data-label="ID" className="id">
                         <Link href={`/panel/rat/${r.tratamiento_id}`}>{r.tratamiento_id}</Link>
                       </td>
-                      <td className="actividad">{r.actividad_tratamiento}</td>
-                      <td>{r.area}</td>
-                      <td><EstadoRatBadge estado={r.estado_registro} /></td>
-                      <td>{fechaDia(r.fecha_ultima_revision)}</td>
-                      <td><span className={CLASE_VENCIMIENTO[r.vencimiento]}>{ETIQUETA_VENCIMIENTO[r.vencimiento]}</span>{r.fecha_vencimiento && <span className="muted"> · {fechaDia(r.fecha_vencimiento)}</span>}</td>
-                      <td>{r.finalidad}</td>
-                      <td><span className={CLASE_RIESGO[r.nivel_riesgo] ?? "badge"}>{r.nivel_riesgo}</span></td>
-                      <td>{r.completitud}%</td>
-                      <td className="chevron">
+                      <td data-label="Actividad" className="actividad celda-principal">{r.actividad_tratamiento}</td>
+                      <td data-label="Área">{r.area}</td>
+                      <td data-label="Estado"><EstadoRatBadge estado={r.estado_registro} /></td>
+                      {/* El vencimiento se calcula desde la última revisión (12 meses): van juntos en una celda. */}
+                      <td data-label="Vencimiento">
+                        <span className="celda-pila">
+                          <span className={CLASE_VENCIMIENTO[r.vencimiento]}>{ETIQUETA_VENCIMIENTO[r.vencimiento]}</span>
+                          {r.fecha_vencimiento && <small className="numero">Vence {fechaDia(r.fecha_vencimiento)}</small>}
+                          <small className="numero">{r.fecha_ultima_revision ? `Revisado ${fechaDia(r.fecha_ultima_revision)}` : "Sin revisión registrada"}</small>
+                        </span>
+                      </td>
+                      <td data-label="Finalidad" className="celda-texto">{r.finalidad}</td>
+                      <td data-label="Riesgo"><span className={CLASE_RIESGO[r.nivel_riesgo] ?? "badge"}>{r.nivel_riesgo}</span></td>
+                      <td data-label="Completitud">
+                        <span className="completitud">
+                          <span className="numero">{r.completitud}%</span>
+                          <span className="completitud-barra" aria-hidden="true"><span style={{ width: `${r.completitud}%` }} /></span>
+                        </span>
+                      </td>
+                      <td className="chevron celda-accion">
                         <Link href={`/panel/rat/${r.tratamiento_id}`} aria-label={`Abrir ${r.tratamiento_id}`}><Icono nombre="derecha" /></Link>
                       </td>
                     </tr>

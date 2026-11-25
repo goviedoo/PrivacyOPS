@@ -54,11 +54,17 @@ describe("plazo de respuesta", () => {
     expect(plazoVencidoSolicitud({ estado_arco_id: "CERRADA", fecha_hora_limite: limite }, despues)).toBe(false);
   });
 
+  it("plazoVencidoSolicitud: una solicitud RESPONDIDA tampoco cuenta como vencida (ya se respondió)", () => {
+    const limite = new Date("2026-12-19T10:00:00Z");
+    const despues = new Date("2026-12-25T10:00:00Z");
+    expect(plazoVencidoSolicitud({ estado_arco_id: "RESPONDIDA", fecha_hora_limite: limite }, despues)).toBe(false);
+  });
+
   it("plazoVencidoSolicitud: abiertas (incluida RECHAZADA) se rigen por la fecha límite", () => {
     const limite = new Date("2026-12-19T10:00:00Z");
     const antes = new Date("2026-12-18T10:00:00Z");
     const despues = new Date("2026-12-20T10:00:00Z");
-    for (const estado_arco_id of ["RECIBIDA", "EN_PROCESO", "RESPONDIDA", "RECHAZADA"]) {
+    for (const estado_arco_id of ["RECIBIDA", "EN_PROCESO", "RECHAZADA"]) {
       expect(plazoVencidoSolicitud({ estado_arco_id, fecha_hora_limite: limite }, antes)).toBe(false);
       expect(plazoVencidoSolicitud({ estado_arco_id, fecha_hora_limite: limite }, despues)).toBe(true);
     }

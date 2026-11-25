@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 import { umbralesArco, umbralesRat } from "../../lib/alertas-config";
 import { ESTADO } from "../rat/dominios";
 import { contarVencimientos, vencimientoRat } from "../rat/vencimiento";
+import { ESTADOS_PENDIENTES, ESTADOS_SIN_PLAZO } from "../arco/estados";
 import { finVentanaPorVencer } from "../arco/plazo";
 import { puede } from "../usuarios/matriz";
 
@@ -15,9 +16,6 @@ export type Dashboard = {
 
 export const MAX_ALERTAS = 10;
 
-// Estados ARCO que cuentan como pendientes (en curso y sin resolver).
-const ESTADOS_PENDIENTES = ["RECIBIDA", "EN_PROCESO"] as const;
-
 export type SolicitudParaIndicadores = {
   solicitud_arco_id: string;
   numero_caso: string | null;
@@ -27,16 +25,16 @@ export type SolicitudParaIndicadores = {
 };
 
 // Criterios de plazo en SQL, equivalentes a plazoVencidoSolicitud (src/modules/arco/plazo.ts):
-// - vencida: no CERRADA y fecha límite anterior a ahora (sin fecha límite no cuenta).
-// - por vencer: no CERRADA, no vencida (límite >= ahora) y límite dentro de la ventana de aviso (umbralesArco,
+// - vencida: ni RESPONDIDA ni CERRADA (ya no corren plazo) y fecha límite anterior a ahora (sin fecha límite no cuenta).
+// - por vencer: ni RESPONDIDA ni CERRADA, no vencida (límite >= ahora) y límite dentro de la ventana de aviso (umbralesArco,
 //   ALERTA_ARCO_UMBRALES; la ventana es el día de Santiago de max(umbrales)). Igual que plazoPorVencer en plazo.ts.
 // Así los conteos y las alertas no cargan todas las solicitudes en memoria.
 export function condicionVencidas(ahora: Date): Prisma.solicitud_arcoWhereInput {
-  return { estado_arco_id: { not: "CERRADA" }, fecha_hora_limite: { lt: ahora } };
+  return { estado_arco_id: { notIn: [...ESTADOS_SIN_PLAZO] }, fecha_hora_limite: { lt: ahora } };
 }
 
 export function condicionPorVencer(ahora: Date, umbrales: readonly number[] = umbralesArco()): Prisma.solicitud_arcoWhereInput {
-  return { estado_arco_id: { not: "CERRADA" }, fecha_hora_limite: { gte: ahora, lte: finVentanaPorVencer(ahora, umbrales) } };
+  return { estado_arco_id: { notIn: [...ESTADOS_SIN_PLAZO] }, fecha_hora_limite: { gte: ahora, lte: finVentanaPorVencer(ahora, umbrales) } };
 }
 
 // Alertas: alta antes que media; dentro de cada criticidad, la fecha límite más cercana primero. Máximo MAX_ALERTAS.

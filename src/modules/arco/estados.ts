@@ -4,6 +4,16 @@
 export const ESTADOS_ARCO = ["RECIBIDA", "EN_PROCESO", "RESPONDIDA", "CERRADA", "RECHAZADA"] as const;
 export type EstadoArco = (typeof ESTADOS_ARCO)[number];
 
+// Pendientes: todavía sin decisión. Por cerrar: ya respondidas o rechazadas, solo falta cerrarlas.
+export const ESTADOS_PENDIENTES: readonly EstadoArco[] = ["RECIBIDA", "EN_PROCESO"];
+export const ESTADOS_POR_CERRAR: readonly EstadoArco[] = ["RESPONDIDA", "RECHAZADA"];
+
+// Estados que ya no corren plazo: respondida (el titular ya tiene su respuesta) y cerrada. Nunca cuentan como vencidas
+// ni por vencer. Rechazada sigue corriendo plazo hasta cerrarse.
+export const ESTADOS_SIN_PLAZO: readonly EstadoArco[] = ["RESPONDIDA", "CERRADA"];
+
+export const correPlazo = (estado: string): boolean => !(ESTADOS_SIN_PLAZO as readonly string[]).includes(estado);
+
 export const TRANSICIONES: Record<EstadoArco, readonly EstadoArco[]> = {
   RECIBIDA: ["EN_PROCESO", "RECHAZADA"],
   EN_PROCESO: ["RESPONDIDA", "RECHAZADA"],
