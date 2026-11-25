@@ -15,6 +15,9 @@ const SECCIONES: Seccion[] = [
   { ruta: "/panel", modulo: "dashboard", n: "Inicio", icono: "inicio", miga: "Inicio", grupo: "inicio", exacta: true },
   { ruta: "/panel/rat", modulo: "rat", n: "Registro de tratamientos", icono: "documento", miga: "Registro de tratamientos (RAT)", grupo: "cumplimiento" },
   { ruta: "/panel/arco", modulo: "arco", n: "Solicitudes ARCO+", icono: "bandeja", miga: "Solicitudes ARCO+", grupo: "cumplimiento" },
+  { ruta: "/panel/incidentes", modulo: "incidentes", n: "Incidentes", icono: "alerta", miga: "Incidentes", grupo: "cumplimiento" },
+  { ruta: "/panel/reportes", modulo: "reportes", n: "Reportes de mitigación", icono: "herramienta", miga: "Reportes de mitigación", grupo: "cumplimiento" },
+  { ruta: "/panel/riesgos", modulo: "riesgos", n: "Riesgos y KPIs", icono: "grafico", miga: "Riesgos y KPIs", grupo: "cumplimiento" },
   { ruta: "/panel/usuarios", modulo: "cuentas", n: "Usuarios y roles", icono: "usuarios", miga: "Usuarios y roles", grupo: "administracion" },
   { ruta: "/panel/auditoria", modulo: "auditoria", n: "Auditoría", icono: "historial", miga: "Auditoría", grupo: "administracion" },
 ];

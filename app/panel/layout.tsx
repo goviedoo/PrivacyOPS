@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { cerrarSesionDe, COOKIE, sesionActual } from "@/lib/auth";
 import { MODULOS, puede } from "@/modules/usuarios/permisos";
-import { Icono, Logo, type NombreIcono } from "../_components/iconos";
+import { Icono, Logo } from "../_components/iconos";
 import { MigasSeccion, NavPanel } from "./_components/navegacion";
 import { ROL_TEXTO } from "./_components/etiquetas";
 import { Avatar } from "./_components/avatar";
@@ -14,13 +14,6 @@ async function cerrarSesion() {
   (await cookies()).delete(COOKIE);
   redirect("/login");
 }
-
-// Módulos del MVP aún sin ruta: se muestran deshabilitados.
-const PENDIENTES: { n: string; i: NombreIcono }[] = [
-  { n: "Incidentes", i: "alerta" },
-  { n: "Reportes de mitigación", i: "herramienta" },
-  { n: "Riesgos y KPIs", i: "grafico" },
-];
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const sesion = await sesionActual();
@@ -43,12 +36,6 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         <nav className="nav">
           {/* HU-05 criterio 5: solo se muestran los módulos con permiso de consulta para el rol. */}
           <NavPanel modulos={MODULOS.filter((m) => puede(sesion.rol, m, "consultar"))} />
-          <div className="nav-titulo">Próximamente</div>
-          {PENDIENTES.map(({ n, i }) => (
-            <span key={n} className="nav-item deshabilitado" aria-disabled="true">
-              <Icono nombre={i} /> {n}
-            </span>
-          ))}
         </nav>
         <div className="sidebar-pie">
           <div className="usuario-chip">

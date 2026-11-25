@@ -3,6 +3,9 @@ import type { NextConfig } from "next";
 // Cabeceras de seguridad para todas las rutas (páginas y API).
 // Limitación: script-src y style-src llevan 'unsafe-inline' porque Next inyecta scripts y estilos inline.
 // Usar nonces (middleware por petición) eliminaría ese 'unsafe-inline': queda pendiente para una ronda posterior.
+// En desarrollo (next dev) se añade 'unsafe-eval': React y el refresco en caliente lo necesitan. Nunca en producción.
+const DESARROLLO = process.env.NODE_ENV === "development";
+
 const CABECERAS_SEGURIDAD = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
@@ -17,7 +20,7 @@ const CABECERAS_SEGURIDAD = [
       "form-action 'self'",
       "img-src 'self' data:",
       "style-src 'self' 'unsafe-inline'",
-      "script-src 'self' 'unsafe-inline'",
+      `script-src 'self' 'unsafe-inline'${DESARROLLO ? " 'unsafe-eval'" : ""}`,
     ].join("; "),
   },
 ];

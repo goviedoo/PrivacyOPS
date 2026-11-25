@@ -8,7 +8,7 @@ test.describe("HU-05 · navegación por rol", () => {
   test("SUPERADMIN ve todos los módulos del MVP", async ({ page }) => {
     await loginUI(page, "SUPERADMIN");
     const nav = page.getByRole("navigation");
-    for (const n of ["Registro de tratamientos", "Solicitudes ARCO+", "Usuarios y roles", "Auditoría"]) {
+    for (const n of ["Registro de tratamientos", "Solicitudes ARCO+", "Incidentes", "Reportes de mitigación", "Riesgos y KPIs", "Usuarios y roles", "Auditoría"]) {
       await expect(nav.getByRole("link", { name: n })).toBeVisible();
     }
   });
@@ -39,6 +39,10 @@ test.describe("HU-05 · URLs prohibidas", () => {
     ["OPERATIVO", "/panel/rat/nuevo"],
     ["OPERATIVO", "/panel/auditoria"],
     ["OPERATIVO", "/panel/usuarios"],
+    ["OPERATIVO", "/panel/incidentes"],
+    ["OPERATIVO", "/panel/incidentes/INC-001"],
+    ["OPERATIVO", "/panel/reportes"],
+    ["OPERATIVO", "/panel/riesgos"],
   ];
   for (const [rol, ruta] of prohibidas) {
     test(`${rol} en ${ruta} ve "Acceso denegado" y no datos`, async ({ browser }) => {
