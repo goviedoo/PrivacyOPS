@@ -1,0 +1,13 @@
+/* HU-21: matriz probabilidad × impacto (mockup "Riesgos y KPIs"). Colores de los tokens de app/globals.css. */
+.matriz { display: grid; grid-template-columns: auto repeat(4, minmax(64px, 1fr)); gap: 6px; max-width: 520px; margin-bottom: 12px; }
+.eje { font-size: 12px; font-weight: 600; color: var(--texto-2); display: flex; align-items: center; justify-content: center; text-align: center; }
+.celda { padding: 12px 4px; border: 2px solid transparent; border-radius: var(--radio-control); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.celda:disabled { cursor: default; }
+.celda[aria-pressed="true"] { border-color: var(--azul-900); }
+.Bajo { background: var(--exito-bg); color: var(--exito-fg); }
+.Medio { background: var(--adv-bg); color: var(--adv-fg); }
+.Alto { background: var(--alerta-bg); color: var(--alerta-fg); }
+.Crítico { background: var(--peligro-bg); color: var(--peligro-fg); }
+.control { display: grid; grid-template-columns: 180px 1fr auto; gap: 8px; align-items: start; margin-bottom: 8px; }
+.vencida td { background: var(--peligro-bg); }
+.fila { display: flex; gap: 6px; align-items: center; }

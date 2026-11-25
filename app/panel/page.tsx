@@ -12,7 +12,11 @@ import { Indicador } from "./_components/indicador";
 
 // Destino de cada tipo de alerta. Solo se enlaza lo que tiene pantalla en el MVP.
 // Las alertas ARCO abren la bandeja ya filtrada por ese plazo (HU-14 criterio 5).
-const RUTA_ALERTA: Record<string, string> = { ARCO_VENCIDA: "/panel/arco?plazo=vencida", ARCO_POR_VENCER: "/panel/arco?plazo=por_vencer" };
+const RUTA_ALERTA: Record<string, string> = {
+  ARCO_VENCIDA: "/panel/arco?plazo=vencida",
+  ARCO_POR_VENCER: "/panel/arco?plazo=por_vencer",
+  ACCION_VENCIDA: "/panel/riesgos",
+};
 
 // HU-33: dashboard general para todos los roles con dashboard · consultar (Superadministrador, Auditor y Operativo).
 export default async function Inicio() {
@@ -21,8 +25,10 @@ export default async function Inicio() {
 
   // H1: los indicadores RAT solo llegan a quien puede consultar RAT (matriz). Auditor y Superadministrador sí; Operativo no.
   const puedeVerRat = puede(sesion.rol, "rat", "consultar");
+  const puedeVerIncidentes = puede(sesion.rol, "incidentes", "consultar");
+  const puedeVerRiesgos = puede(sesion.rol, "riesgos", "consultar");
   const ventanaArco = Math.max(...umbralesArco());
-  const d = dashboardParaRol(await obtenerDashboard(prisma, new Date()), sesion.rol, puedeVerRat);
+  const d = dashboardParaRol(await obtenerDashboard(prisma, new Date(), undefined, puedeVerRiesgos), sesion.rol, puedeVerRat);
   const { rat } = d;
   const puedeNuevoRat = puede(sesion.rol, "rat", "gestionar");
   const puedeCrearUsuario = puede(sesion.rol, "cuentas", "gestionar");
@@ -38,15 +44,15 @@ export default async function Inicio() {
         <div>
           <span className="sobretitulo">Cumplimiento · Ley 21.719</span>
           <h1>Inicio</h1>
-          <p className="muted">Estado de solicitudes y tratamientos. Los datos se actualizan al recargar la página.</p>
+          <p className="muted">Estado de solicitudes, tratamientos, incidentes y riesgos. Los datos se actualizan al recargar la página.</p>
         </div>
       </div>
 
       <div className="indicadores indicadores-seis">
         <Indicador href="/panel/arco" etiqueta="Solicitudes ARCO+ pendientes" valor={d.arco.pendientes} detalle={`${d.arco.por_vencer} por vencer (≤ ${ventanaArco} días)`} icono="bandeja" tono="info" />
         {puedeVerRat && <Indicador href="/panel/rat" etiqueta="RAT en revisión" valor={rat.en_revision} detalle={`de ${rat.total} registrados`} icono="documento" tono="info" />}
-        <Indicador pronto etiqueta="Incidentes abiertos" icono="alerta" />
-        <Indicador pronto etiqueta="Riesgos críticos vigentes" icono="grafico" />
+        {puedeVerIncidentes && <Indicador href="/panel/incidentes" etiqueta="Incidentes abiertos" valor={d.incidentes.abiertos} detalle={`${d.incidentes.criticos} críticos`} icono="alerta" tono={d.incidentes.criticos > 0 ? "peligro" : "info"} />}
+        {puedeVerRiesgos && <Indicador href="/panel/riesgos" etiqueta="Riesgos críticos vigentes" valor={d.riesgos.criticos_vigentes} detalle={`Residual Alto o Crítico · ${d.riesgos.acciones_vencidas} acciones vencidas`} icono="grafico" tono={d.riesgos.criticos_vigentes > 0 ? "peligro" : "info"} />}
         <Indicador href="/panel/arco?plazo=vencida" etiqueta="Solicitudes ARCO+ vencidas" valor={d.arco.vencidas} detalle="Plazo legal vencido" icono="alerta" tono="peligro" />
         <Indicador pronto etiqueta="Reportes pendientes de envío" icono="herramienta" />
       </div>

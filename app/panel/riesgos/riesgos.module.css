@@ -1,0 +1,19 @@
+/* Dos tarjetas lado a lado (una columna en pantallas angostas). Reutiliza las clases de globals.css dentro. */
+.dosColumnas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 900px) {
+  .dosColumnas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* barra-filtros está pensada bajo una cabecera de tarjeta-tabla; aquí va sola. */
+.filtros {
+  padding-top: 16px;
+}

@@ -17,9 +17,7 @@ async function cerrarSesion() {
 
 // Módulos del MVP aún sin ruta: se muestran deshabilitados.
 const PENDIENTES: { n: string; i: NombreIcono }[] = [
-  { n: "Incidentes", i: "alerta" },
   { n: "Reportes de mitigación", i: "herramienta" },
-  { n: "Riesgos y KPIs", i: "grafico" },
 ];
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {

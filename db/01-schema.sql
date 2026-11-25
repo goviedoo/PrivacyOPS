@@ -403,13 +403,43 @@ CREATE TABLE registro_evaluacion_riesgo (
     tratamiento_id    varchar(10) NOT NULL,
     usuario_id        varchar(30) NOT NULL,
     fecha_hora        datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-    impacto           varchar(40),
-    probabilidad      varchar(40),
+    -- HU-21: probabilidad e impacto en la matriz estándar (src/modules/riesgos/matriz.ts).
+    impacto           varchar(40) CHECK (impacto IN ('Bajo', 'Medio', 'Alto', 'Crítico')),
+    probabilidad      varchar(40) CHECK (probabilidad IN ('Bajo', 'Medio', 'Alto', 'Crítico')),
     puntaje_sugerido  smallint    CHECK (puntaje_sugerido >= 0),
-    nivel_sugerido    varchar(10) CHECK (nivel_sugerido IN ('Bajo', 'Medio', 'Alto')),
-    nivel_asignado    varchar(10) NOT NULL CHECK (nivel_asignado IN ('Bajo', 'Medio', 'Alto')),
+    -- nivel_sugerido = riesgo inherente (matriz); nivel_asignado = riesgo residual tras los controles.
+    -- El nivel de riesgo vigente de un RAT es el nivel_asignado de su evaluación más reciente.
+    nivel_sugerido    varchar(10) CHECK (nivel_sugerido IN ('Bajo', 'Medio', 'Alto', 'Crítico')),
+    nivel_asignado    varchar(10) NOT NULL CHECK (nivel_asignado IN ('Bajo', 'Medio', 'Alto', 'Crítico')),
+    eipd_referencia   text,
     CONSTRAINT fk_reg_riesgo_tratamiento FOREIGN KEY (tratamiento_id) REFERENCES tratamiento(tratamiento_id) ON DELETE CASCADE,
     CONSTRAINT fk_reg_riesgo_usuario FOREIGN KEY (usuario_id) REFERENCES usuario_administrador(usuario_id)
+);
+
+-- HU-21: controles aplicados en una evaluación de riesgo.
+CREATE TABLE control_riesgo (
+    control_riesgo_id int          NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    reg_eva_riesgo_id varchar(30)  NOT NULL,
+    tipo              varchar(20)  NOT NULL CHECK (tipo IN ('TECNICO', 'CONTRACTUAL', 'ORGANIZACIONAL')),
+    descripcion       text         NOT NULL,
+    CONSTRAINT fk_control_evaluacion FOREIGN KEY (reg_eva_riesgo_id) REFERENCES registro_evaluacion_riesgo(reg_eva_riesgo_id) ON DELETE CASCADE
+);
+
+-- HU-22: acciones del plan de mitigación de un riesgo (asociadas a la evaluación y a su RAT).
+CREATE TABLE accion_mitigacion (
+    accion_mitigacion_id varchar(30)  NOT NULL PRIMARY KEY,
+    reg_eva_riesgo_id    varchar(30)  NOT NULL,
+    tratamiento_id       varchar(10)  NOT NULL,
+    descripcion          text         NOT NULL,
+    responsable          varchar(120) NOT NULL,
+    fecha_inicio         date         NOT NULL,
+    fecha_termino        date         NOT NULL,
+    estado               varchar(20)  NOT NULL DEFAULT 'PENDIENTE' CHECK (estado IN ('PENDIENTE', 'EN_CURSO', 'COMPLETADO')),
+    creado_en            datetime(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    actualizado_en       datetime(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    CONSTRAINT ck_accion_fechas CHECK (fecha_termino >= fecha_inicio),
+    CONSTRAINT fk_accion_evaluacion FOREIGN KEY (reg_eva_riesgo_id) REFERENCES registro_evaluacion_riesgo(reg_eva_riesgo_id) ON DELETE CASCADE,
+    CONSTRAINT fk_accion_tratamiento FOREIGN KEY (tratamiento_id) REFERENCES tratamiento(tratamiento_id) ON DELETE CASCADE
 );
 
 -- ============================================================
@@ -479,27 +509,68 @@ ALTER TABLE licitud_consentimiento
 -- Incidentes y reportes (sistema)
 -- ============================================================
 
+-- HU-24 a HU-27. Estados: ABIERTO → EN_EVALUACION → EN_MITIGACION → CERRADO; CERRADO → EN_EVALUACION (reapertura).
 CREATE TABLE incidente_sys (
-    incidente_sys_id varchar(30) NOT NULL PRIMARY KEY,
-    descripcion      text,
-    fecha_hora       datetime(3),
-    estado           varchar(40) CHECK (estado IN ('Abierto', 'En seguimiento', 'Mitigado', 'Cerrado'))
+    incidente_sys_id      varchar(30)  NOT NULL PRIMARY KEY,
+    tipo                  varchar(120) NOT NULL,
+    origen                varchar(120) NOT NULL,
+    fecha_hora            datetime(3)  NOT NULL,
+    descripcion           text         NOT NULL,
+    sistemas_afectados    varchar(255) NOT NULL,
+    alcance               varchar(255) NOT NULL,
+    punto_contacto        varchar(255) NOT NULL,
+    consecuencias         text         NOT NULL,
+    medidas_inmediatas    text         NOT NULL,
+    estado                varchar(20)  NOT NULL DEFAULT 'ABIERTO' CHECK (estado IN ('ABIERTO', 'EN_EVALUACION', 'EN_MITIGACION', 'CERRADO')),
+    -- Severidad: el nivel asignado en la última evaluación (NULL hasta evaluarlo).
+    severidad             varchar(10)  CHECK (severidad IN ('Bajo', 'Medio', 'Alto', 'Crítico')),
+    resumen_seguimiento   text,
+    usuario_id            varchar(30)  NOT NULL,
+    creado_en             datetime(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    actualizado_en        datetime(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    CONSTRAINT fk_incidente_usuario FOREIGN KEY (usuario_id) REFERENCES usuario_administrador(usuario_id)
 );
 
+-- HU-25: evaluación de impacto (histórico; la vigente es la más reciente).
 CREATE TABLE evaluacion_incidente (
-    eva_incidente_id varchar(30) NOT NULL PRIMARY KEY,
-    incidente_sys_id varchar(30) NOT NULL,
-    CONSTRAINT fk_eva_incidente FOREIGN KEY (incidente_sys_id) REFERENCES incidente_sys(incidente_sys_id)
+    eva_incidente_id       varchar(30)  NOT NULL PRIMARY KEY,
+    incidente_sys_id       varchar(30)  NOT NULL,
+    usuario_id             varchar(30)  NOT NULL,
+    fecha_hora             datetime(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    tipologia_datos        varchar(255) NOT NULL,
+    titulares_afectados    int          NOT NULL CHECK (titulares_afectados >= 0),
+    sistemas_afectados_n   int          NOT NULL CHECK (sistemas_afectados_n >= 0),
+    probabilidad           varchar(10)  NOT NULL CHECK (probabilidad IN ('Bajo', 'Medio', 'Alto', 'Crítico')),
+    impacto                varchar(10)  NOT NULL CHECK (impacto IN ('Bajo', 'Medio', 'Alto', 'Crítico')),
+    nivel_propuesto        varchar(10)  NOT NULL CHECK (nivel_propuesto IN ('Bajo', 'Medio', 'Alto', 'Crítico')),
+    nivel_asignado         varchar(10)  NOT NULL CHECK (nivel_asignado IN ('Bajo', 'Medio', 'Alto', 'Crítico')),
+    justificacion_ajuste   text,
+    notificar_apdp         boolean      NOT NULL,
+    fundamento_notificacion text        NOT NULL,
+    CONSTRAINT fk_eva_incidente FOREIGN KEY (incidente_sys_id) REFERENCES incidente_sys(incidente_sys_id),
+    CONSTRAINT fk_eva_incidente_usuario FOREIGN KEY (usuario_id) REFERENCES usuario_administrador(usuario_id)
 );
 
+-- HU-24: RAT afectados (vínculo opcional, uno o más).
 CREATE TABLE incidente_rat (
-    incidente_rat_id        varchar(30) NOT NULL PRIMARY KEY,
-    evaluacion_incidente_id varchar(30) NOT NULL,
-    tratamiento_id          varchar(10) NOT NULL,
-    incidente_sys_id        varchar(30) NOT NULL,
-    CONSTRAINT fk_inc_rat_eva FOREIGN KEY (evaluacion_incidente_id) REFERENCES evaluacion_incidente(eva_incidente_id),
+    incidente_sys_id varchar(30) NOT NULL,
+    tratamiento_id   varchar(10) NOT NULL,
+    PRIMARY KEY (incidente_sys_id, tratamiento_id),
     CONSTRAINT fk_inc_rat_tratamiento FOREIGN KEY (tratamiento_id) REFERENCES tratamiento(tratamiento_id),
     CONSTRAINT fk_inc_rat_incidente FOREIGN KEY (incidente_sys_id) REFERENCES incidente_sys(incidente_sys_id)
+);
+
+-- HU-26/HU-27: línea de tiempo de estados (incluye motivo de cierre y de reapertura).
+CREATE TABLE historial_incidente (
+    historial_incidente_id int          NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    incidente_sys_id       varchar(30)  NOT NULL,
+    usuario_id             varchar(30)  NOT NULL,
+    fecha_hora             datetime(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    estado_anterior        varchar(20),
+    estado_nuevo           varchar(20)  NOT NULL,
+    motivo                 text,
+    CONSTRAINT fk_hist_inc_incidente FOREIGN KEY (incidente_sys_id) REFERENCES incidente_sys(incidente_sys_id),
+    CONSTRAINT fk_hist_inc_usuario FOREIGN KEY (usuario_id) REFERENCES usuario_administrador(usuario_id)
 );
 
 CREATE TABLE reporte (

@@ -40,6 +40,16 @@ describe("construirAlertas (HU-33)", () => {
     expect(Object.keys(alertas[0]).sort()).toEqual(["criticidad", "referencia", "tipo", "titulo"]);
   });
 
+  it("acciones vencidas: alta, ordenadas por fecha de término junto a las ARCO vencidas", () => {
+    const alertas = construirAlertas([sol("RECIBIDA", en(-2))], [], [
+      { accion_mitigacion_id: "MIT-1", tratamiento_id: "RAT-1", fecha_termino: en(-5) },
+    ]);
+    expect(alertas.map((a) => [a.tipo, a.criticidad, a.referencia])).toEqual([
+      ["ACCION_VENCIDA", "alta", "MIT-1 · RAT-1"],
+      ["ARCO_VENCIDA", "alta", alertas[1].referencia],
+    ]);
+  });
+
   it("sin filas: sin alertas", () => {
     expect(construirAlertas([], [])).toEqual([]);
   });
@@ -72,7 +82,12 @@ describe("dashboardParaRol (HU-33, A)", () => {
   const d: Dashboard = {
     arco: { pendientes: 3, vencidas: 1, por_vencer: 2 },
     rat: { total: 10, borradores: 2, en_revision: 3, aprobados: 4, por_vencer: 1, vencidos: 1 },
-    alertas: [{ tipo: "ARCO_VENCIDA", titulo: "t", referencia: "r", criticidad: "alta" }],
+    incidentes: { abiertos: 3, criticos: 1 },
+    riesgos: { criticos_vigentes: 2, acciones_vencidas: 1 },
+    alertas: [
+      { tipo: "ARCO_VENCIDA", titulo: "t", referencia: "r", criticidad: "alta" },
+      { tipo: "ACCION_VENCIDA", titulo: "a", referencia: "MIT-1 · RAT-1", criticidad: "alta" },
+    ],
   };
   const ceros = { total: 0, borradores: 0, en_revision: 0, aprobados: 0, por_vencer: 0, vencidos: 0 };
 
@@ -81,10 +96,19 @@ describe("dashboardParaRol (HU-33, A)", () => {
     expect(dashboardParaRol(d, "AUDITOR", true).rat).toEqual(d.rat);
   });
 
-  it("OPERATIVO no ve RAT: el bloque va a cero y el resto no cambia", () => {
+  it("OPERATIVO no ve RAT, incidentes ni riesgos: van a cero, sin alertas de acciones; ARCO no cambia", () => {
     const r = dashboardParaRol(d, "OPERATIVO", false);
     expect(r.rat).toEqual(ceros);
+    expect(r.incidentes).toEqual({ abiertos: 0, criticos: 0 });
+    expect(r.riesgos).toEqual({ criticos_vigentes: 0, acciones_vencidas: 0 });
     expect(r.arco).toEqual(d.arco);
+    expect(r.alertas.map((a) => a.tipo)).toEqual(["ARCO_VENCIDA"]);
+  });
+
+  it("AUDITOR ve incidentes, riesgos y alertas de acciones", () => {
+    const r = dashboardParaRol(d, "AUDITOR", true);
+    expect(r.incidentes).toEqual(d.incidentes);
+    expect(r.riesgos).toEqual(d.riesgos);
     expect(r.alertas).toEqual(d.alertas);
   });
 
