@@ -38,7 +38,6 @@ export default async function ListaIncidentes({ searchParams }: Props) {
     <>
       <div className="cabecera-pagina">
         <div>
-          <span className="sobretitulo">Cumplimiento · Ley 21.719</span>
           <h1>Incidentes</h1>
           <p className="muted">Incidentes y ataques registrados a nivel de sistema.</p>
         </div>

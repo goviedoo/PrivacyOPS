@@ -147,6 +147,7 @@ CREATE TABLE auditoria (
     origen         varchar(20) NOT NULL DEFAULT 'WEB',
     valor_anterior text        NULL,
     valor_nuevo    text        NULL,
+    INDEX idx_auditoria_fecha (fecha_hora, auditoria_id),           -- listado de auditoría: orden y filtro por fecha
     CONSTRAINT fk_auditoria_usuario FOREIGN KEY (usuario_id) REFERENCES usuario_administrador(usuario_id)
 );
 
@@ -184,6 +185,7 @@ CREATE TABLE solicitud_arco (
     justificativo        text,
     activo               boolean      NOT NULL DEFAULT false,         -- true mientras un administrador la está manipulando
     usuario_activo_id    varchar(30)  NULL,                           -- administrador que la tiene tomada (null si activo = false)
+    INDEX idx_solicitud_limite (fecha_hora_limite),                  -- bandeja e inicio: vencidas, por vencer y orden por plazo
     CONSTRAINT fk_solicitud_titular FOREIGN KEY (titulares_id) REFERENCES titulares(titulares_id),
     CONSTRAINT fk_solicitud_estado FOREIGN KEY (estado_arco_id) REFERENCES estados_solicitud_arco(estado_arco_id),
     CONSTRAINT fk_solicitud_usuario_activo FOREIGN KEY (usuario_activo_id) REFERENCES usuario_administrador(usuario_id),

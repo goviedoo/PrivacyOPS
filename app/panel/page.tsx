@@ -46,7 +46,6 @@ export default async function Inicio() {
     <>
       <div className="cabecera-pagina">
         <div>
-          <span className="sobretitulo">Cumplimiento · Ley 21.719</span>
           <h1>Inicio</h1>
           <p className="muted">Estado de solicitudes, tratamientos, incidentes y riesgos. Los datos se actualizan al recargar la página.</p>
         </div>

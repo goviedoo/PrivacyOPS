@@ -49,7 +49,6 @@ export default async function Usuarios({ searchParams }: Props) {
     <>
       <div className="cabecera-pagina">
         <div>
-          <span className="sobretitulo">Administración</span>
           <h1>Usuarios y roles</h1>
           <p className="muted">Cuentas internas de la plataforma y su rol de acceso.</p>
         </div>

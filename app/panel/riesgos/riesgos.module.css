@@ -2,9 +2,9 @@
 .dosColumnas {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 1rem;
   align-items: start;
-  margin-bottom: 16px;
+  margin-bottom: 1rem;
 }
 
 @media (max-width: 900px) {
@@ -15,5 +15,5 @@
 
 /* barra-filtros está pensada bajo una cabecera de tarjeta-tabla; aquí va sola. */
 .filtros {
-  padding-top: 16px;
+  padding-top: 1rem;
 }

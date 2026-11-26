@@ -1,12 +1,12 @@
 /* Estilos propios de incidentes (mockup págs. 9 y 10). Tokens de app/globals.css. */
-.grupo { border: 0; padding: 0; margin: 0 0 18px; min-width: 0; }
-.grupo legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
-.listaRat { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 16px; max-height: 240px; overflow: auto; margin-top: 8px; }
+.grupo { border: 0; padding: 0; margin: 0 0 1.125rem; min-width: 0; }
+.grupo legend { font-weight: 600; padding: 0; margin-bottom: 0.25rem; }
+.listaRat { display: grid; grid-template-columns: repeat(auto-fill, minmax(16.25rem, 1fr)); gap: 0.5rem 1rem; max-height: 15rem; overflow: auto; margin-top: 0.5rem; }
 
 
 /* HU-25 criterio 6: decisión de notificación destacada con riesgo Alto o Crítico. */
-.destacado { border-left: 4px solid var(--peligro); padding-left: 12px; }
-.destacado:global(.tarjeta) { padding-left: 24px; }
+.destacado { border-left: 0.25rem solid var(--peligro); padding-left: 0.75rem; }
+.destacado:global(.tarjeta) { padding-left: 1.5rem; }
 .columna { min-width: 0; }
 
 /* Detalle: a media pantalla la columna derecha (matriz y línea de tiempo) baja bajo la principal, sin desbordar. */

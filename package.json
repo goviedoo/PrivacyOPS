@@ -11,7 +11,8 @@
     "db:triggers": "tsx --env-file=.env scripts/apply-triggers.ts",
     "db:seed": "tsx --env-file=.env scripts/apply-sql.ts db/02-seed.sql && tsx --env-file=.env scripts/seed-admin.ts",
     "titulares:cargar": "tsx --env-file=.env scripts/cargar-titulares.ts",
-    "db:setup": "npm run db:schema && npm run db:triggers && npm run db:seed && tsx --env-file=.env scripts/import-rat.ts"
+    "db:setup": "npm run db:schema && npm run db:triggers && npm run db:seed && tsx --env-file=.env scripts/import-rat.ts",
+    "db:indices": "tsx --env-file=.env scripts/apply-sql.ts db/03-indices-rendimiento.sql"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",

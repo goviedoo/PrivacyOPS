@@ -61,7 +61,6 @@ export default async function Auditoria({ searchParams }: Props) {
     <>
       <div className="cabecera-pagina">
         <div>
-          <span className="sobretitulo">Trazabilidad · Ley 21.719</span>
           <h1>Auditoría</h1>
           <p className="muted">Operaciones críticas registradas. Son inmutables: no se pueden editar ni eliminar desde la interfaz.</p>
         </div>

@@ -31,6 +31,7 @@ model auditoria {
   usuario_administrador usuario_administrador @relation(fields: [usuario_id], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_auditoria_usuario")
 
   @@index([usuario_id], map: "fk_auditoria_usuario")
+  @@index([fecha_hora, auditoria_id], map: "idx_auditoria_fecha")
 }
 
 model brecha {
@@ -333,6 +334,7 @@ model solicitud_arco {
   usuario_activo           usuario_administrador?     @relation(fields: [usuario_activo_id], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_solicitud_usuario_activo")
 
   @@index([estado_arco_id], map: "fk_solicitud_estado")
+  @@index([fecha_hora_limite], map: "idx_solicitud_limite")
   @@index([titulares_id], map: "fk_solicitud_titular")
   @@index([usuario_activo_id], map: "fk_solicitud_usuario_activo")
 }

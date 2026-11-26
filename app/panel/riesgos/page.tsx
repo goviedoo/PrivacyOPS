@@ -55,7 +55,6 @@ export default async function RiesgosKpis({ searchParams }: Props) {
     <>
       <div className="cabecera-pagina">
         <div>
-          <span className="sobretitulo">Cumplimiento · Ley 21.719</span>
           <h1>Riesgos y KPIs</h1>
           <p className="muted">Solo los RAT validados se consideran vigentes para el riesgo consolidado. Los datos se actualizan al recargar la página.</p>
         </div>
