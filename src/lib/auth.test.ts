@@ -54,3 +54,14 @@ describe("conOrigenValido y conSesion", () => {
     expect(r.status).toBe(401);
   });
 });
+
+describe("origenPermitido detrás de un túnel o proxy", () => {
+  const PUBLICO = "demo.trycloudflare.com";
+  it("acepta el Origin público cuando el proxy reenvía Host o X-Forwarded-Host", () => {
+    expect(origenPermitido(pedido("POST", { origin: `https://${PUBLICO}`, host: PUBLICO }))).toBe(true);
+    expect(origenPermitido(pedido("POST", { origin: `https://${PUBLICO}`, "x-forwarded-host": PUBLICO }))).toBe(true);
+  });
+  it("sigue rechazando un Origin ajeno aunque venga por el proxy", () => {
+    expect(origenPermitido(pedido("POST", { origin: "https://evil.example", "x-forwarded-host": PUBLICO }))).toBe(false);
+  });
+});

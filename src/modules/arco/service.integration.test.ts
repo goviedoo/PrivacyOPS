@@ -172,6 +172,38 @@ describe("solicitud ARCO: toma exclusiva (activo)", () => {
   });
 });
 
+describe("solicitud ARCO: cambio de estado sobre una vista desactualizada", () => {
+  it("rechaza (409) si la solicitud ya no está en el estado que se veía en pantalla, sin cambiarla", async () => {
+    const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
+    await tomarSolicitud(db, solicitud_arco_id, ADMIN_A);
+    // Pestaña 1 la pasa a revisión; la pestaña 2 todavía la veía "Recibida" e intenta rechazarla.
+    await cambiarEstadoArco(db, solicitud_arco_id, "EN_PROCESO", null, ADMIN_A, "RECIBIDA");
+    const e = await error(cambiarEstadoArco(db, solicitud_arco_id, "RECHAZADA", "No procede", ADMIN_A, "RECIBIDA"));
+    expect(e.codigo).toBe("CONFLICTO");
+    const s = await db.solicitud_arco.findUniqueOrThrow({ where: { solicitud_arco_id } });
+    expect(s.estado_arco_id).toBe("EN_PROCESO");
+    expect(s.activo).toBe(true);
+  });
+
+  it("acepta el cambio cuando el estado visto coincide con el actual", async () => {
+    const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
+    await tomarSolicitud(db, solicitud_arco_id, ADMIN_A);
+    const s = await cambiarEstadoArco(db, solicitud_arco_id, "EN_PROCESO", null, ADMIN_A, "RECIBIDA");
+    expect(s.estado_arco_id).toBe("EN_PROCESO");
+  });
+
+  it("dos rechazos/aceptaciones simultáneos desde la misma vista: solo uno se aplica", async () => {
+    const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
+    await tomarSolicitud(db, solicitud_arco_id, ADMIN_A);
+    await cambiarEstadoArco(db, solicitud_arco_id, "EN_PROCESO", null, ADMIN_A);
+    const resultados = await Promise.allSettled([
+      cambiarEstadoArco(db, solicitud_arco_id, "RESPONDIDA", "Se entregan los datos", ADMIN_A, "EN_PROCESO"),
+      cambiarEstadoArco(db, solicitud_arco_id, "RECHAZADA", "No procede", ADMIN_A, "EN_PROCESO"),
+    ]);
+    expect(resultados.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+  });
+});
+
 describe("solicitud ARCO: cambio de estado", () => {
   it("quien la tiene tomada avanza el estado y deja auditoría e historial", async () => {
     const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());

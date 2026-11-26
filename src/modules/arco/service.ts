@@ -145,18 +145,24 @@ export async function liberarSolicitud(db: Db, solicitudId: string, usuarioId: s
 
 // Cambio de estado: sólo quien tiene la solicitud tomada (activo) puede cambiarla.
 // Valida la transición (estados.ts) y el justificativo para Cerrada/Rechazada.
+// `desde`: el estado que la persona tenía en pantalla. Si la solicitud ya no está en ese estado (otra pestaña o
+// alguien con la misma cuenta la cambió), se rechaza con 409 en vez de aplicar una decisión tomada sobre datos viejos.
 export async function cambiarEstadoArco(
   db: Db,
   solicitudId: string,
   a: string,
   justificativo: string | null,
   usuarioId: string,
+  desde: string | null = null,
 ) {
   return db.$transaction(async (tx) => {
     const s = await tx.solicitud_arco.findUnique({ where: { solicitud_arco_id: solicitudId } });
     if (!s) throw new ErrorDominio("NO_ENCONTRADO", "Solicitud no encontrada");
     if (!s.activo || s.usuario_activo_id !== usuarioId) {
       throw new ErrorDominio("CONFLICTO", "Debes tomar la solicitud antes de cambiar su estado");
+    }
+    if (desde !== null && desde !== s.estado_arco_id) {
+      throw new ErrorDominio("CONFLICTO", "La solicitud cambió mientras la revisabas. Revisa su estado actual antes de continuar.");
     }
     if (!puedeTransicionar(s.estado_arco_id, a)) {
       throw new ErrorDominio("CONFLICTO", `No se puede pasar de ${s.estado_arco_id} a ${a}`);

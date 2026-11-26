@@ -18,6 +18,8 @@ export const PATCH = conPermiso<Ctx>("arco", "gestionar", async (req, sesion, { 
       body.a,
       typeof body.justificativo === "string" ? body.justificativo : null,
       sesion.usuarioId,
+      // Estado que el cliente tenía en pantalla (opcional): si ya cambió, 409.
+      typeof body.desde === "string" ? body.desde : null,
     );
     return json({ solicitud_arco_id: s.solicitud_arco_id, estado_arco_id: s.estado_arco_id, justificativo: s.justificativo });
   } catch (e) {

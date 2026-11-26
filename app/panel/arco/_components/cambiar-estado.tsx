@@ -7,7 +7,8 @@ import { CampoFormulario, atributosCampo, useFocoErrores } from "../../_componen
 import { enviarJson, erroresDe } from "../../_components/api-cliente";
 import { DEMO, DEMO_JUSTIFICATIVO } from "@/lib/demo";
 
-type Props = { solicitudId: string; siguientes: string[] };
+// estadoActual: el estado que se ve en pantalla; viaja como `desde` y el servidor rechaza si ya no coincide.
+type Props = { solicitudId: string; estadoActual: string; siguientes: string[] };
 
 // Acciones del mockup (pág. 8): cada transición disponible es un botón con su verbo.
 const ACCION: Record<string, { texto: string; clase: string }> = {
@@ -20,7 +21,7 @@ const ACCION: Record<string, { texto: string; clase: string }> = {
 const ID_JUSTIFICATIVO = "justificativo";
 
 // Acciones sobre una solicitud que el administrador tiene tomada. Responder, rechazar y cerrar exigen texto.
-export function CambiarEstado({ solicitudId, siguientes }: Props) {
+export function CambiarEstado({ solicitudId, estadoActual, siguientes }: Props) {
   const router = useRouter();
   const [justificativo, setJustificativo] = useState(DEMO ? DEMO_JUSTIFICATIVO : "");
   const [enviando, setEnviando] = useState(false);
@@ -34,12 +35,14 @@ export function CambiarEstado({ solicitudId, siguientes }: Props) {
     setErrores({});
     setGeneral("");
     try {
-      const r = await enviarJson(`/api/v1/arco/${solicitudId}/estado`, "PATCH", { a: destino, justificativo });
+      const r = await enviarJson(`/api/v1/arco/${solicitudId}/estado`, "PATCH", { a: destino, justificativo, desde: estadoActual });
       if (r.ok) {
         setJustificativo("");
         router.refresh();
         return;
       }
+      // 409: la solicitud cambió o ya no es tuya. Se recarga para mostrar su situación real (el texto escrito se conserva).
+      if (r.status === 409) router.refresh();
       const data = erroresDe(r.data);
       const campos = data.errors ?? {};
       setErrores(campos);

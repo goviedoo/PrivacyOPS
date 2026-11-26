@@ -56,7 +56,7 @@ export default async function DetalleArco({ params }: { params: Promise<{ id: st
   return (
     <>
       <h1>{s.numero_caso} · {s.titulares.nombre_completo}</h1>
-      <ActualizarDetalle />
+      <ActualizarDetalle solicitudId={s.solicitud_arco_id} activo={s.activo} tomadaPorMi={tomadaPorMi} estado={s.estado_arco_id} />
       <div className="encabezado-arco">
         <Link className="btn btn-pill" href="/panel/arco">← Volver</Link>
         <span className="badge badge-info">{s.soli_tipo}</span>
@@ -120,7 +120,7 @@ export default async function DetalleArco({ params }: { params: Promise<{ id: st
             {tomadaPorMi && puedeGestionar && siguientes.length > 0 && (
               <>
                 <h3 className="subtitulo">Acciones disponibles</h3>
-                <CambiarEstado solicitudId={s.solicitud_arco_id} siguientes={siguientes} />
+                <CambiarEstado solicitudId={s.solicitud_arco_id} estadoActual={s.estado_arco_id} siguientes={siguientes} />
               </>
             )}
           </div>

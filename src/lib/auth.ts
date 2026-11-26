@@ -140,7 +140,21 @@ export function origenPermitido(req: Request): boolean {
   if (req.method === "GET" || req.method === "HEAD") return true;
   const origen = req.headers.get("origin");
   if (origen === null) return true;
-  return origen === new URL(req.url).origin;
+  let hostOrigen: string;
+  try {
+    hostOrigen = new URL(origen).host;
+  } catch {
+    return false; // "null" u Origin malformado.
+  }
+  return hostOrigen === hostDeLaPeticion(req);
+}
+
+// Host al que el navegador dirigió la petición. Detrás de un túnel o proxy (Cloudflare, Caddy, Nginx), req.url
+// es la dirección interna (localhost:3000) y el host público llega en X-Forwarded-Host o Host. Una página ajena
+// no puede fijar esas cabeceras en el navegador de la víctima, así que compararlas con Origin sigue frenando CSRF.
+function hostDeLaPeticion(req: Request): string {
+  const reenviado = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  return reenviado || req.headers.get("host") || new URL(req.url).host;
 }
 
 // Envuelve un route handler que muta con cookie de sesión: 403 si el Origin no es válido, sin ejecutar el handler.
