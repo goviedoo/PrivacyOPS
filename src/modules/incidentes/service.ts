@@ -278,3 +278,10 @@ export async function obtenerIncidente(db: Db, id: string) {
     historial: historial_incidente.map(({ usuario_administrador: u, ...h }) => ({ ...h, usuario: u.nombre || u.correo_electronico })),
   };
 }
+
+// Cuántos incidentes hay en cada estado con los demás filtros aplicados (resumen sobre el historial).
+export async function conteoPorEstado(db: Db, filtros: FiltrosIncidentes): Promise<Record<string, number>> {
+  const { estado: _estado, ...resto } = filtros;
+  const filas = await db.incidente_sys.groupBy({ by: ["estado"], where: whereIncidentes(resto), _count: { _all: true } });
+  return Object.fromEntries(filas.map((f) => [f.estado, f._count._all]));
+}

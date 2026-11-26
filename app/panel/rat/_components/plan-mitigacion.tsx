@@ -73,7 +73,7 @@ export function PlanMitigacion({ ratId, acciones, conEvaluacion }: { ratId: stri
   );
 
   return (
-    <section className="tarjeta" ref={contenedor} aria-labelledby="titulo-mitigacion">
+    <section className="tarjeta contenedor-tabla" ref={contenedor} aria-labelledby="titulo-mitigacion">
       <h2 id="titulo-mitigacion">Plan de mitigación</h2>
       {aviso && <p className={aviso.tipo === "ok" ? "aviso aviso-ok" : "aviso aviso-error"} role={aviso.tipo === "ok" ? "status" : "alert"}>{aviso.texto}</p>}
 
@@ -81,7 +81,7 @@ export function PlanMitigacion({ ratId, acciones, conEvaluacion }: { ratId: stri
         <p className="muted">Sin acciones de mitigación.</p>
       ) : (
         <div className="tabla-scroll">
-          <table className="tabla">
+          <table className="tabla tabla-apilable">
             <thead>
               <tr><th>Acción</th><th>Responsable</th><th>Inicio</th><th>Término</th><th>Estado</th></tr>
             </thead>
@@ -90,8 +90,8 @@ export function PlanMitigacion({ ratId, acciones, conEvaluacion }: { ratId: stri
                 const responsable = responsables[a.id] ?? a.responsable;
                 return (
                   <tr key={a.id} className={a.vencida ? estilos.vencida : undefined}>
-                    <td>{a.descripcion}{a.vencida && <> <span className="badge badge-peligro">Vencida</span></>}</td>
-                    <td>
+                    <td><span className="celda-pila">{a.descripcion}{a.vencida && <span className="badge badge-peligro">Vencida</span>}</span></td>
+                    <td data-label="Responsable">
                       <div className={estilos.fila}>
                         <input aria-label={`Responsable de ${a.id}`} value={responsable} disabled={enviando} onChange={(e) => setResponsables((r) => ({ ...r, [a.id]: e.target.value }))} />
                         <button
@@ -104,9 +104,9 @@ export function PlanMitigacion({ ratId, acciones, conEvaluacion }: { ratId: stri
                         </button>
                       </div>
                     </td>
-                    <td>{fechaDia(a.fechaInicio)}</td>
-                    <td>{fechaDia(a.fechaTermino)}</td>
-                    <td>
+                    <td data-label="Inicio">{fechaDia(a.fechaInicio)}</td>
+                    <td data-label="Término">{fechaDia(a.fechaTermino)}</td>
+                    <td data-label="Estado">
                       <select
                         aria-label={`Estado de ${a.id}`}
                         value={a.estado}

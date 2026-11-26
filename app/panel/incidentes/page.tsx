@@ -4,12 +4,13 @@ import { sesionActual } from "@/lib/auth";
 import { paginaDenegada, puede } from "@/modules/usuarios/permisos";
 import { ESTADOS_INCIDENTE, ETIQUETA_ESTADO } from "@/modules/incidentes/estados";
 import { leerFiltrosIncidentes, queryIncidentes } from "@/modules/incidentes/filtros";
-import { listarIncidentes, opcionesIncidentes } from "@/modules/incidentes/service";
+import { conteoPorEstado, listarIncidentes, opcionesIncidentes } from "@/modules/incidentes/service";
 import { NIVELES } from "@/modules/riesgos/matriz";
 import { Icono } from "../../_components/iconos";
 import { AccesoDenegado } from "../_components/acceso-denegado";
 import { EstadoVacio } from "../_components/estado";
-import { fechaCorta } from "../_components/fecha";
+import { diasCalendario, fechaCorta } from "../_components/fecha";
+import { haceDias, plural } from "../_components/texto";
 import { enUrlParams } from "../_components/params";
 import { EstadoIncidenteBadge, NivelBadge } from "./_components/insignias";
 
@@ -22,7 +23,13 @@ export default async function ListaIncidentes({ searchParams }: Props) {
 
   // Un filtro no válido en la URL se descarta (la API, en cambio, responde 422).
   const { filtros, page, pageSize } = leerFiltrosIncidentes(enUrlParams(await searchParams));
-  const [lista, opciones] = await Promise.all([listarIncidentes(prisma, filtros, { page, pageSize }), opcionesIncidentes(prisma)]);
+  const [lista, opciones, porEstado] = await Promise.all([
+    listarIncidentes(prisma, filtros, { page, pageSize }),
+    opcionesIncidentes(prisma),
+    conteoPorEstado(prisma, filtros),
+  ]);
+  const totalEstados = Object.values(porEstado).reduce((a, b) => a + b, 0);
+  const ahora = new Date();
   const puedeGestionar = puede(sesion.rol, "incidentes", "gestionar");
   const hayFiltros = Object.keys(filtros).length > 0;
   const { total } = lista;
@@ -42,9 +49,28 @@ export default async function ListaIncidentes({ searchParams }: Props) {
         <div className="cabecera-tarjeta">
           <div>
             <h2>Historial de incidentes</h2>
-            <p className="muted" aria-live="polite">{total === 1 ? "1 resultado" : `${total} resultados`}</p>
+            <p className="muted" aria-live="polite">{plural(total, "resultado")}</p>
           </div>
         </div>
+
+        {/* Resumen por estado: cada pestaña filtra el historial y conserva los demás filtros. */}
+        <nav className="resumen-estados" aria-label="Filtrar por estado">
+          <Link href={`/panel/incidentes${queryIncidentes({ ...filtros, estado: undefined })}`} aria-current={!filtros.estado ? "page" : undefined}>
+            <span>Todos</span>
+            <strong>{totalEstados}</strong>
+          </Link>
+          {ESTADOS_INCIDENTE.map((e) => (
+            <Link
+              key={e}
+              href={`/panel/incidentes${queryIncidentes({ ...filtros, estado: e })}`}
+              aria-current={filtros.estado === e ? "page" : undefined}
+              className={(porEstado[e] ?? 0) === 0 ? "en-cero" : undefined}
+            >
+              <span><i className={`punto-estado estado-${e.toLowerCase()}`} aria-hidden="true" />{ETIQUETA_ESTADO[e]}</span>
+              <strong>{porEstado[e] ?? 0}</strong>
+            </Link>
+          ))}
+        </nav>
 
         <form className="barra-filtros" method="get" action="/panel/incidentes" role="search">
           <div className="busqueda">
@@ -98,7 +124,7 @@ export default async function ListaIncidentes({ searchParams }: Props) {
         ) : (
           <>
             <div className="tabla-scroll">
-              <table className="tabla">
+              <table className="tabla tabla-apilable tabla-incidentes">
                 <caption className="sr-only">Incidentes, del más reciente al más antiguo</caption>
                 <thead>
                   <tr>
@@ -117,15 +143,22 @@ export default async function ListaIncidentes({ searchParams }: Props) {
                   {lista.items.map((i) => (
                     <tr key={i.incidente_sys_id}>
                       <td className="id"><Link href={`/panel/incidentes/${i.incidente_sys_id}`}>{i.incidente_sys_id}</Link></td>
-                      <td className="actividad">{i.tipo}</td>
-                      <td>{fechaCorta(i.fecha_hora)}</td>
-                      <td>{i.sistemas_afectados}</td>
-                      <td>{i.rats.length ? i.rats.join(", ") : "—"}</td>
-                      <td><NivelBadge nivel={i.severidad} /></td>
-                      <td><EstadoIncidenteBadge estado={i.estado} /></td>
+                      <td className="actividad celda-principal">{i.tipo}</td>
+                      <td data-label="Fecha">
+                        <span className="celda-pila">
+                          {fechaCorta(i.fecha_hora)}
+                          {i.estado !== "CERRADO" && <small>{haceDias(diasCalendario(i.fecha_hora, ahora))}</small>}
+                        </span>
+                      </td>
+                      <td data-label="Sistemas afectados">{i.sistemas_afectados}</td>
+                      <td data-label="RAT vinculados">
+                        {i.rats.length ? <span className="chips-id">{i.rats.map((r) => <span key={r} className="chip-id">{r}</span>)}</span> : <span className="muted">—</span>}
+                      </td>
+                      <td data-label="Severidad"><NivelBadge nivel={i.severidad} /></td>
+                      <td data-label="Estado"><EstadoIncidenteBadge estado={i.estado} /></td>
                       {/* Reportes (HU-28) fuera de este alcance: aún no hay estado de reporte. */}
-                      <td className="muted">—</td>
-                      <td className="chevron">
+                      <td data-label="Reporte" className="muted">—</td>
+                      <td className="chevron celda-accion">
                         <Link href={`/panel/incidentes/${i.incidente_sys_id}`} aria-label={`Abrir ${i.incidente_sys_id}`}><Icono nombre="derecha" /></Link>
                       </td>
                     </tr>

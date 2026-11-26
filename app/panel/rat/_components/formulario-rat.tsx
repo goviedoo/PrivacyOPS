@@ -8,6 +8,8 @@ import { ESTADO } from "@/modules/rat/dominios";
 import { LONGITUD_RAT } from "@/modules/rat/longitudes";
 import { BaseLicitudPanel, type PanelLicitud } from "./base-licitud-panel";
 import { ETIQUETA_ENTRADA, marca, pasos, type CampoDef } from "./pasos-rat";
+import { AYUDA_CAMPOS } from "./ayuda-campos";
+import { InfoCampo } from "../../_components/info-campo";
 import type { RatCliente } from "./rat-cliente";
 import { Icono } from "../../../_components/iconos";
 import { CampoFormulario, atributosCampo, useFocoErrores } from "../../_components/campo";
@@ -58,6 +60,7 @@ const CampoRat = memo(function CampoRat({ c, valor, error, disabled, onChange }:
       <input id={id} name={c.name} type={c.tipo === "fecha" ? "date" : "text"} maxLength={maxLength} value={valor} disabled={disabled} onChange={(e) => cambio(e.target.value)} {...attrs} />
     );
   const entrada = c.entradaLicitud;
+  const info = AYUDA_CAMPOS[c.name];
   return (
     <CampoFormulario
       id={id}
@@ -66,8 +69,13 @@ const CampoRat = memo(function CampoRat({ c, valor, error, disabled, onChange }:
       marca={m ? `· ${m}` : null}
       ayuda={c.ayuda}
       error={error}
-      className={`${c.tipo === "area" ? "campo campo-ancho" : "campo"}${entrada ? " campo-licitud" : ""}`}
-      extra={entrada && <span className="etiqueta-entrada">{ETIQUETA_ENTRADA[entrada]}</span>}
+      className={`${c.tipo === "area" ? "campo campo-ancho" : "campo"}${entrada ? " campo-licitud" : ""}${info ? " campo-con-info" : ""}`}
+      extra={
+        <>
+          {info && <InfoCampo id={id} etiqueta={c.label} ayuda={info} />}
+          {entrada && <span className="etiqueta-entrada">{ETIQUETA_ENTRADA[entrada]}</span>}
+        </>
+      }
     >
       {control}
     </CampoFormulario>

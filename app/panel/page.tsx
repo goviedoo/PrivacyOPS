@@ -9,6 +9,7 @@ import { AccesoDenegado } from "./_components/acceso-denegado";
 import { CriticidadBadge } from "./_components/insignias";
 import { EstadoVacio } from "./_components/estado";
 import { Indicador } from "./_components/indicador";
+import { plural } from "./_components/texto";
 
 // Destino de cada tipo de alerta. Solo se enlaza lo que tiene pantalla en el MVP.
 // Las alertas ARCO abren la bandeja ya filtrada por ese plazo (HU-14 criterio 5).
@@ -54,8 +55,8 @@ export default async function Inicio() {
       <div className="indicadores indicadores-seis">
         <Indicador href="/panel/arco" etiqueta="Solicitudes ARCO+ pendientes" valor={d.arco.pendientes} detalle={`${d.arco.por_vencer} por vencer (≤ ${ventanaArco} días)`} icono="bandeja" tono="info" />
         {puedeVerRat && <Indicador href="/panel/rat" etiqueta="RAT en revisión" valor={rat.en_revision} detalle={`de ${rat.total} registrados`} icono="documento" tono="info" />}
-        {puedeVerIncidentes && <Indicador href="/panel/incidentes" etiqueta="Incidentes abiertos" valor={d.incidentes.abiertos} detalle={`${d.incidentes.criticos} críticos`} icono="alerta" tono={d.incidentes.criticos > 0 ? "peligro" : "info"} />}
-        {puedeVerRiesgos && <Indicador href="/panel/riesgos" etiqueta="Riesgos críticos vigentes" valor={d.riesgos.criticos_vigentes} detalle={`Residual Alto o Crítico · ${d.riesgos.acciones_vencidas} acciones vencidas`} icono="grafico" tono={d.riesgos.criticos_vigentes > 0 ? "peligro" : "info"} />}
+        {puedeVerIncidentes && <Indicador href="/panel/incidentes" etiqueta="Incidentes abiertos" valor={d.incidentes.abiertos} detalle={plural(d.incidentes.criticos, "crítico")} icono="alerta" tono={d.incidentes.criticos > 0 ? "peligro" : "info"} />}
+        {puedeVerRiesgos && <Indicador href="/panel/riesgos" etiqueta="Riesgos críticos vigentes" valor={d.riesgos.criticos_vigentes} detalle={`Residual Alto o Crítico · ${plural(d.riesgos.acciones_vencidas, "acción vencida", "acciones vencidas")}`} icono="grafico" tono={d.riesgos.criticos_vigentes > 0 ? "peligro" : "info"} />}
         <Indicador href="/panel/arco?plazo=vencida" etiqueta="Solicitudes ARCO+ vencidas" valor={d.arco.vencidas} detalle="Plazo legal vencido" icono="alerta" tono="peligro" />
         <Indicador pronto etiqueta="Reportes pendientes de envío" icono="herramienta" />
       </div>

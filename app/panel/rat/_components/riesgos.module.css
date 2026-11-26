@@ -11,3 +11,12 @@
 .control { display: grid; grid-template-columns: 180px 1fr auto; gap: 8px; align-items: start; margin-bottom: 8px; }
 .vencida td { background: var(--peligro-bg); }
 .fila { display: flex; gap: 6px; align-items: center; }
+
+/* Plan apilado (tarjeta angosta): la acción vencida se tiñe como un bloque y el responsable usa todo el ancho. */
+@container tabla (max-width: 760px) {
+  :global(.contenedor-tabla .tabla-apilable) tr.vencida { padding: 16px 12px; border-radius: var(--radio-control); background: var(--peligro-bg); }
+  .vencida td { background: transparent; }
+  td:has(> .fila) { grid-column: span 2; }
+  .fila { width: 100%; }
+  .fila input { flex: 1; min-width: 0; }
+}

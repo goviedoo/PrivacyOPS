@@ -71,7 +71,7 @@ export function EvaluacionRiesgo({ ratId, evaluaciones }: { ratId: string; evalu
   }
 
   return (
-    <section className="tarjeta" ref={contenedor} aria-labelledby="titulo-evaluacion">
+    <section className="tarjeta contenedor-tabla" ref={contenedor} aria-labelledby="titulo-evaluacion">
       <div className="cabecera-tarjeta">
         <h2 id="titulo-evaluacion">Evaluación de riesgo</h2>
         {vigente && (
@@ -145,20 +145,26 @@ export function EvaluacionRiesgo({ ratId, evaluaciones }: { ratId: string; evalu
         <>
           <h3>Histórico</h3>
           <div className="tabla-scroll">
-            <table className="tabla">
+            <table className="tabla tabla-apilable">
               <thead>
                 <tr><th>Fecha</th><th>Usuario</th><th>Prob. / Impacto</th><th>Inherente</th><th>Residual</th><th>Controles</th><th>EIPD</th></tr>
               </thead>
               <tbody>
                 {evaluaciones.map((e, i) => (
                   <tr key={e.id}>
-                    <td>{fechaHora(e.fechaHora)}{i === 0 && <> <span className="badge badge-info">Vigente</span></>}</td>
-                    <td>{e.usuario}</td>
-                    <td>{e.probabilidad} / {e.impacto}</td>
-                    <td><NivelBadge nivel={e.inherente} /></td>
-                    <td><NivelBadge nivel={e.residual} /></td>
-                    <td>{e.controles.map((c) => `${ETIQUETA_TIPO_CONTROL[c.tipo as TipoControl] ?? c.tipo}: ${c.descripcion}`).join(" · ")}</td>
-                    <td>{e.eipd ?? "—"}</td>
+                    <td><span className="celda-pila">{fechaHora(e.fechaHora)}{i === 0 && <span className="badge badge-info">Vigente</span>}</span></td>
+                    <td data-label="Usuario">{e.usuario}</td>
+                    <td data-label="Prob. / Impacto">{e.probabilidad} / {e.impacto}</td>
+                    <td data-label="Inherente"><NivelBadge nivel={e.inherente} /></td>
+                    <td data-label="Residual"><NivelBadge nivel={e.residual} /></td>
+                    <td data-label="Controles" className="celda-texto">
+                      <ul className="lista-controles">
+                        {e.controles.map((c, j) => (
+                          <li key={j}><span className="chip-id">{ETIQUETA_TIPO_CONTROL[c.tipo as TipoControl] ?? c.tipo}</span> {c.descripcion}</li>
+                        ))}
+                      </ul>
+                    </td>
+                    <td data-label="EIPD" className="celda-texto">{e.eipd ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>

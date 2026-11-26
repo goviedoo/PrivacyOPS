@@ -3,16 +3,13 @@
 .grupo legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
 .listaRat { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 16px; max-height: 240px; overflow: auto; margin-top: 8px; }
 
-.matriz { border-collapse: separate; border-spacing: 4px; font-size: 12px; margin: 8px 0; }
-.matriz th { font-weight: 500; color: var(--texto-2); text-align: right; padding: 0 4px; }
-.matriz thead th { text-align: center; }
-.matriz td { text-align: center; padding: 6px 8px; border-radius: 8px; font-weight: 600; border: 2px solid transparent; }
-.bajo { background: var(--exito-bg); color: var(--exito-fg); }
-.medio { background: var(--adv-bg); color: var(--adv-fg); }
-.alto { background: var(--alerta-bg); color: var(--alerta-fg); }
-.critico { background: var(--peligro-bg); color: var(--peligro); }
-.matriz td.seleccionada { border-color: var(--texto); }
 
 /* HU-25 criterio 6: decisión de notificación destacada con riesgo Alto o Crítico. */
 .destacado { border-left: 4px solid var(--peligro); padding-left: 12px; }
+.destacado:global(.tarjeta) { padding-left: 24px; }
 .columna { min-width: 0; }
+
+/* Detalle: a media pantalla la columna derecha (matriz y línea de tiempo) baja bajo la principal, sin desbordar. */
+@media (max-width: 1200px) {
+  .detalle.detalle { grid-template-columns: minmax(0, 1fr); }
+}

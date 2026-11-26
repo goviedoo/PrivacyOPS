@@ -47,3 +47,26 @@ export function PlazoBadge({ limite, vencido, ahora, cerrada, porVencer = false 
   if (porVencer) return <span className="badge badge-advertencia">Por vencer · {textoPlazo(limite, vencido, ahora, cerrada)}</span>;
   return <span className="badge badge-exito">{textoPlazo(limite, vencido, ahora, cerrada)}</span>;
 }
+
+// Nivel de riesgo o severidad (matriz probabilidad × impacto). Mismos tonos en incidentes, riesgos y RAT.
+const NIVEL_RIESGO: Record<string, string> = {
+  Bajo: "badge badge-exito",
+  Medio: "badge badge-advertencia",
+  Alto: "badge badge-alerta",
+  Crítico: "badge badge-peligro",
+};
+
+export function NivelRiesgoBadge({ nivel, vacio = "—" }: { nivel: string | null; vacio?: string }) {
+  return nivel ? <span className={NIVEL_RIESGO[nivel] ?? "badge"}>{nivel}</span> : <span className="badge">{vacio}</span>;
+}
+
+// Clase de color de cada nivel para barras y puntos (seg-* de globals.css).
+export const SEG_NIVEL: Record<string, string> = { Bajo: "seg-exito", Medio: "seg-advertencia", Alto: "seg-alerta", Crítico: "seg-peligro" };
+
+// Acción de mitigación: vencida manda sobre el estado (siempre se muestra en rojo).
+export function EstadoAccionBadge({ estado, vencida }: { estado: string; vencida: boolean }) {
+  if (vencida) return <span className="badge badge-peligro">Vencida</span>;
+  if (estado === "EN_CURSO") return <span className="badge badge-info">En curso</span>;
+  if (estado === "COMPLETADO") return <span className="badge badge-exito">Completada</span>;
+  return <span className="badge">Pendiente</span>;
+}
