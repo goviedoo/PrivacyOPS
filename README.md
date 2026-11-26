@@ -10,8 +10,6 @@ Comprende los siguientes módulos:
 - Usuarios y roles
 - Auditoría
 
-El presente documento describe la [ejecución del sistema en un equipo local](#ejecución-del-sistema-en-un-equipo-local).
-
 ---
 
 ## Requisitos
