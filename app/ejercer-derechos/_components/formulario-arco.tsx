@@ -19,6 +19,7 @@ import {
   VALORES_INICIALES,
   type ValoresFormulario,
 } from "../validacion-cliente";
+import { DEMO, DEMO_ARCO } from "@/lib/demo";
 import s from "./publico.module.css";
 
 // Texto de cada tipo para quien no conoce el término legal. Tipado con SoliTipo: si cambia la lista, falla aquí.
@@ -48,7 +49,7 @@ type Confirmacion = { numeroCaso: string; fechaLimite: string };
 
 // Formulario público ARCO+ (HU-06). Sin sesión. Las reglas de validación son las del servidor (validacion-cliente.ts).
 export function FormularioArco() {
-  const [valores, setValores] = useState<ValoresFormulario>(VALORES_INICIALES);
+  const [valores, setValores] = useState<ValoresFormulario>(DEMO ? { ...VALORES_INICIALES, ...DEMO_ARCO, soli_tipo: DEMO_ARCO.soli_tipo as SoliTipo } : VALORES_INICIALES);
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [general, setGeneral] = useState("");
   const [enviando, setEnviando] = useState(false);

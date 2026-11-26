@@ -7,6 +7,7 @@ import type { ResultadoAccion } from "@/lib/acciones";
 import { rolEtiqueta } from "../../_components/etiquetas";
 import { CampoFormulario, atributosCampo, useFocoErrores } from "../../_components/campo";
 import { guardarUsuario } from "../actions";
+import { DEMO, DEMO_USUARIO } from "@/lib/demo";
 
 // Roles asignables desde la UI (HU-03 criterio 2). Copia de ROLES_ASIGNABLES: el servicio no se importa en cliente.
 const ROLES_FORMULARIO = ["AUDITOR", "OPERATIVO"] as const;
@@ -24,12 +25,12 @@ export function FormularioUsuario(props: Props) {
   const usuario = props.modo === "edicion" ? props.usuario : undefined;
   const esSuperadmin = usuario?.tipo_rol === "SUPERADMIN";
 
-  const [nombre, setNombre] = useState(usuario?.nombre ?? "");
-  const [correo, setCorreo] = useState(usuario?.correo_electronico ?? "");
-  const [telefono, setTelefono] = useState(usuario?.telefono ?? "");
+  const [nombre, setNombre] = useState(usuario?.nombre ?? (DEMO ? DEMO_USUARIO.nombre : ""));
+  const [correo, setCorreo] = useState(usuario?.correo_electronico ?? (DEMO ? DEMO_USUARIO.correo : ""));
+  const [telefono, setTelefono] = useState(usuario?.telefono ?? (DEMO && !usuario ? DEMO_USUARIO.telefono : ""));
   const [rol, setRol] = useState<string>(usuario && !esSuperadmin ? usuario.tipo_rol : "AUDITOR");
-  const [password, setPassword] = useState("");
-  const [confirmacion, setConfirmacion] = useState("");
+  const [password, setPassword] = useState(DEMO && !usuario ? DEMO_USUARIO.password : "");
+  const [confirmacion, setConfirmacion] = useState(DEMO && !usuario ? DEMO_USUARIO.password : "");
 
   const [resultado, accion, enviando] = useActionState<ResultadoAccion | null, FormData>(
     guardarUsuario.bind(null, usuario?.usuario_id ?? null),

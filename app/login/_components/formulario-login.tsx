@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Icono, Logo } from "../../_components/iconos";
 import { enviarJson, erroresDe } from "../../panel/_components/api-cliente";
+import { DEMO, DEMO_LOGIN } from "@/lib/demo";
 
 // Motivos de redirección a login que se explican al usuario (HU-02 criterio 4).
 const AVISO_MOTIVO: Record<string, string> = {
@@ -65,13 +66,13 @@ export function FormularioLogin({ motivo }: { motivo?: string }) {
           <form method="post" onSubmit={enviar} noValidate>
             <div className="campo">
               <label htmlFor="email">Correo electrónico</label>
-              <input id="email" name="email" type="text" autoComplete="username" placeholder="nombre@datalexia.cl"
+              <input id="email" name="email" type="text" defaultValue={DEMO ? DEMO_LOGIN.email : undefined} autoComplete="username" placeholder="nombre@datalexia.cl"
                 aria-invalid={errors.email ? true : undefined} aria-describedby={errors.email ? "email-error" : undefined} />
               {errors.email && <span id="email-error" className="error-campo" role="alert">{errors.email}</span>}
             </div>
             <div className="campo">
               <label htmlFor="password">Contraseña</label>
-              <input id="password" name="password" type="password" autoComplete="current-password" placeholder="••••••••"
+              <input id="password" name="password" type="password" defaultValue={DEMO ? DEMO_LOGIN.password : undefined} autoComplete="current-password" placeholder="••••••••"
                 aria-invalid={errors.password ? true : undefined} aria-describedby={errors.password ? "password-error" : undefined} />
               {errors.password && <span id="password-error" className="error-campo" role="alert">{errors.password}</span>}
             </div>

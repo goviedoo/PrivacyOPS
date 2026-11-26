@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ESTADOS_CON_JUSTIFICATIVO } from "@/modules/arco/estados";
 import { CampoFormulario, atributosCampo, useFocoErrores } from "../../_components/campo";
 import { enviarJson, erroresDe } from "../../_components/api-cliente";
+import { DEMO, DEMO_JUSTIFICATIVO } from "@/lib/demo";
 
 type Props = { solicitudId: string; siguientes: string[] };
 
@@ -21,7 +22,7 @@ const ID_JUSTIFICATIVO = "justificativo";
 // Acciones sobre una solicitud que el administrador tiene tomada. Responder, rechazar y cerrar exigen texto.
 export function CambiarEstado({ solicitudId, siguientes }: Props) {
   const router = useRouter();
-  const [justificativo, setJustificativo] = useState("");
+  const [justificativo, setJustificativo] = useState(DEMO ? DEMO_JUSTIFICATIVO : "");
   const [enviando, setEnviando] = useState(false);
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [general, setGeneral] = useState("");

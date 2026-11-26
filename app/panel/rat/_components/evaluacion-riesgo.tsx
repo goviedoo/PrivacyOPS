@@ -7,6 +7,7 @@ import { ETIQUETA_TIPO_CONTROL, TIPOS_CONTROL, nivelResidual, type TipoControl }
 import { CampoFormulario, atributosCampo, useFocoErrores } from "../../_components/campo";
 import { enviarJson, erroresDe } from "../../_components/api-cliente";
 import { fechaHora } from "../../_components/fecha";
+import { DEMO, DEMO_RIESGO } from "@/lib/demo";
 import estilos from "./riesgos.module.css";
 
 export type EvaluacionCliente = {
@@ -35,12 +36,12 @@ const IMPACTOS = [...NIVELES].reverse(); // Crítico arriba, como en el mockup
 export function EvaluacionRiesgo({ ratId, evaluaciones }: { ratId: string; evaluaciones: EvaluacionCliente[] }) {
   const router = useRouter();
   const vigente = evaluaciones[0];
-  const [probabilidad, setProbabilidad] = useState<Nivel | null>((vigente?.probabilidad as Nivel) ?? null);
-  const [impacto, setImpacto] = useState<Nivel | null>((vigente?.impacto as Nivel) ?? null);
+  const [probabilidad, setProbabilidad] = useState<Nivel | null>((vigente?.probabilidad as Nivel) ?? (DEMO ? DEMO_RIESGO.probabilidad : null));
+  const [impacto, setImpacto] = useState<Nivel | null>((vigente?.impacto as Nivel) ?? (DEMO ? DEMO_RIESGO.impacto : null));
   const [controles, setControles] = useState<{ tipo: TipoControl; descripcion: string }[]>(
-    vigente?.controles.map((c) => ({ tipo: c.tipo as TipoControl, descripcion: c.descripcion })) ?? [{ tipo: "TECNICO", descripcion: "" }],
+    vigente?.controles.map((c) => ({ tipo: c.tipo as TipoControl, descripcion: c.descripcion })) ?? (DEMO ? DEMO_RIESGO.controles.map((c) => ({ ...c })) : [{ tipo: "TECNICO", descripcion: "" }]),
   );
-  const [eipd, setEipd] = useState(vigente?.eipd ?? "");
+  const [eipd, setEipd] = useState(vigente?.eipd ?? (DEMO ? DEMO_RIESGO.eipd : ""));
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
   const [enviando, setEnviando] = useState(false);

@@ -16,6 +16,7 @@ import { CampoFormulario, atributosCampo, useFocoErrores } from "../../_componen
 import { enviarJson, erroresDe } from "../../_components/api-cliente";
 import { EstadoRatBadge } from "../../_components/insignias";
 import type { ResultadoAccion } from "@/lib/acciones";
+import { DEMO, DEMO_RAT } from "@/lib/demo";
 import { actualizarRatAccion, crearRatAccion } from "../actions";
 
 // Transiciones de estado: a = destino; v = variante visual (primario avanza, peligro desactiva, sin variante devuelve).
@@ -111,7 +112,7 @@ export function FormularioRat({ catalogos, rat }: { catalogos: Catalogos; rat?: 
   // Campos que el formulario muestra: los de los pasos y el motivo de la transición.
   const visibles = useMemo(() => new Set<string>([...campos.map((c) => c.name), "motivo"]), [campos]);
   // Estado local: tras un error los valores ingresados se conservan.
-  const [valores, setValores] = useState<Record<string, string>>(() => Object.fromEntries(campos.map((c) => [c.name, rat?.valores[c.name] ?? ""])));
+  const [valores, setValores] = useState<Record<string, string>>(() => Object.fromEntries(campos.map((c) => [c.name, (rat ? rat.valores[c.name] : DEMO ? DEMO_RAT[c.name] : undefined) ?? ""])));
   const [paso, setPaso] = useState(0);
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [aviso, setAviso] = useState<Aviso>({ tipo: "", texto: "" });

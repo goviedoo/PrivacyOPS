@@ -6,6 +6,7 @@ import { elevaPorRat, esAltoRiesgo, nivelPropuesto, type RatParaPropuesta } from
 import { NIVELES, esNivel, nivelDeMatriz, type Nivel } from "@/modules/riesgos/matriz";
 import { CampoFormulario, atributosCampo, useFocoErrores } from "../../_components/campo";
 import { enviarJson, erroresDe } from "../../_components/api-cliente";
+import { DEMO, DEMO_EVALUACION_INCIDENTE } from "@/lib/demo";
 import estilos from "./incidentes.module.css";
 
 type Valores = {
@@ -45,7 +46,7 @@ export function FormularioEvaluacion({ incidenteId, rats, previa }: { incidenteI
           notificar_apdp: previa.notificar_apdp ? "si" : "no",
           justificacion_ajuste: previa.justificacion_ajuste ?? "",
         }
-      : VACIO,
+      : DEMO ? DEMO_EVALUACION_INCIDENTE : VACIO,
   );
   const [errores, setErrores] = useState(SIN_ERRORES);
   const [general, setGeneral] = useState("");

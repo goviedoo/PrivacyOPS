@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CampoFormulario, atributosCampo, useFocoErrores } from "../../_components/campo";
 import { enviarJson, erroresDe } from "../../_components/api-cliente";
+import { DEMO, DEMO_CIERRE_INCIDENTE } from "@/lib/demo";
 
 const SIN_ERRORES: Record<string, string> = {};
 
@@ -11,7 +12,7 @@ const SIN_ERRORES: Record<string, string> = {};
 // En evaluación no hay acción aquí: se pasa a En mitigación al guardar la evaluación.
 export function AccionesEstado({ incidenteId, estado }: { incidenteId: string; estado: string }) {
   const router = useRouter();
-  const [motivo, setMotivo] = useState("");
+  const [motivo, setMotivo] = useState(DEMO && estado === "EN_MITIGACION" ? DEMO_CIERRE_INCIDENTE : "");
   const [verificado, setVerificado] = useState(false);
   const [errores, setErrores] = useState(SIN_ERRORES);
   const [general, setGeneral] = useState("");

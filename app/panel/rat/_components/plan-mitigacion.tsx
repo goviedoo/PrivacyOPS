@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ESTADOS_ACCION, ETIQUETA_ESTADO_ACCION } from "@/modules/riesgos/reglas";
 import { CampoFormulario, atributosCampo, useFocoErrores } from "../../_components/campo";
 import { enviarJson, erroresDe } from "../../_components/api-cliente";
+import { DEMO, DEMO_MITIGACION } from "@/lib/demo";
 import estilos from "./riesgos.module.css";
 
 export type AccionCliente = {
@@ -26,7 +27,9 @@ const VACIA = { descripcion: "", responsable: "", fecha_inicio: "", fecha_termin
 // HU-22: plan de mitigación del RAT. Las vencidas se destacan (fila y etiqueta); nunca se cierran solas.
 export function PlanMitigacion({ ratId, acciones, conEvaluacion }: { ratId: string; acciones: AccionCliente[]; conEvaluacion: boolean }) {
   const router = useRouter();
-  const [nueva, setNueva] = useState(VACIA);
+  // Demo: propone la acción siguiente según cuántas ya hay (la 2.ª sale vencida).
+  const sugerida = (n: number) => (DEMO ? DEMO_MITIGACION[n % DEMO_MITIGACION.length] : VACIA);
+  const [nueva, setNueva] = useState(() => sugerida(acciones.length));
   const [responsables, setResponsables] = useState<Record<string, string>>({});
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
@@ -56,7 +59,7 @@ export function PlanMitigacion({ ratId, acciones, conEvaluacion }: { ratId: stri
   }
 
   async function crear() {
-    if (await enviar("/api/v1/mitigacion", "POST", { ...nueva, tratamiento_id: ratId }, "Acción registrada")) setNueva(VACIA);
+    if (await enviar("/api/v1/mitigacion", "POST", { ...nueva, tratamiento_id: ratId }, "Acción registrada")) setNueva(sugerida(acciones.length + 1));
   }
 
   const campo = (id: keyof typeof VACIA, etiqueta: string, tipo = "text") => (

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CampoFormulario, atributosCampo, useFocoErrores } from "../../_components/campo";
 import { enviarJson, erroresDe } from "../../_components/api-cliente";
+import { DEMO, DEMO_INCIDENTE } from "@/lib/demo";
 import estilos from "./incidentes.module.css";
 
 type Rat = { tratamiento_id: string; actividad_tratamiento: string };
@@ -26,9 +27,9 @@ const SIN_ERRORES: Record<string, string> = {};
 // Alta por la API (POST /api/v1/incidentes). Con errores, lo ingresado se conserva (estado controlado, HU-24 criterio 5).
 export function FormularioIncidente({ rats }: { rats: Rat[] }) {
   const router = useRouter();
-  const [valores, setValores] = useState<Record<string, string>>({});
-  const [fecha, setFecha] = useState("");
-  const [vinculados, setVinculados] = useState<string[]>([]);
+  const [valores, setValores] = useState<Record<string, string>>(DEMO ? DEMO_INCIDENTE.valores : {});
+  const [fecha, setFecha] = useState(DEMO ? DEMO_INCIDENTE.fecha_hora : "");
+  const [vinculados, setVinculados] = useState<string[]>(DEMO ? rats.slice(-1).map((r) => r.tratamiento_id) : []);
   const [errores, setErrores] = useState(SIN_ERRORES);
   const [general, setGeneral] = useState("");
   const [enviando, setEnviando] = useState(false);
