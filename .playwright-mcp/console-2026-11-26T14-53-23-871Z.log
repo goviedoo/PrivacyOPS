@@ -1,7 +1,0 @@
-[     884ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:3000/_next/static/chunks/f53b3_next_dist_compiled_react-dom_4d42b215._.js:14538
-[  233047ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/f53b3_next_dist_client_c7b09408._.js:5957
-[  233083ms] [LOG] [Fast Refresh] done in 136ms @ http://localhost:3000/_next/static/chunks/f53b3_next_dist_client_c7b09408._.js:5817
-[  398021ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/f53b3_next_dist_client_c7b09408._.js:5957
-[  398163ms] [LOG] [Fast Refresh] done in 174ms @ http://localhost:3000/_next/static/chunks/f53b3_next_dist_client_c7b09408._.js:5817
-[  405316ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/f53b3_next_dist_client_c7b09408._.js:5957
-[  405375ms] [LOG] [Fast Refresh] done in 89ms @ http://localhost:3000/_next/static/chunks/f53b3_next_dist_client_c7b09408._.js:5817
