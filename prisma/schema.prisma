@@ -165,16 +165,6 @@ model estados_solicitud_arco {
   solicitud_arco solicitud_arco[]
 }
 
-model evaluacion_incidente {
-  eva_incidente_id String          @id @db.VarChar(30)
-  incidente_sys_id String          @db.VarChar(30)
-  incidente_sys    incidente_sys   @relation(fields: [incidente_sys_id], references: [incidente_sys_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_eva_incidente")
-  incidente_rat    incidente_rat[]
-  reporte          reporte[]
-
-  @@index([incidente_sys_id], map: "fk_eva_incidente")
-}
-
 model historial_rol {
   id                    Int                   @id @default(autoincrement())
   usuario_id            String                @db.VarChar(30)
@@ -197,30 +187,6 @@ model historial_solicitud_arco {
 
   @@index([solicitud_arco_id], map: "fk_hist_arco_solicitud")
   @@index([usuario_id], map: "fk_hist_arco_usuario")
-}
-
-model incidente_rat {
-  incidente_rat_id        String               @id @db.VarChar(30)
-  evaluacion_incidente_id String               @db.VarChar(30)
-  tratamiento_id          String               @db.VarChar(10)
-  incidente_sys_id        String               @db.VarChar(30)
-  evaluacion_incidente    evaluacion_incidente @relation(fields: [evaluacion_incidente_id], references: [eva_incidente_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_inc_rat_eva")
-  incidente_sys           incidente_sys        @relation(fields: [incidente_sys_id], references: [incidente_sys_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_inc_rat_incidente")
-  tratamiento             tratamiento          @relation(fields: [tratamiento_id], references: [tratamiento_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_inc_rat_tratamiento")
-
-  @@index([evaluacion_incidente_id], map: "fk_inc_rat_eva")
-  @@index([incidente_sys_id], map: "fk_inc_rat_incidente")
-  @@index([tratamiento_id], map: "fk_inc_rat_tratamiento")
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-model incidente_sys {
-  incidente_sys_id     String                 @id @db.VarChar(30)
-  descripcion          String?                @db.Text
-  fecha_hora           DateTime?
-  estado               String?                @db.VarChar(40)
-  evaluacion_incidente evaluacion_incidente[]
-  incidente_rat        incidente_rat[]
 }
 
 model licitud_consentimiento {
@@ -295,25 +261,6 @@ model referencia_evidencia {
   tratamiento            tratamiento?             @relation(fields: [tratamiento_id], references: [tratamiento_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_evidencia_tratamiento")
 
   @@index([tratamiento_id], map: "fk_evidencia_tratamiento")
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-model registro_evaluacion_riesgo {
-  reg_eva_riesgo_id     String                @id @db.VarChar(30)
-  tratamiento_id        String                @db.VarChar(10)
-  usuario_id            String                @db.VarChar(30)
-  fecha_hora            DateTime              @default(now())
-  impacto               String?               @db.VarChar(40)
-  probabilidad          String?               @db.VarChar(40)
-  puntaje_sugerido      Int?                  @db.SmallInt
-  nivel_sugerido        String?               @db.VarChar(10)
-  nivel_asignado        String                @db.VarChar(10)
-  brecha                brecha[]
-  tratamiento           tratamiento           @relation(fields: [tratamiento_id], references: [tratamiento_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_reg_riesgo_tratamiento")
-  usuario_administrador usuario_administrador @relation(fields: [usuario_id], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reg_riesgo_usuario")
-
-  @@index([tratamiento_id], map: "fk_reg_riesgo_tratamiento")
-  @@index([usuario_id], map: "fk_reg_riesgo_usuario")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -468,6 +415,7 @@ model tratamiento {
   brecha                       brecha[]
   consentimiento               consentimiento[]
   incidente_rat                incidente_rat[]
+  accion_mitigacion            accion_mitigacion[]
   licitud_consentimiento       licitud_consentimiento?
   licitud_contrato             licitud_contrato?
   licitud_excepcion_sensible   licitud_excepcion_sensible?
@@ -520,9 +468,140 @@ model usuario_administrador {
   historial_rol              historial_rol[]
   historial_solicitud_arco   historial_solicitud_arco[]
   registro_evaluacion_riesgo registro_evaluacion_riesgo[]
+  incidente_sys              incidente_sys[]
+  evaluacion_incidente       evaluacion_incidente[]
+  historial_incidente        historial_incidente[]
   sesion                     sesion[]
   tratamiento                tratamiento[]
   rol                        rol                          @relation(fields: [tipo_rol], references: [rol_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_rol")
 
   @@index([tipo_rol], map: "fk_usuario_rol")
+}
+
+/// HU-21. nivel_sugerido = riesgo inherente; nivel_asignado = riesgo residual (nivel vigente del RAT).
+model registro_evaluacion_riesgo {
+  reg_eva_riesgo_id     String                @id @db.VarChar(30)
+  tratamiento_id        String                @db.VarChar(10)
+  usuario_id            String                @db.VarChar(30)
+  fecha_hora            DateTime              @default(now())
+  impacto               String?               @db.VarChar(40)
+  probabilidad          String?               @db.VarChar(40)
+  puntaje_sugerido      Int?                  @db.SmallInt
+  nivel_sugerido        String?               @db.VarChar(10)
+  nivel_asignado        String                @db.VarChar(10)
+  eipd_referencia       String?               @db.Text
+  brecha                brecha[]
+  control_riesgo        control_riesgo[]
+  accion_mitigacion     accion_mitigacion[]
+  tratamiento           tratamiento           @relation(fields: [tratamiento_id], references: [tratamiento_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_reg_riesgo_tratamiento")
+  usuario_administrador usuario_administrador @relation(fields: [usuario_id], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reg_riesgo_usuario")
+
+  @@index([tratamiento_id], map: "fk_reg_riesgo_tratamiento")
+  @@index([usuario_id], map: "fk_reg_riesgo_usuario")
+}
+
+/// HU-21. tipo: TECNICO | CONTRACTUAL | ORGANIZACIONAL.
+model control_riesgo {
+  control_riesgo_id          Int                        @id @default(autoincrement())
+  reg_eva_riesgo_id          String                     @db.VarChar(30)
+  tipo                       String                     @db.VarChar(20)
+  descripcion                String                     @db.Text
+  registro_evaluacion_riesgo registro_evaluacion_riesgo @relation(fields: [reg_eva_riesgo_id], references: [reg_eva_riesgo_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_control_evaluacion")
+
+  @@index([reg_eva_riesgo_id], map: "fk_control_evaluacion")
+}
+
+/// HU-22. estado: PENDIENTE | EN_CURSO | COMPLETADO.
+model accion_mitigacion {
+  accion_mitigacion_id       String                     @id @db.VarChar(30)
+  reg_eva_riesgo_id          String                     @db.VarChar(30)
+  tratamiento_id             String                     @db.VarChar(10)
+  descripcion                String                     @db.Text
+  responsable                String                     @db.VarChar(120)
+  fecha_inicio               DateTime                   @db.Date
+  fecha_termino              DateTime                   @db.Date
+  estado                     String                     @default("PENDIENTE") @db.VarChar(20)
+  creado_en                  DateTime                   @default(now())
+  actualizado_en             DateTime                   @default(now()) @updatedAt
+  registro_evaluacion_riesgo registro_evaluacion_riesgo @relation(fields: [reg_eva_riesgo_id], references: [reg_eva_riesgo_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_accion_evaluacion")
+  tratamiento                tratamiento                @relation(fields: [tratamiento_id], references: [tratamiento_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_accion_tratamiento")
+
+  @@index([reg_eva_riesgo_id], map: "fk_accion_evaluacion")
+  @@index([tratamiento_id], map: "fk_accion_tratamiento")
+}
+
+/// HU-24 a HU-27. estado: ABIERTO | EN_EVALUACION | EN_MITIGACION | CERRADO. severidad: nivel de la última evaluación.
+model incidente_sys {
+  incidente_sys_id      String                 @id @db.VarChar(30)
+  tipo                  String                 @db.VarChar(120)
+  origen                String                 @db.VarChar(120)
+  fecha_hora            DateTime
+  descripcion           String                 @db.Text
+  sistemas_afectados    String                 @db.VarChar(255)
+  alcance               String                 @db.VarChar(255)
+  punto_contacto        String                 @db.VarChar(255)
+  consecuencias         String                 @db.Text
+  medidas_inmediatas    String                 @db.Text
+  estado                String                 @default("ABIERTO") @db.VarChar(20)
+  severidad             String?                @db.VarChar(10)
+  resumen_seguimiento   String?                @db.Text
+  usuario_id            String                 @db.VarChar(30)
+  creado_en             DateTime               @default(now())
+  actualizado_en        DateTime               @default(now()) @updatedAt
+  usuario_administrador usuario_administrador  @relation(fields: [usuario_id], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_incidente_usuario")
+  evaluacion_incidente  evaluacion_incidente[]
+  incidente_rat         incidente_rat[]
+  historial_incidente   historial_incidente[]
+
+  @@index([usuario_id], map: "fk_incidente_usuario")
+}
+
+/// HU-25. Histórico: la evaluación vigente es la más reciente.
+model evaluacion_incidente {
+  eva_incidente_id        String                @id @db.VarChar(30)
+  incidente_sys_id        String                @db.VarChar(30)
+  usuario_id              String                @db.VarChar(30)
+  fecha_hora              DateTime              @default(now())
+  tipologia_datos         String                @db.VarChar(255)
+  titulares_afectados     Int
+  sistemas_afectados_n    Int
+  probabilidad            String                @db.VarChar(10)
+  impacto                 String                @db.VarChar(10)
+  nivel_propuesto         String                @db.VarChar(10)
+  nivel_asignado          String                @db.VarChar(10)
+  justificacion_ajuste    String?               @db.Text
+  notificar_apdp          Boolean
+  fundamento_notificacion String                @db.Text
+  incidente_sys           incidente_sys         @relation(fields: [incidente_sys_id], references: [incidente_sys_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_eva_incidente")
+  usuario_administrador   usuario_administrador @relation(fields: [usuario_id], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_eva_incidente_usuario")
+  reporte                 reporte[]
+
+  @@index([incidente_sys_id], map: "fk_eva_incidente")
+  @@index([usuario_id], map: "fk_eva_incidente_usuario")
+}
+
+model incidente_rat {
+  incidente_sys_id String        @db.VarChar(30)
+  tratamiento_id   String        @db.VarChar(10)
+  incidente_sys    incidente_sys @relation(fields: [incidente_sys_id], references: [incidente_sys_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_inc_rat_incidente")
+  tratamiento      tratamiento   @relation(fields: [tratamiento_id], references: [tratamiento_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_inc_rat_tratamiento")
+
+  @@id([incidente_sys_id, tratamiento_id])
+  @@index([tratamiento_id], map: "fk_inc_rat_tratamiento")
+}
+
+/// HU-26/HU-27: línea de tiempo de estados del incidente.
+model historial_incidente {
+  historial_incidente_id Int                   @id @default(autoincrement())
+  incidente_sys_id       String                @db.VarChar(30)
+  usuario_id             String                @db.VarChar(30)
+  fecha_hora             DateTime              @default(now())
+  estado_anterior        String?               @db.VarChar(20)
+  estado_nuevo           String                @db.VarChar(20)
+  motivo                 String?               @db.Text
+  incidente_sys          incidente_sys         @relation(fields: [incidente_sys_id], references: [incidente_sys_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_hist_inc_incidente")
+  usuario_administrador  usuario_administrador @relation(fields: [usuario_id], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_hist_inc_usuario")
+
+  @@index([incidente_sys_id], map: "fk_hist_inc_incidente")
+  @@index([usuario_id], map: "fk_hist_inc_usuario")
 }

@@ -119,7 +119,8 @@ describe("paginarRat", () => {
 describe("nivelRiesgoDe", () => {
   it("usa el nivel asignado cuando es de la lista y sin evaluar en otro caso", () => {
     expect(nivelRiesgoDe("Alto")).toBe("Alto");
-    expect(nivelRiesgoDe("Crítico")).toBe("Sin evaluar");
+    expect(nivelRiesgoDe("Crítico")).toBe("Crítico");
+    expect(nivelRiesgoDe("Extremo")).toBe("Sin evaluar");
     expect(nivelRiesgoDe(undefined)).toBe("Sin evaluar");
   });
 });
@@ -137,7 +138,7 @@ describe("leerFiltrosRat (filtros desde la URL)", () => {
   });
 
   it("valores desconocidos se ignoran y vuelven al defecto", () => {
-    const f = leerFiltrosRat(new URLSearchParams("estado=Inventado&riesgo=Crítico&vencimiento=Vencido&orden=cualquiera&dir=arriba"));
+    const f = leerFiltrosRat(new URLSearchParams("estado=Inventado&riesgo=Extremo&vencimiento=Vencido&orden=cualquiera&dir=arriba"));
     expect(f).toEqual({ q: undefined, estado: undefined, area: undefined, riesgo: undefined, vencimiento: undefined, orden: "creado", dir: "asc" });
   });
 

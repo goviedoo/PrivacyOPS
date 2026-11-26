@@ -83,7 +83,8 @@ test.describe("navegación tras guardar", () => {
     await expect(page).toHaveURL(/\/panel\/rat\/(?!nuevo$)[^/?]+$/);
     const urlFicha = page.url();
 
-    await page.getByLabel(/^Descripción/).fill(`Liquidación editada ${Date.now()}`);
+    // El detalle también tiene "Descripción del control" (evaluación de riesgo): se apunta al campo del RAT.
+    await page.getByRole("textbox", { name: /^Descripción · / }).fill(`Liquidación editada ${Date.now()}`);
     await page.getByRole("button", { name: "Guardar cambios" }).click();
     await expect(page.getByText("Cambios guardados", { exact: true })).toBeVisible();
     await expect(page).toHaveURL(urlFicha);

@@ -12,9 +12,9 @@ export const FILTRO_VENCIMIENTO = {
 } as const;
 export type ValorVencimiento = keyof typeof FILTRO_VENCIMIENTO;
 
-// Nivel de riesgo: el último nivel asignado en registro_evaluacion_riesgo (Bajo, Medio, Alto según db/01-schema.sql).
+// Nivel de riesgo: el último nivel asignado en registro_evaluacion_riesgo (Bajo, Medio, Alto, Crítico según db/01-schema.sql).
 export const NIVEL_SIN_EVALUAR = "Sin evaluar";
-export const NIVELES_RIESGO = ["Bajo", "Medio", "Alto", NIVEL_SIN_EVALUAR] as const;
+export const NIVELES_RIESGO = ["Bajo", "Medio", "Alto", "Crítico", NIVEL_SIN_EVALUAR] as const;
 export type NivelRiesgo = (typeof NIVELES_RIESGO)[number];
 
 export const ORDENES_RAT = ["creado", "id", "actividad", "area", "estado", "revision", "vencimiento"] as const;
