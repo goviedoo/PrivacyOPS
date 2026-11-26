@@ -76,40 +76,50 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 @keyframes entrada-contenido { from { opacity: 0; transform: translateY(0.375rem); } }
 
 /* Login */
+/* Posición del mouse sobre el panel de marca (la escribe useFondoInteractivo). Registradas para que la luz la siga con transición. */
+@property --mx { syntax: "<percentage>"; inherits: true; initial-value: 78%; }
+@property --my { syntax: "<percentage>"; inherits: true; initial-value: 18%; }
+@property --px { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --py { syntax: "<number>"; inherits: true; initial-value: 0; }
 .login { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); background: var(--superficie); }
 .login-marca {
   position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 2rem;
-  padding: 3rem 3.5rem; color: #fff;
+  padding: 3rem 3.5rem; color: var(--azul-900); border-right: 1px solid #cfe6f5;
+  /* Panel celeste claro: el isotipo (azul #0637C2 + celeste) está pensado para fondo claro y aquí contrasta sin alterarse. */
   background:
-    radial-gradient(43.75rem 31.25rem at -20% 120%, rgba(30, 80, 118, 0.9), transparent 60%),
-    linear-gradient(160deg, var(--azul-profundo), var(--azul-900));
+    radial-gradient(30rem circle at var(--mx) var(--my), rgba(18, 181, 245, 0.26), rgba(18, 181, 245, 0.07) 48%, transparent 72%),
+    radial-gradient(43.75rem 31.25rem at -20% 120%, rgba(18, 181, 245, 0.22), transparent 60%),
+    linear-gradient(160deg, #f4fbff, #dcf1fc);
+  transition: --mx 700ms cubic-bezier(0.16, 1, 0.3, 1), --my 700ms cubic-bezier(0.16, 1, 0.3, 1),
+    --px 900ms cubic-bezier(0.16, 1, 0.3, 1), --py 900ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 /* Luz de marca: se desplaza lentamente sobre el panel. */
 .login-marca::before {
   content: ""; position: absolute; z-index: -1; width: 62rem; height: 62rem; top: -34rem; right: -30rem; pointer-events: none;
-  background: radial-gradient(closest-side, rgba(79, 143, 192, 0.55), rgba(79, 143, 192, 0.12) 55%, transparent);
+  background: radial-gradient(closest-side, rgba(18, 181, 245, 0.32), rgba(18, 181, 245, 0.08) 55%, transparent);
   animation: login-luz 18s ease-in-out infinite alternate;
+  translate: calc(var(--px) * 2.5rem) calc(var(--py) * 2.5rem);
 }
-/* Cuadrícula de registro: se traza de izquierda a derecha al abrir la página. */
-.login-marca::after {
-  content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; opacity: 0.1;
-  background-image: linear-gradient(rgba(255,255,255,.7) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.7) 1px, transparent 1px);
-  background-size: 2.75rem 2.75rem;
-  mask-image: radial-gradient(ellipse at 30% 45%, #000 15%, transparent 72%);
-  animation: login-trazo 1400ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
+/* Red de puntos unidos (RedNeuronal, canvas): aparece con un fundido al abrir la página. */
+.login-red { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; pointer-events: none; animation: login-aparecer 1600ms 200ms ease-out both; }
 .login-marca .marca { animation: login-subir 700ms 120ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-.login-marca .marca-sub { color: #bcd5ea; }
+.login-marca .marca-sub { color: var(--azul-accion); }
+/* Login: isotipo grande, sin placa ni efectos; sus colores no se alteran. */
+.login-marca .marca { gap: 1rem; }
+.login-marca .marca-logo { width: auto; height: auto; flex: none; border-radius: 0; background: none; box-shadow: none; }
+.login-marca .marca-logo img { width: 4.5rem; height: 4.5rem; }
+.login-marca .marca-nombre { font-size: 1.5rem; }
+.login-marca .marca-sub { font-size: 0.875rem; }
 .login-hero { max-width: 34rem; }
 .login-hero h2 { font-size: clamp(2rem, 2.6vw, 2.875rem); line-height: 1.08; letter-spacing: -0.035em; text-wrap: balance; margin: 0 0 1.125rem; animation: login-revelar 900ms 260ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-.login-hero p { color: #cfe0ee; font-size: 1rem; line-height: 1.6; max-width: 28rem; margin: 0; animation: login-subir 700ms 520ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.login-hero p { color: #2f4f6b; font-size: 1rem; line-height: 1.6; max-width: 28rem; margin: 0; animation: login-subir 700ms 520ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .login-puntos { list-style: none; margin: 2.25rem 0 0; padding: 0; display: grid; gap: 0.25rem; max-width: 28rem; }
-.login-puntos li { display: flex; align-items: center; gap: 0.875rem; padding: 0.625rem 0; color: #e3eef7; font-weight: 500; border-top: 1px solid rgba(255, 255, 255, 0.1); animation: login-subir 600ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.login-puntos li { display: flex; align-items: center; gap: 0.875rem; padding: 0.625rem 0; color: #183a57; font-weight: 500; border-top: 1px solid rgba(11, 42, 69, 0.1); animation: login-subir 600ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .login-puntos li:nth-child(1) { animation-delay: 680ms; }
 .login-puntos li:nth-child(2) { animation-delay: 760ms; }
 .login-puntos li:nth-child(3) { animation-delay: 840ms; }
-.login-puntos .icono { display: block; box-sizing: content-box; padding: 0.4375rem; border-radius: 0.625rem; background: rgba(143, 192, 230, 0.14); color: #a9d0ee; }
-.login-copia { margin: 0; font-size: 0.75rem; color: #9fbcd4; animation: login-aparecer 600ms 900ms ease-out both; }
+.login-puntos .icono { display: block; box-sizing: content-box; padding: 0.4375rem; border-radius: 0.625rem; background: rgba(18, 181, 245, 0.14); color: #0a5f93; }
+.login-copia { margin: 0; font-size: 0.75rem; color: #4b6378; animation: login-aparecer 600ms 900ms ease-out both; }
 .login-form { display: flex; align-items: center; justify-content: center; padding: 3rem 2rem; background: var(--superficie); }
 .login-tarjeta { width: 100%; max-width: 24rem; animation: login-subir 800ms 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .login-tarjeta h1 { margin: 0 0 0.5rem; font-size: 2rem; letter-spacing: -0.03em; }
@@ -125,7 +135,6 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .login-tarjeta .btn-primario:hover:not(:disabled) { background-color: var(--azul-accion-hover); box-shadow: 0 0.5rem 1.25rem -0.5rem rgba(26, 85, 128, 0.55); }
 .login-separador { border-top: 1px solid var(--borde); margin: 1.75rem 0 1.125rem; }
 .login-pie { text-align: center; font-size: 0.8125rem; color: var(--texto-2); margin: 0; }
-@keyframes login-trazo { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { opacity: 0.1; clip-path: inset(0 0 0 0); } }
 @keyframes login-revelar { from { opacity: 0; transform: translateY(1.25rem); clip-path: inset(0 0 100% 0); } to { opacity: 1; transform: none; clip-path: inset(-0.5rem -0.5rem -0.5rem -0.5rem); } }
 @keyframes login-subir { from { opacity: 0; transform: translateY(0.75rem); } }
 @keyframes login-aparecer { from { opacity: 0; } }
@@ -133,7 +142,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 @media (prefers-reduced-motion: reduce) {
   /* Sin desplazamientos: los elementos solo aparecen con un fundido breve y la luz queda quieta. */
   .login-marca::before { animation: none; }
-  .login-marca::after { animation: login-aparecer 400ms ease-out both; opacity: 0.1; }
+  .login-marca { transition: none; }
   .login-marca .marca, .login-hero h2, .login-hero p, .login-puntos li, .login-tarjeta { animation-name: login-aparecer; animation-duration: 300ms; }
   .cabecera-pagina { animation: none; }
 }
