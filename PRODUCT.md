@@ -12,16 +12,15 @@ Usuarios internos de DataLexIA que operan el backoffice de Privacy OPS, con dos 
 El titular de datos (quien presenta una solicitud ARCO) no usa esta interfaz: envía su solicitud por un formulario público (HU-02), que hoy solo existe como API.
 
 ## Product Purpose
-Gestionar el cumplimiento de la Ley 21.719: registro de actividades de tratamiento (RAT) y solicitudes de derechos ARCO. Para las solicitudes ARCO, el éxito es responder dentro del plazo máximo de 30 días corridos y que dos administradores nunca manipulen la misma solicitud a la vez.
+Gestionar el cumplimiento de la Ley 21.719: registro de actividades de tratamiento (RAT) y solicitudes de derechos ARCO. Para las solicitudes ARCO, el éxito es responder dentro del plazo máximo de 30 días corridos y que cada solicitud tenga un único responsable a la vez.
 
 ## Operating Context
-Los administradores revisan una cola de solicitudes, abren una para trabajarla y la liberan al terminar. Un administrador puede dejar una solicitud tomada sin liberarla, por eso la toma es exclusiva y visible.
+Los administradores revisan una cola de solicitudes. El DPO o el Superadministrador asigna a cada solicitud un operativo responsable, que es quien la trabaja; la asignación se ve en la cola y en el detalle.
 
 ## Capabilities and Constraints
 - Solicitud ARCO: nace en *Recibida* con número de caso y fecha límite a 30 días.
-- Toma exclusiva: `activo` indica que alguien la está manipulando; `usuario_activo_id` indica quién.
-- Solo el rol `OPERATIVO` puede tomar y liberar solicitudes (decisión de esta entrega); `AUDITOR` ve la lista.
-- Sin límite de tiempo para liberar una toma (pendiente).
+- Responsable: `responsable_id` indica el operativo asignado por el DPO o el Superadministrador; sin asignar, es `null`.
+- Solo el responsable (rol `OPERATIVO`) puede cambiar el estado de su solicitud; el DPO y el Superadministrador pueden hacerlo siempre. `AUDITOR` solo ve la lista.
 - Stack existente: Next.js 15 (App Router), MySQL 8.4 + Prisma, CSS propio sin framework (`app/globals.css`).
 - Idioma de la interfaz: español (Chile).
 
@@ -35,6 +34,6 @@ Los administradores revisan una cola de solicitudes, abren una para trabajarla y
 - No hay métricas reales de uso ni datos de clientes; no inventar cifras.
 
 ## Product Principles
-- Una solicitud tomada nunca se edita a la vez por dos personas.
+- Cada solicitud tiene un único responsable: solo él (o el DPO o el Superadministrador) cambia su estado.
 - El plazo de respuesta es visible en cada solicitud, no sólo en el informe.
 - La interfaz no muestra datos personales del titular en listas; sólo en el detalle de la solicitud.

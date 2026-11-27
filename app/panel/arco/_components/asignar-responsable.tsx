@@ -11,7 +11,7 @@ type Props = { solicitudId: string; responsable: Operativo | null; operativos: O
 const CAMPO = "responsable_id";
 const SIN_RESPONSABLE = "";
 
-// DPO o SUPERADMIN: elige el operativo que evalúa la solicitud, o ninguno. Solo el responsable puede tomarla (OPERATIVO).
+// DPO o SUPERADMIN: elige el operativo que evalúa la solicitud, o ninguno. Solo ese responsable puede cambiar su estado (OPERATIVO).
 export function AsignarResponsable({ solicitudId, responsable, operativos }: Props) {
   const router = useRouter();
   // Un responsable que ya no está activo no aparece en la lista: se añade para que el select no muestre otra opción.

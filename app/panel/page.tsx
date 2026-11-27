@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { sesionActual } from "@/lib/auth";
 import { paginaDenegada, puede } from "@/modules/usuarios/permisos";
 import { dashboardParaRol, obtenerDashboard } from "@/modules/dashboard/indicadores";
+import { soloAsignadasA } from "@/modules/arco/busqueda";
 import { umbralesArco } from "@/lib/alertas-config";
 import { Icono } from "../_components/iconos";
 import { AccesoDenegado } from "./_components/acceso-denegado";
@@ -29,7 +30,7 @@ export default async function Inicio() {
   const puedeVerIncidentes = puede(sesion.rol, "incidentes", "consultar");
   const puedeVerRiesgos = puede(sesion.rol, "riesgos", "consultar");
   const ventanaArco = Math.max(...umbralesArco());
-  const d = dashboardParaRol(await obtenerDashboard(prisma, new Date(), undefined, puedeVerRiesgos), sesion.rol, puedeVerRat);
+  const d = dashboardParaRol(await obtenerDashboard(prisma, new Date(), undefined, puedeVerRiesgos, soloAsignadasA(sesion)), sesion.rol, puedeVerRat);
   const { rat } = d;
   const puedeNuevoRat = puede(sesion.rol, "rat", "gestionar");
   const puedeCrearUsuario = puede(sesion.rol, "cuentas", "gestionar");

@@ -6,6 +6,7 @@ import {
   aFiltrosBandeja,
   aParametrosBusqueda,
   construirWhereArco,
+  soloAsignadasA,
   ordenPrisma,
   parsearFiltrosArco,
   serializarBusqueda,
@@ -111,6 +112,13 @@ describe("construirWhereArco", () => {
 
   it("sin filtros no restringe nada", () => {
     expect(construirWhereArco({}, AHORA, UMBRALES)).toEqual({});
+  });
+
+  it("responsableId limita a las solicitudes asignadas; solo se fija para OPERATIVO", () => {
+    expect(construirWhereArco({ responsableId: "U1" }, AHORA, UMBRALES)).toEqual({ AND: [{ responsable_id: "U1" }] });
+    expect(soloAsignadasA({ rol: "OPERATIVO", usuarioId: "U1" })).toBe("U1");
+    for (const rol of ["DPO", "SUPERADMIN", "AUDITOR"]) expect(soloAsignadasA({ rol, usuarioId: "U1" })).toBeUndefined();
+    expect(soloAsignadasA(null)).toBeUndefined();
   });
 
   it("la palabra clave busca en número de caso, correo y nombre del titular", () => {

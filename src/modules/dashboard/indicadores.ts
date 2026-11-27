@@ -148,19 +148,21 @@ export async function obtenerDashboard(
   ahora: Date,
   umbrales: readonly number[] = umbralesArco(),
   verAcciones = true,
+  responsableArco?: string, // OPERATIVO: solo cuenta y alerta sus solicitudes asignadas
 ): Promise<Dashboard> {
+  const deArco = (w: Prisma.solicitud_arcoWhereInput) => (responsableArco ? { AND: [w, { responsable_id: responsableArco }] } : w);
   const [pendientes, vencidas, porVencer, filasVencidas, filasPorVencer, ratPorEstado, abiertos, criticos, criticosVigentes, accionesVencidas, filasAcciones] = await Promise.all([
-    db.solicitud_arco.count({ where: { estado_arco_id: { in: [...ESTADOS_PENDIENTES] } } }),
-    db.solicitud_arco.count({ where: condicionVencidas(ahora) }),
-    db.solicitud_arco.count({ where: condicionPorVencer(ahora, umbrales) }),
+    db.solicitud_arco.count({ where: deArco({ estado_arco_id: { in: [...ESTADOS_PENDIENTES] } }) }),
+    db.solicitud_arco.count({ where: deArco(condicionVencidas(ahora)) }),
+    db.solicitud_arco.count({ where: deArco(condicionPorVencer(ahora, umbrales)) }),
     db.solicitud_arco.findMany({
-      where: condicionVencidas(ahora),
+      where: deArco(condicionVencidas(ahora)),
       select: SELECCION_ALERTA,
       orderBy: { fecha_hora_limite: "asc" },
       take: MAX_ALERTAS,
     }),
     db.solicitud_arco.findMany({
-      where: condicionPorVencer(ahora, umbrales),
+      where: deArco(condicionPorVencer(ahora, umbrales)),
       select: SELECCION_ALERTA,
       orderBy: { fecha_hora_limite: "asc" },
       take: MAX_ALERTAS,

@@ -4,7 +4,7 @@
 export const MODULOS = ["cuentas", "arco", "rat", "riesgos", "incidentes", "reportes", "auditoria", "dashboard"] as const;
 export type Modulo = (typeof MODULOS)[number];
 
-// consultar = ver (listas y detalle); gestionar = crear, editar, tomar, liberar y cambiar estado.
+// consultar = ver (listas y detalle); gestionar = crear, editar, asignar responsables y cambiar estado.
 export const ACCIONES = ["consultar", "gestionar"] as const;
 export type Accion = (typeof ACCIONES)[number];
 

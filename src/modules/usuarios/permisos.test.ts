@@ -13,7 +13,7 @@ describe("matriz de permisos (HU-05)", () => {
     expect(puede("OPERATIVO", "cuentas", "consultar")).toBe(false);
   });
 
-  it("ARCO+: el Auditor solo consulta; el Operativo gestiona (tomar, liberar, estado)", () => {
+  it("ARCO+: el Auditor solo consulta; el Operativo gestiona (cambiar estado)", () => {
     expect(puede("AUDITOR", "arco", "consultar")).toBe(true);
     expect(puede("AUDITOR", "arco", "gestionar")).toBe(false);
     expect(puede("OPERATIVO", "arco", "consultar")).toBe(true);

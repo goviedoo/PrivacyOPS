@@ -20,6 +20,9 @@ export const ORDEN_DEFECTO: Orden = "plazo_asc";
 export const MAX_CARACTERES_BUSQUEDA = 100;
 
 // Filtros ya validados (tipos del servidor).
+// Un OPERATIVO solo ve las solicitudes que tiene asignadas; los demás roles con acceso ven todas.
+export const soloAsignadasA = (s: { rol: string; usuarioId: string } | null) => (s?.rol === "OPERATIVO" ? s.usuarioId : undefined);
+
 export type FiltrosArco = {
   q?: string;
   estado?: EstadoArco;
@@ -30,6 +33,7 @@ export type FiltrosArco = {
   orden: Orden;
   page: number;
   pageSize: number;
+  responsableId?: string; // lo fija el servidor según la sesión, nunca la URL
 };
 
 // Filtros tal como los maneja el formulario (texto y fechas YYYY-MM-DD). Es el cuerpo que envía la UI.
@@ -161,6 +165,7 @@ export function construirWhereArco(f: Omit<FiltrosArco, "orden" | "page" | "page
       ],
     });
   }
+  if (f.responsableId) condiciones.push({ responsable_id: f.responsableId });
   if (f.estado) condiciones.push({ estado_arco_id: f.estado });
   if (f.tipo) condiciones.push({ soli_tipo: f.tipo });
   if (f.desde || f.hasta) {

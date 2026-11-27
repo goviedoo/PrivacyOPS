@@ -20,7 +20,7 @@ const ACCION: Record<string, { texto: string; clase: string }> = {
 
 const ID_JUSTIFICATIVO = "justificativo";
 
-// Acciones sobre una solicitud que el administrador tiene tomada. Responder, rechazar y cerrar exigen texto.
+// Acciones de cambio de estado; quien las ve puede cambiarlo. Responder, rechazar y cerrar exigen texto.
 export function CambiarEstado({ solicitudId, estadoActual, siguientes }: Props) {
   const router = useRouter();
   const [justificativo, setJustificativo] = useState(DEMO ? DEMO_JUSTIFICATIVO : "");

@@ -3,7 +3,7 @@ import { sesionActual } from "@/lib/auth";
 import { paginaDenegada } from "@/modules/usuarios/permisos";
 import { AccesoDenegado } from "../_components/acceso-denegado";
 import { buscarSolicitudesArco } from "@/modules/arco/consultas";
-import { aFiltrosBandeja, parsearFiltrosArco, serializarBusqueda } from "@/modules/arco/busqueda";
+import { aFiltrosBandeja, parsearFiltrosArco, serializarBusqueda, soloAsignadasA } from "@/modules/arco/busqueda";
 import { enUrlParams } from "../_components/params";
 import { BandejaArco } from "./_components/bandeja-arco";
 
@@ -14,12 +14,13 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 // La palabra clave (caso, nombre o correo) no se lee de la URL: se busca por POST desde la bandeja.
 // Un valor de URL fuera de rango se ignora (la lista muestra sin ese filtro).
 export default async function ListaArco({ searchParams }: Props) {
-  if (await paginaDenegada(await sesionActual(), "arco", "consultar")) return <AccesoDenegado />;
+  const sesion = await sesionActual();
+  if (await paginaDenegada(sesion, "arco", "consultar")) return <AccesoDenegado />;
   const ahora = new Date();
   const sp = enUrlParams(await searchParams);
   sp.delete("q");
   const { valor } = parsearFiltrosArco(sp);
-  const inicial = serializarBusqueda(await buscarSolicitudesArco(prisma, valor, ahora), ahora);
+  const inicial = serializarBusqueda(await buscarSolicitudesArco(prisma, { ...valor, responsableId: soloAsignadasA(sesion) }, ahora), ahora);
 
   return (
     <>

@@ -51,7 +51,7 @@ export async function prepararBaseE2E() {
       );
     }
 
-    // Titular y solicitudes ARCO+ de prueba (dependen de las cuentas: usuario_activo_id).
+    // Titular y solicitudes ARCO+ de prueba (sin responsable: los tests lo asignan).
     await conn.query(fs.readFileSync(join(__dirname, "datos-arco.sql"), "utf8"));
 
     // El secreto de sesión se conserva entre corridas: la app en marcha lo usa para verificar tokens.

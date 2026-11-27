@@ -4,7 +4,7 @@ import { compare } from "bcryptjs";
 import { invalidarSesiones, type Sesion } from "../../lib/auth";
 import { vaciarAuditoriaDePrueba } from "../../../tests/helpers/auditoria-prueba";
 import { ErrorDominio } from "../rat/errors";
-import { crearSolicitudArco, tomarSolicitud } from "../arco/service";
+import { asignarResponsable, crearSolicitudArco } from "../arco/service";
 import { actualizarUsuario, crearUsuario, listarUsuarios, obtenerUsuario } from "./servicio";
 
 // HU-03, HU-04: servicio de cuentas contra rat_test. Prefijo USV- para no chocar con otros tests.
@@ -282,8 +282,8 @@ describe("consultas de usuarios", () => {
   });
 });
 
-describe("desactivar con solicitudes ARCO tomadas (H)", () => {
-  it("libera en la misma transacción las solicitudes que tenía tomadas y lo registra en DESACTIVAR_USUARIO", async () => {
+describe("desactivar con solicitudes ARCO asignadas", () => {
+  it("quita el responsable de sus solicitudes no terminales y lo audita como QUITAR_RESPONSABLE", async () => {
     await db.historial_solicitud_arco.deleteMany();
     await db.solicitud_arco.deleteMany();
     await db.titulares.deleteMany();
@@ -296,15 +296,14 @@ describe("desactivar con solicitudes ARCO tomadas (H)", () => {
       descripcion: "Solicito acceso a mis datos",
       politica_aceptada: true,
     });
-    await tomarSolicitud(db, solicitud_arco_id, AUD);
-    expect((await db.solicitud_arco.findUniqueOrThrow({ where: { solicitud_arco_id } })).usuario_activo_id).toBe(AUD);
+    await asignarResponsable(db, solicitud_arco_id, OP, actorSA());
+    expect((await db.solicitud_arco.findUniqueOrThrow({ where: { solicitud_arco_id } })).responsable_id).toBe(OP);
 
-    await actualizarUsuario(db, AUD, { activo: false }, actorSA());
+    await actualizarUsuario(db, OP, { activo: false }, actorSA());
 
-    const s = await db.solicitud_arco.findUniqueOrThrow({ where: { solicitud_arco_id } });
-    expect(s).toMatchObject({ activo: false, usuario_activo_id: null });
+    expect((await db.solicitud_arco.findUniqueOrThrow({ where: { solicitud_arco_id } })).responsable_id).toBeNull();
+    expect(await db.auditoria.findFirst({ where: { accion: `QUITAR_RESPONSABLE ${solicitud_arco_id}` } })).toMatchObject({ valor_anterior: OP, valor_nuevo: null });
     const a = await db.auditoria.findFirstOrThrow({ where: { accion: "DESACTIVAR_USUARIO" } });
-    expect(a.valor_nuevo).toContain("false");
-    expect(a.valor_nuevo).toContain(solicitud_arco_id);
+    expect(a.valor_nuevo).toBe("false");
   });
 });

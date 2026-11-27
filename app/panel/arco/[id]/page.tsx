@@ -6,7 +6,6 @@ import { paginaDenegada, puede } from "@/modules/usuarios/permisos";
 import { AccesoDenegado } from "../../_components/acceso-denegado";
 import { listarOperativosAsignables, obtenerSolicitudArco } from "@/modules/arco/consultas";
 import { correPlazo, siguientesEstados } from "@/modules/arco/estados";
-import { AccionActivo } from "../_components/accion-activo";
 import { ActualizarDetalle } from "../_components/actualizar-detalle";
 import { AsignarResponsable } from "../_components/asignar-responsable";
 import { CambiarEstado } from "../_components/cambiar-estado";
@@ -46,22 +45,23 @@ export default async function DetalleArco({ params }: { params: Promise<{ id: st
   const sesion = await sesionActual();
   if (await paginaDenegada(sesion, "arco", "consultar")) return <AccesoDenegado />;
   const s = await obtenerSolicitudArco(prisma, id, ahora);
-  if (!s) notFound();
+  // 404 también si es de otro responsable: no se revela que la solicitud existe.
+  if (!s || (sesion?.rol === "OPERATIVO" && s.responsable?.usuario_id !== sesion.usuarioId)) notFound();
 
   const siguientes = [...siguientesEstados(s.estado_arco_id)];
   const actual = pasoActual(s.estado_arco_id);
   const puedeGestionar = puede(sesion?.rol ?? "", "arco", "gestionar");
-  const tomadaPorMi = s.activo && s.usuario_activo_id === sesion?.usuarioId;
+  // Cambiar el estado: DPO y SUPERADMIN siempre; OPERATIVO solo si es el responsable asignado (la API lo exige igual).
+  const puedeCambiarEstado = puedeGestionar && siguientes.length > 0 && (sesion?.rol === "DPO" || sesion?.rol === "SUPERADMIN" || s.responsable?.usuario_id === sesion?.usuarioId);
   const etiquetaEstado = ESTADO_ARCO[s.estado_arco_id] ?? s.estado_arco_id;
   const terminada = siguientes.length === 0;
   const puedeAsignar = (sesion?.rol === "DPO" || sesion?.rol === "SUPERADMIN") && !terminada;
   const operativos = puedeAsignar ? await listarOperativosAsignables(prisma) : [];
-  const asignadaA = sesion?.rol === "OPERATIVO" && s.responsable && s.responsable.usuario_id !== sesion.usuarioId ? s.responsable.nombre : null;
 
   return (
     <>
       <h1>{s.numero_caso} · {s.titulares.nombre_completo}</h1>
-      <ActualizarDetalle solicitudId={s.solicitud_arco_id} activo={s.activo} tomadaPorMi={tomadaPorMi} estado={s.estado_arco_id} responsableId={s.responsable?.usuario_id ?? null} />
+      <ActualizarDetalle solicitudId={s.solicitud_arco_id} estado={s.estado_arco_id} responsableId={s.responsable?.usuario_id ?? null} />
       <div className="encabezado-arco">
         <Link className="btn btn-pill" href="/panel/arco">← Volver</Link>
         <span className="badge badge-info">{s.soli_tipo}</span>
@@ -118,16 +118,7 @@ export default async function DetalleArco({ params }: { params: Promise<{ id: st
               {s.responsable ? <>Responsable asignado: <strong>{s.responsable.nombre}</strong></> : <span className="muted">Sin responsable asignado</span>}
             </p>
             {puedeAsignar && <AsignarResponsable solicitudId={s.solicitud_arco_id} responsable={s.responsable} operativos={operativos} />}
-            <AccionActivo
-              solicitudId={s.solicitud_arco_id}
-              activo={s.activo}
-              tomadaPorMi={tomadaPorMi}
-              puedeGestionar={puedeGestionar}
-              terminada={terminada}
-              etiquetaEstado={etiquetaEstado}
-              asignadaA={asignadaA}
-            />
-            {tomadaPorMi && puedeGestionar && siguientes.length > 0 && (
+            {puedeCambiarEstado && (
               <>
                 <h3 className="subtitulo">Acciones disponibles</h3>
                 <CambiarEstado solicitudId={s.solicitud_arco_id} estadoActual={s.estado_arco_id} siguientes={siguientes} />

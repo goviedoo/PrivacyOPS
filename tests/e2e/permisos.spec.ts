@@ -87,7 +87,7 @@ test.describe("HU-05 · URLs prohibidas", () => {
 
 test.describe("HU-05 · sesión revocada desde otra pestaña", () => {
   test("una cuenta desactivada pierde la sesión en otra pestaña abierta", async ({ browser }) => {
-    // Cuenta propia de este test: se desactiva aquí y no debe afectar a REVOCABLE (L4 de vulnerabilidades).
+    // Cuenta propia de este test: se desactiva aquí y no debe afectar a REVOCABLE.
     const revocable = await crearCuentaDesechable("OPERATIVO", "revocable-sesion");
     // Sesión de la cuenta revocable (contexto A).
     const a = await contextoConCorreo(browser, revocable.correo, BASE);

@@ -268,15 +268,12 @@ export async function actualizarUsuario(db: Db, id: string, cambios: CambiosUsua
       await registrar({ ...base, accion: "CAMBIAR_ROL", valorAnterior: String(antes.tipo_rol), valorNuevo: String(nuevo.tipo_rol) }, tx);
     }
     if ("activo" in nuevo) {
-      // H: al desactivar, las solicitudes ARCO que la cuenta tenía tomadas quedan libres; se registra como parte de DESACTIVAR_USUARIO.
-      const liberadas = nuevo.activo === false ? await liberarSolicitudesDe(tx, id) : [];
-      const detalle = liberadas.length ? `; solicitudes ARCO liberadas: ${liberadas.join(", ")}` : "";
       await registrar(
         {
           ...base,
           accion: nuevo.activo ? "ACTIVAR_USUARIO" : "DESACTIVAR_USUARIO",
           valorAnterior: String(antes.activo),
-          valorNuevo: `${String(nuevo.activo)}${detalle}`,
+          valorNuevo: String(nuevo.activo),
         },
         tx,
       );
@@ -295,18 +292,6 @@ export async function actualizarUsuario(db: Db, id: string, cambios: CambiosUsua
 
     return aVista(actualizado);
   });
-}
-
-// H: libera (activo = false, usuario_activo_id = null) las solicitudes ARCO tomadas por `usuarioId`.
-// Va dentro de la transacción de desactivación. Devuelve los ids liberados.
-async function liberarSolicitudesDe(tx: Tx, usuarioId: string): Promise<string[]> {
-  const tomadas = await tx.solicitud_arco.findMany({ where: { usuario_activo_id: usuarioId }, select: { solicitud_arco_id: true } });
-  if (tomadas.length === 0) return [];
-  await tx.solicitud_arco.updateMany({
-    where: { usuario_activo_id: usuarioId },
-    data: { activo: false, usuario_activo_id: null },
-  });
-  return tomadas.map((t) => t.solicitud_arco_id);
 }
 
 const ESTADOS_NO_TERMINALES = ESTADOS_ARCO.filter((e) => siguientesEstados(e).length > 0);

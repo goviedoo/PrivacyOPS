@@ -2,9 +2,11 @@ import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { COOKIE, crearToken } from "../src/lib/auth";
 import { POST as crearRoute } from "../app/api/v1/arco/route";
-import { DELETE as liberarRoute, POST as tomarRoute } from "../app/api/v1/arco/[id]/activo/route";
 import { PATCH as estadoRoute } from "../app/api/v1/arco/[id]/estado/route";
 import { PATCH as responsableRoute } from "../app/api/v1/arco/[id]/responsable/route";
+import { POST as busquedaRoute } from "../app/api/v1/arco/busqueda/route";
+import { GET as activoRoute } from "../app/api/v1/arco/[id]/activo/route";
+import { GET as dashboardRoute } from "../app/api/v1/dashboard/route";
 import { listarOperativosAsignables, obtenerSolicitudArco } from "../src/modules/arco/consultas";
 import { vaciarAuditoriaDePrueba } from "./helpers/auditoria-prueba";
 
@@ -52,11 +54,9 @@ const pedido = (c: string, method: string, ruta: string, id: string, datos?: unk
   });
 const asignar = async (c: string, id: string, responsable_id: unknown) =>
   responsableRoute(pedido(c, "PATCH", "/responsable", id, { responsable_id }), ctx(id));
-const tomar = async (c: string, id: string) => tomarRoute(pedido(c, "POST", "/activo", id), ctx(id));
-const liberar = async (c: string, id: string) => liberarRoute(pedido(c, "DELETE", "/activo", id), ctx(id));
 const cambiar = async (c: string, id: string, a: string) => estadoRoute(pedido(c, "PATCH", "/estado", id, { a }), ctx(id));
 const estadoDe = (id: string) => db.solicitud_arco.findUniqueOrThrow({ where: { solicitud_arco_id: id } });
-// Mismo texto de acción en asignar y reasignar: se toma la fila más reciente.
+// Mismo texto de acción en asignar y reasignar: se usa la fila más reciente.
 const auditoriaDe = (accion: string) => db.auditoria.findFirst({ where: { accion }, orderBy: { fecha_hora: "desc" } });
 
 beforeAll(async () => {
@@ -149,14 +149,6 @@ describe("API ARCO: responsable asignado por el DPO", () => {
     expect((await estadoDe(id)).responsable_id).toBeNull();
   });
 
-  it("asignar a otro operativo libera la toma de un OPERATIVO que no es el responsable", async () => {
-    const id = await crearSolicitud();
-    expect((await tomar(await cookie(OP2), id)).status).toBe(200);
-    expect((await asignar(await cookie(DPO), id, OP1)).status).toBe(200);
-    expect(await estadoDe(id)).toMatchObject({ activo: false, usuario_activo_id: null, responsable_id: OP1 });
-    expect(await auditoriaDe(`LIBERAR ${id} (por asignación; la tenía ${OP2})`)).toMatchObject({ entidad: "arco", entidad_id: id });
-  });
-
   it("listarOperativosAsignables incluye operativos activos y excluye inactivos, DPO y AUDITOR", async () => {
     const ids = (await listarOperativosAsignables(db)).map((u) => u.usuario_id);
     expect(ids).toEqual(expect.arrayContaining([OP1, OP2]));
@@ -167,36 +159,68 @@ describe("API ARCO: responsable asignado por el DPO", () => {
 });
 
 describe("API ARCO: reglas de evaluación con responsable", () => {
-  it("OPERATIVO no asignado no puede tomar (409) ni cambiar estado (409); el asignado sí", async () => {
+  it("OPERATIVO sin responsable o con otro asignado no cambia el estado (409); el asignado sí", async () => {
     const id = await crearSolicitud();
-    await asignar(await cookie(DPO), id, OP1);
+    const sinResponsable = await cambiar(await cookie(OP1), id, "EN_PROCESO");
+    expect(sinResponsable.status).toBe(409);
+    expect((await sinResponsable.json()).error).toBe("Esta solicitud aún no tiene responsable asignado");
 
-    const tomaAjena = await tomar(await cookie(OP2), id);
-    expect(tomaAjena.status).toBe(409);
-    expect((await tomaAjena.json()).error).toBe(MENSAJE_ASIGNADA);
+    await asignar(await cookie(DPO), id, OP1);
     const estadoAjeno = await cambiar(await cookie(OP2), id, "EN_PROCESO");
     expect(estadoAjeno.status).toBe(409);
     expect((await estadoAjeno.json()).error).toBe(MENSAJE_ASIGNADA);
 
-    expect((await tomar(await cookie(OP1), id)).status).toBe(200);
     expect((await cambiar(await cookie(OP1), id, "EN_PROCESO")).status).toBe(200);
     expect((await estadoDe(id)).estado_arco_id).toBe("EN_PROCESO");
   });
 
-  it("DPO puede tomar y cambiar estado aunque la solicitud esté asignada a un operativo", async () => {
-    const id = await crearSolicitud();
-    await asignar(await cookie(DPO), id, OP1);
-    expect((await tomar(await cookie(DPO), id)).status).toBe(200);
-    expect((await cambiar(await cookie(DPO), id, "EN_PROCESO")).status).toBe(200);
+  it("DPO puede cambiar estado sin responsable y aunque la solicitud esté asignada a un operativo", async () => {
+    const sinAsignar = await crearSolicitud();
+    expect((await cambiar(await cookie(DPO), sinAsignar, "EN_PROCESO")).status).toBe(200);
+
+    const asignada = await crearSolicitud();
+    await asignar(await cookie(DPO), asignada, OP1);
+    expect((await cambiar(await cookie(DPO), asignada, "EN_PROCESO")).status).toBe(200);
   });
 
-  it("un OPERATIVO que ya tiene la toma no puede cambiar el estado si no es el responsable", async () => {
+  it("al reasignar, el operativo anterior ya no puede cambiar el estado (409)", async () => {
     const id = await crearSolicitud();
-    expect((await tomar(await cookie(OP2), id)).status).toBe(200);
-    // El servicio libera la toma al asignar; este estado solo puede darse por una carrera, así que se fuerza en BD.
-    await db.solicitud_arco.update({ where: { solicitud_arco_id: id }, data: { responsable_id: OP1 } });
-    const r = await cambiar(await cookie(OP2), id, "EN_PROCESO");
+    await asignar(await cookie(DPO), id, OP1);
+    await asignar(await cookie(DPO), id, OP2);
+    const r = await cambiar(await cookie(OP1), id, "EN_PROCESO");
     expect(r.status).toBe(409);
     expect((await r.json()).error).toBe(MENSAJE_ASIGNADA);
+  });
+});
+
+describe("visibilidad: un OPERATIVO solo ve sus solicitudes asignadas", () => {
+  const buscar = async (c: string) =>
+    (await (await (busquedaRoute as unknown as (r: Request) => Promise<Response>)(new Request("http://localhost/api/v1/arco/busqueda", {
+      method: "POST",
+      headers: { cookie: c, "content-type": "application/json" },
+      body: JSON.stringify({}),
+    }))).json()) as { items: { solicitud_arco_id: string }[]; total: number };
+  const consultar = async (c: string, id: string) => activoRoute(pedido(c, "GET", "/activo", id), ctx(id));
+
+  it("bandeja, consulta y dashboard se limitan a lo asignado; DPO y AUDITOR ven todo", async () => {
+    const mia = await crearSolicitud();
+    const ajena = await crearSolicitud();
+    const libre = await crearSolicitud();
+    expect((await asignar(await cookie(DPO), mia, OP1)).status).toBe(200);
+    expect((await asignar(await cookie(DPO), ajena, OP2)).status).toBe(200);
+
+    const op1 = await buscar(await cookie(OP1));
+    expect(op1.items.map((s) => s.solicitud_arco_id)).toEqual([mia]);
+    expect(op1.total).toBe(1);
+    expect((await buscar(await cookie(DPO))).total).toBe(3);
+    expect((await buscar(await cookie(AUDITOR))).total).toBe(3);
+
+    expect((await consultar(await cookie(OP1), mia)).status).toBe(200);
+    expect((await consultar(await cookie(OP1), ajena)).status).toBe(404);
+    expect((await consultar(await cookie(OP1), libre)).status).toBe(404);
+    expect((await consultar(await cookie(DPO), libre)).status).toBe(200);
+
+    const dash = await (await (dashboardRoute as unknown as (r: Request) => Promise<Response>)(new Request("http://localhost/api/v1/dashboard", { headers: { cookie: await cookie(OP1) } }))).json();
+    expect(dash.arco.pendientes).toBe(1);
   });
 });
