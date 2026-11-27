@@ -1,5 +1,7 @@
 // Fechas en hora de Chile (America/Santiago). Solo funciones puras; sirven a servidor y cliente.
 // El cálculo de inicio/fin de día (YYYY-MM-DD) vive en @/lib/fecha (inicioDiaSantiago, finDiaSantiago).
+import { diaSantiagoUtc } from "@/lib/fecha";
+
 const FECHA_HORA = new Intl.DateTimeFormat("en-GB", {
   timeZone: "America/Santiago",
   day: "2-digit",
@@ -12,8 +14,8 @@ const FECHA_HORA = new Intl.DateTimeFormat("en-GB", {
 
 const FECHA = new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", day: "numeric", month: "short", year: "numeric" });
 
-// Día de calendario de Santiago como YYYY-MM-DD (en-CA da ese formato).
-const DIA = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" });
+// Fecha de calendario (columna DATE a medianoche UTC): se formatea en UTC para no perder un día.
+const FECHA_DIA = new Intl.DateTimeFormat("es-CL", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 
@@ -35,12 +37,14 @@ export function fechaCorta(valor: string | Date | null | undefined): string {
   return d ? FECHA.format(d) : "Sin fecha";
 }
 
+// 22 oct 2026 de una fecha de calendario (DATE). Null o inválida → "Sin fecha".
+export function fechaDia(valor: string | Date | null | undefined): string {
+  const d = aDate(valor);
+  return d ? FECHA_DIA.format(d) : "Sin fecha";
+}
+
 // Días de calendario entre dos instantes, contados por día de Santiago (no por 24 h): hasta − desde.
 // 0 si caen el mismo día; 1 si el segundo es el día siguiente, etc.
 export function diasCalendario(desde: Date, hasta: Date): number {
-  const clave = (d: Date) => {
-    const [y, m, dd] = DIA.format(d).split("-").map(Number);
-    return Date.UTC(y, m - 1, dd);
-  };
-  return Math.round((clave(hasta) - clave(desde)) / DIA_MS);
+  return Math.round((diaSantiagoUtc(hasta).getTime() - diaSantiagoUtc(desde).getTime()) / DIA_MS);
 }

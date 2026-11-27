@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { condicionPorVencer, condicionVencidas } from "../dashboard/indicadores";
 import { construirWhereArco } from "./busqueda";
-import { calcularFechaLimite, diaSantiago, diasRestantes, finVentanaPorVencer, plazoPorVencer, plazoPorVencerSolicitud, plazoVencidoSolicitud } from "./plazo";
+import { claveDiaSantiago } from "../../lib/fecha";
+import { calcularFechaLimite, diasRestantes, finVentanaPorVencer, plazoPorVencer, plazoPorVencerSolicitud, plazoVencidoSolicitud } from "./plazo";
 
 // Pruebas puras de HU-14 (alertas de vencimiento). Santiago está en UTC-3 en noviembre de 2026.
 const DIA = 24 * 60 * 60 * 1000;
@@ -41,7 +42,7 @@ describe("días restantes por día de calendario de Santiago", () => {
     const ahora = new Date("2026-11-22T02:00:00Z"); // 21-nov 23:00 en Santiago
     const limite = new Date("2026-11-22T10:00:00Z"); // 22-nov 07:00 en Santiago
     expect(diasRestantes(limite, ahora)).toBe(1);
-    expect(diaSantiago(ahora)).toBe("2026-11-21");
+    expect(claveDiaSantiago(ahora)).toBe("2026-11-21");
   });
 
   it("el mismo día son 0 días y un límite pasado son negativos", () => {

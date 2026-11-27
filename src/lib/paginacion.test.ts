@@ -36,6 +36,11 @@ describe("leerPaginacion", () => {
     });
   });
 
+  it("defecto: pageSize propio cuando la URL no lo trae", () => {
+    expect(leerPaginacion(new URLSearchParams(), { defecto: 10 }).pageSize).toBe(10);
+    expect(leerPaginacion(new URLSearchParams("pageSize=30"), { defecto: 10 }).pageSize).toBe(30);
+  });
+
   it("page < 1, no numérica o pageSize fuera de 1..100 dan error por campo", () => {
     expect(leerPaginacion(new URLSearchParams("page=0")).errors).toHaveProperty("page");
     expect(leerPaginacion(new URLSearchParams("page=abc")).errors).toHaveProperty("page");

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ESTADOS_ACCION, ETIQUETA_ESTADO_ACCION } from "@/modules/riesgos/reglas";
 import { CampoFormulario, atributosCampo, useFocoErrores } from "../../_components/campo";
 import { enviarJson, erroresDe } from "../../_components/api-cliente";
+import { fechaDia } from "../../_components/fecha";
 import { DEMO, DEMO_MITIGACION } from "@/lib/demo";
 import estilos from "./riesgos.module.css";
 
@@ -19,8 +20,6 @@ export type AccionCliente = {
 };
 
 // Fechas de calendario (DATE de MySQL llegan a medianoche UTC): se formatean en UTC para no perder un día.
-const FECHA_DIA = new Intl.DateTimeFormat("es-CL", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
-const fechaDia = (iso: string) => FECHA_DIA.format(new Date(iso));
 
 const VACIA = { descripcion: "", responsable: "", fecha_inicio: "", fecha_termino: "" };
 

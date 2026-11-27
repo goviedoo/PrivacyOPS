@@ -7,10 +7,14 @@ export const PAGE_SIZE_MAXIMO = 100;
 export const PAGE_MAXIMA = 1_000_000;
 
 // page entre 1 y PAGE_MAXIMA; pageSize entre 1 y PAGE_SIZE_MAXIMO. Fuera de rango → error por campo (la ruta responde 422).
-// Devuelve siempre valores usables (los de defecto si hay error) junto a `errors`.
-export function leerPaginacion(sp: URLSearchParams): { page: number; pageSize: number; errors: Record<string, string> } {
+// Devuelve siempre valores usables (los de defecto si hay error) junto a `errors`. `defecto`: pageSize sin valor en la URL
+// (PAGE_SIZE_DEFECTO si no se indica).
+export function leerPaginacion(
+  sp: URLSearchParams,
+  { defecto = PAGE_SIZE_DEFECTO }: { defecto?: number } = {},
+): { page: number; pageSize: number; errors: Record<string, string> } {
   const page = leerEntero(sp, "page", { min: 1, max: PAGE_MAXIMA, defecto: 1 });
-  const pageSize = leerEntero(sp, "pageSize", { min: 1, max: PAGE_SIZE_MAXIMO, defecto: PAGE_SIZE_DEFECTO });
+  const pageSize = leerEntero(sp, "pageSize", { min: 1, max: PAGE_SIZE_MAXIMO, defecto });
   const errors: Record<string, string> = {};
   if (page.error) errors.page = /^\d+$/.test(sp.get("page") ?? "") ? "Número de página fuera de rango" : "Número no válido";
   if (pageSize.error) errors.pageSize = pageSize.error;

@@ -96,6 +96,29 @@ describe("validarRat: tipo y longitud (límites de columna)", () => {
   });
 });
 
+describe("validarRat: reglas condicionales (HU-15 c4)", () => {
+  it("se aplican desde Borrador, junto con los obligatorios", () => {
+    const e = validarRat({ ...base, transferencia_internacional: "Sí", proceso: "" }, ESTADO.BORRADOR);
+    expect(e).toEqual({
+      proceso: "Obligatorio",
+      paises_destino: "Obligatorio: hay transferencia internacional",
+      mecanismo_transferencia: "Obligatorio: hay transferencia internacional",
+    });
+  });
+
+  it("la EIPD por dato sensible depende del contexto que pasa quien llama", () => {
+    expect(validarRat(base, ESTADO.BORRADOR, { categoriaSensible: true })).toEqual({
+      referencia_eipd: "Obligatorio: se tratan datos sensibles o de categoría especial (art. 15 ter d)",
+    });
+    expect(validarRat(base, ESTADO.BORRADOR, { categoriaSensible: false })).toEqual({});
+  });
+
+  it("un mecanismo fuera de dominio sigue siendo 'Valor no válido'", () => {
+    const e = validarRat({ ...base, transferencia_internacional: "Sí", paises_destino: "Perú", mecanismo_transferencia: "OTRO" }, ESTADO.BORRADOR);
+    expect(e).toEqual({ mecanismo_transferencia: "Valor no válido" });
+  });
+});
+
 describe("parseFecha", () => {
   it("acepta YYYY-MM-DD y Date; rechaza fechas inexistentes", () => {
     expect(parseFecha("2026-10-01")?.toISOString()).toBe("2026-10-01T00:00:00.000Z");

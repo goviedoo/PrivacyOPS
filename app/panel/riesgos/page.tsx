@@ -1,3 +1,4 @@
+import { CabeceraSeccion } from "../_components/cabecera-seccion";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { sesionActual } from "@/lib/auth";
@@ -5,20 +6,19 @@ import { paginaDenegada } from "@/modules/usuarios/permisos";
 import { areasParaFiltro } from "@/modules/rat/service";
 import { ESTADO, ESTADOS_REGISTRO } from "@/modules/rat/dominios";
 import { NIVELES_RIESGO } from "@/modules/rat/filtros";
-import { ETIQUETA_VENCIMIENTO } from "@/modules/rat/vencimiento";
+import { diasHastaVencimiento } from "@/modules/rat/vencimiento";
 import { leerFiltrosKpis } from "@/modules/kpis/panel";
 import { obtenerPanelKpis } from "@/modules/kpis/consultas";
 import { AccesoDenegado } from "../_components/acceso-denegado";
 import { EstadoVacio } from "../_components/estado";
 import { Indicador } from "../_components/indicador";
-import { EstadoAccionBadge, NivelRiesgoBadge, SEG_NIVEL } from "../_components/insignias";
-import { plural, textoTermino } from "../_components/texto";
+import { EstadoAccionBadge, NivelRiesgoBadge, SEG_NIVEL, VencimientoRatBadge } from "../_components/insignias";
+import { detalleVencimiento, plural, textoVence } from "../_components/texto";
 import { enUrlParams } from "../_components/params";
+import { fechaDia } from "../_components/fecha";
+import { isoDia } from "@/lib/fecha";
 import estilos from "./riesgos.module.css";
 
-const FECHA_DIA = new Intl.DateTimeFormat("es-CL", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
-const fechaDia = (d: Date | null) => (d ? FECHA_DIA.format(d) : "Sin fecha");
-const isoDia = (d?: Date) => d?.toISOString().slice(0, 10) ?? "";
 
 // Tramos de la barra "RAT por estado" (mismos colores que en Inicio).
 const TRAMO_ESTADO: Record<string, { etiqueta: string; clase: string }> = {
@@ -27,15 +27,6 @@ const TRAMO_ESTADO: Record<string, { etiqueta: string; clase: string }> = {
   [ESTADO.VALIDADO]: { etiqueta: "Validado", clase: "seg-validado" },
   [ESTADO.DADO_DE_BAJA]: { etiqueta: "Dado de baja", clase: "seg-baja" },
 };
-const CLASE_VENCIMIENTO: Record<string, string> = {
-  VIGENTE: "badge badge-exito",
-  POR_VENCER: "badge badge-advertencia",
-  VENCIDO: "badge badge-peligro",
-  SIN_FECHA: "badge",
-};
-// Días de calendario desde hoy (Santiago) hasta una fecha DATE (medianoche UTC).
-const HOY_SANTIAGO = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" });
-const diasHasta = (d: Date, hoy: Date) => Math.round((Date.parse(d.toISOString().slice(0, 10)) - Date.parse(HOY_SANTIAGO.format(hoy))) / 86_400_000);
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -53,12 +44,11 @@ export default async function RiesgosKpis({ searchParams }: Props) {
 
   return (
     <>
-      <div className="cabecera-pagina">
-        <div>
-          <h1>Riesgos y KPIs</h1>
-          <p className="muted">Solo los RAT validados se consideran vigentes para el riesgo consolidado. Los datos se actualizan al recargar la página.</p>
-        </div>
-      </div>
+      <CabeceraSeccion
+        icono="grafico"
+        titulo="Riesgos y KPIs"
+        descripcion="Solo los RAT validados se consideran vigentes para el riesgo consolidado. Los datos se actualizan al recargar la página."
+      />
 
       <section className="tarjeta tarjeta-tabla">
         <form className={`barra-filtros ${estilos.filtros}`} method="get" action="/panel/riesgos">
@@ -85,11 +75,11 @@ export default async function RiesgosKpis({ searchParams }: Props) {
           </div>
           <div>
             <label htmlFor="desde">Registrado desde</label>
-            <input id="desde" name="desde" type="date" defaultValue={isoDia(filtros.desde)} />
+            <input id="desde" name="desde" type="date" defaultValue={filtros.desde ? isoDia(filtros.desde) : ""} />
           </div>
           <div>
             <label htmlFor="hasta">Registrado hasta</label>
-            <input id="hasta" name="hasta" type="date" defaultValue={isoDia(filtros.hasta)} />
+            <input id="hasta" name="hasta" type="date" defaultValue={filtros.hasta ? isoDia(filtros.hasta) : ""} />
           </div>
           <button className="btn btn-primario" type="submit">Filtrar</button>
           {hayFiltros && <Link className="btn" href="/panel/riesgos">Limpiar filtros</Link>}
@@ -184,7 +174,7 @@ export default async function RiesgosKpis({ searchParams }: Props) {
                     <td className="actividad celda-principal">{r.actividad_tratamiento}</td>
                     <td data-label="Riesgo inherente"><NivelRiesgoBadge nivel={r.inherente} /></td>
                     <td data-label="Riesgo residual"><NivelRiesgoBadge nivel={r.residual} vacio="Sin evaluar" /></td>
-                    <td data-label="Estado"><span className={CLASE_VENCIMIENTO[r.vencimiento] ?? "badge"}>{ETIQUETA_VENCIMIENTO[r.vencimiento]}</span></td>
+                    <td data-label="Estado"><VencimientoRatBadge aviso={r.aviso_vencimiento} /></td>
                     <td data-label="Controles">{plural(r.controles, "control", "controles")}</td>
                     <td className="celda-accion"><Link className="btn" href={`/panel/rat/${r.tratamiento_id}`}>Ver</Link></td>
                   </tr>
@@ -205,12 +195,12 @@ export default async function RiesgosKpis({ searchParams }: Props) {
             ) : (
               <ul className="lista-alertas">
                 {p.vencimientos.map((r) => (
-                  <li key={r.tratamiento_id} className={r.vencimiento === "VENCIDO" ? "alerta-alta" : "alerta-media"}>
+                  <li key={r.tratamiento_id} className={r.aviso_vencimiento.estado === "VENCIDO" || r.aviso_vencimiento.urgente ? "alerta-alta" : "alerta-media"}>
                     <div>
                       <Link className="alerta-titulo" href={`/panel/rat/${r.tratamiento_id}`}>{r.tratamiento_id} · {r.actividad_tratamiento}</Link>
-                      <span className="alerta-detalle">{fechaDia(r.fecha_vencimiento)}</span>
+                      <span className="alerta-detalle">{detalleVencimiento(r.aviso_vencimiento, fechaDia(r.fecha_vencimiento))}</span>
                     </div>
-                    <span className={r.vencimiento === "VENCIDO" ? "badge badge-peligro" : "badge badge-advertencia"}>{ETIQUETA_VENCIMIENTO[r.vencimiento]}</span>
+                    <VencimientoRatBadge aviso={r.aviso_vencimiento} />
                   </li>
                 ))}
               </ul>
@@ -230,7 +220,7 @@ export default async function RiesgosKpis({ searchParams }: Props) {
                     <div>
                       <Link className="alerta-titulo" href={`/panel/rat/${a.tratamiento_id}`}>{a.accion_mitigacion_id} · {a.tratamiento_id}</Link>
                       <span className="alerta-detalle">
-                        Término: {fechaDia(a.fecha_termino)} · <span className={a.vencida ? "texto-peligro" : undefined}>{textoTermino(diasHasta(a.fecha_termino, hoy))}</span>
+                        Término: {fechaDia(a.fecha_termino)} · <span className={a.vencida ? "texto-peligro" : undefined}>{textoVence(diasHastaVencimiento(a.fecha_termino, hoy))}</span>
                       </span>
                     </div>
                     <EstadoAccionBadge estado={a.estado} vencida={a.vencida} />

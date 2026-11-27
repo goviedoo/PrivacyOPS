@@ -193,6 +193,8 @@ export async function importRat(prisma: PrismaClient) {
           auditoria_id: randomUUID(),
           usuario_id: ADMIN,
           accion: `IMPORT_RAT ${datos.tratamiento_id} (RAT_Actualizado_Ley_21719_2026-10-19.xlsx, hoja RAT) -> ${datos.estado_registro}`,
+          entidad: "rat", // ENTIDAD_POR_MODULO.rat: el filtro por módulo de la auditoría la usa
+          entidad_id: datos.tratamiento_id,
         },
       }),
     ]);

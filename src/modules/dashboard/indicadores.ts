@@ -5,13 +5,15 @@ import { contarVencimientos, vencimientoRat } from "../rat/vencimiento";
 import { ESTADOS_PENDIENTES, ESTADOS_SIN_PLAZO } from "../arco/estados";
 import { finVentanaPorVencer } from "../arco/plazo";
 import { puede } from "../usuarios/matriz";
-import { evaluacionVigentePorRat, inicioDiaUtc } from "../kpis/panel";
+import { evaluacionVigentePorRat } from "../kpis/panel";
+import { diaSantiagoUtc } from "../../lib/fecha";
 
 // HU-33: indicadores agregados. No incluyen datos personales del titular (solo número de caso y tipo).
 export type Dashboard = {
   arco: { pendientes: number; vencidas: number; por_vencer: number };
   // por_vencer y vencidos: vencimientos derivados (HU-20) de los RAT Validados, que son los vigentes para KPIs (HU-16 criterio 6).
-  rat: { total: number; borradores: number; en_revision: number; aprobados: number; por_vencer: number; vencidos: number };
+  // por_vencer_urgentes: de los por vencer, los que alcanzaron el umbral más estricto (≤ 30 días con [60, 30]).
+  rat: { total: number; borradores: number; en_revision: number; aprobados: number; por_vencer: number; por_vencer_urgentes: number; vencidos: number };
   incidentes: { abiertos: number; criticos: number };
   // criticos_vigentes: RAT Validados con residual (nivel asignado vigente) Alto o Crítico. acciones_vencidas: HU-22 criterio 3.
   riesgos: { criticos_vigentes: number; acciones_vencidas: number };
@@ -44,8 +46,9 @@ export function condicionPorVencer(ahora: Date, umbrales: readonly number[] = um
 export type AccionParaIndicadores = { accion_mitigacion_id: string; tratamiento_id: string; fecha_termino: Date };
 
 // Acción de mitigación vencida (HU-22 criterio 3), en SQL: equivalente a accionVencida (src/modules/riesgos/reglas.ts).
+// "Hoy" es el día de Santiago calculado aquí y pasado como parámetro (ni el día UTC ni CURDATE() de la sesión MySQL).
 export function condicionAccionVencida(ahora: Date): Prisma.accion_mitigacionWhereInput {
-  return { estado: { not: "COMPLETADO" }, fecha_termino: { lt: inicioDiaUtc(ahora) } };
+  return { estado: { not: "COMPLETADO" }, fecha_termino: { lt: diaSantiagoUtc(ahora) } };
 }
 
 // Alertas: alta antes que media; dentro de cada criticidad, la fecha límite más cercana primero. Máximo MAX_ALERTAS.
@@ -86,7 +89,7 @@ export function construirAlertas(
 // Conteo de RAT por estado (groupBy) a bloque del dashboard.
 export function ratDesdeGrupos(
   ratPorEstado: { estado_registro: string; n: number }[],
-  vencimientos: { por_vencer: number; vencidos: number } = { por_vencer: 0, vencidos: 0 },
+  vencimientos: { por_vencer: number; por_vencer_urgentes?: number; vencidos: number } = { por_vencer: 0, vencidos: 0 },
 ): Dashboard["rat"] {
   const contar = (estado: string) => ratPorEstado.filter((r) => r.estado_registro === estado).reduce((acc, r) => acc + r.n, 0);
   return {
@@ -95,6 +98,7 @@ export function ratDesdeGrupos(
     en_revision: contar(ESTADO.EN_REVISION),
     aprobados: contar(ESTADO.VALIDADO),
     por_vencer: vencimientos.por_vencer,
+    por_vencer_urgentes: vencimientos.por_vencer_urgentes ?? 0,
     vencidos: vencimientos.vencidos,
   };
 }
@@ -115,7 +119,7 @@ export async function contarVencimientosRat(db: PrismaClient, ahora: Date, umbra
 export function dashboardParaRol(d: Dashboard, rol: string, puedeVerRat: boolean): Dashboard {
   return {
     ...d,
-    rat: puedeVerRat && puede(rol, "rat", "consultar") ? d.rat : { total: 0, borradores: 0, en_revision: 0, aprobados: 0, por_vencer: 0, vencidos: 0 },
+    rat: puedeVerRat && puede(rol, "rat", "consultar") ? d.rat : { total: 0, borradores: 0, en_revision: 0, aprobados: 0, por_vencer: 0, por_vencer_urgentes: 0, vencidos: 0 },
     incidentes: puede(rol, "incidentes", "consultar") ? d.incidentes : { abiertos: 0, criticos: 0 },
     riesgos: puede(rol, "riesgos", "consultar") ? d.riesgos : { criticos_vigentes: 0, acciones_vencidas: 0 },
     alertas: puede(rol, "riesgos", "consultar") ? d.alertas : d.alertas.filter((a) => a.tipo !== "ACCION_VENCIDA"),

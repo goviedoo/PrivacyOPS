@@ -1,9 +1,10 @@
+import { CabeceraSeccion } from "./_components/cabecera-seccion";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { sesionActual } from "@/lib/auth";
 import { paginaDenegada, puede } from "@/modules/usuarios/permisos";
 import { dashboardParaRol, obtenerDashboard } from "@/modules/dashboard/indicadores";
-import { umbralesArco } from "@/lib/alertas-config";
+import { umbralesArco, umbralesRat } from "@/lib/alertas-config";
 import { Icono } from "../_components/iconos";
 import { AccesoDenegado } from "./_components/acceso-denegado";
 import { CriticidadBadge } from "./_components/insignias";
@@ -29,6 +30,9 @@ export default async function Inicio() {
   const puedeVerIncidentes = puede(sesion.rol, "incidentes", "consultar");
   const puedeVerRiesgos = puede(sesion.rol, "riesgos", "consultar");
   const ventanaArco = Math.max(...umbralesArco());
+  // HU-20 criterio 2: ventana de aviso del RAT (umbral más amplio) y umbral más estricto (escalado).
+  const ventanaRat = Math.max(...umbralesRat());
+  const umbralUrgenteRat = Math.min(...umbralesRat());
   const d = dashboardParaRol(await obtenerDashboard(prisma, new Date(), undefined, puedeVerRiesgos), sesion.rol, puedeVerRat);
   const { rat } = d;
   const puedeNuevoRat = puede(sesion.rol, "rat", "gestionar");
@@ -44,12 +48,11 @@ export default async function Inicio() {
 
   return (
     <>
-      <div className="cabecera-pagina">
-        <div>
-          <h1>Inicio</h1>
-          <p className="muted">Estado de solicitudes, tratamientos, incidentes y riesgos. Los datos se actualizan al recargar la página.</p>
-        </div>
-      </div>
+      <CabeceraSeccion
+        icono="inicio"
+        titulo="Inicio"
+        descripcion="Estado de solicitudes, tratamientos, incidentes y riesgos. Los datos se actualizan al recargar la página."
+      />
 
       <div className="indicadores indicadores-seis">
         <Indicador href="/panel/arco" etiqueta="Solicitudes ARCO+ pendientes" valor={d.arco.pendientes} detalle={`${d.arco.por_vencer} por vencer (≤ ${ventanaArco} días)`} icono="bandeja" tono="info" />
@@ -116,9 +119,14 @@ export default async function Inicio() {
                 {/* HU-20: vencimientos derivados de la fecha de revisión (RAT Validados). No cambian el estado. */}
                 <div className="estado-fila">
                   <div className="estado-cabecera">
-                    <Link href="/panel/rat?vencimiento=por_vencer">Por vencer</Link>
+                    <Link href="/panel/rat?vencimiento=por_vencer">Por vencer (≤ {ventanaRat} días)</Link>
                     <span>{rat.por_vencer}</span>
                   </div>
+                  {umbralUrgenteRat < ventanaRat && rat.por_vencer_urgentes > 0 && (
+                    <span className="badge badge-alerta">
+                      {rat.por_vencer_urgentes} en ≤ {umbralUrgenteRat} días
+                    </span>
+                  )}
                 </div>
                 <div className="estado-fila">
                   <div className="estado-cabecera">

@@ -1,3 +1,4 @@
+import { CabeceraSeccion } from "../_components/cabecera-seccion";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { sesionActual } from "@/lib/auth";
@@ -36,13 +37,12 @@ export default async function ListaIncidentes({ searchParams }: Props) {
 
   return (
     <>
-      <div className="cabecera-pagina">
-        <div>
-          <h1>Incidentes</h1>
-          <p className="muted">Incidentes y ataques registrados a nivel de sistema.</p>
-        </div>
-        {puedeGestionar && <Link className="btn btn-primario" href="/panel/incidentes/nuevo"><Icono nombre="mas" /> Nuevo incidente</Link>}
-      </div>
+      <CabeceraSeccion
+        icono="alerta"
+        titulo="Incidentes"
+        descripcion="Incidentes y ataques registrados a nivel de sistema."
+        acciones={puedeGestionar && <Link className="btn btn-primario" href="/panel/incidentes/nuevo"><Icono nombre="mas" /> Nuevo incidente</Link>}
+      />
 
       <section className="tarjeta tarjeta-tabla">
         <div className="cabecera-tarjeta">

@@ -1,7 +1,7 @@
 // HU-19 y HU-35: filtrado, ordenamiento y paginación de la bandeja RAT sobre filas ya derivadas. Solo funciones puras.
 import { rangoPagina } from "../../lib/paginacion";
 import { FILTRO_VENCIMIENTO, NIVEL_SIN_EVALUAR, NIVELES_RIESGO, type FiltrosRat, type NivelRiesgo, type OrdenRat } from "./filtros";
-import type { EstadoVencimiento } from "./vencimiento";
+import type { AvisoVencimiento } from "./vencimiento";
 
 export type FilaRat = {
   tratamiento_id: string;
@@ -14,8 +14,8 @@ export type FilaRat = {
   completitud: number;
   fecha_ultima_revision: Date | null;
   created_at: Date;
-  vencimiento: EstadoVencimiento;
   fecha_vencimiento: Date | null;
+  aviso_vencimiento: AvisoVencimiento; // días restantes y umbral alcanzado (HU-20 criterio 2)
 };
 
 // Texto de la columna nivel_asignado → nivel de la bandeja. Cualquier otro valor cuenta como sin evaluar.
@@ -34,7 +34,7 @@ export function filtrarRat(filas: readonly FilaRat[], f: FiltrosRat): FilaRat[] 
     if (f.estado && r.estado_registro !== f.estado) return false;
     if (f.area && r.area_propietaria_id !== f.area) return false;
     if (f.riesgo && r.nivel_riesgo !== f.riesgo) return false;
-    if (f.vencimiento && FILTRO_VENCIMIENTO[f.vencimiento] !== r.vencimiento) return false;
+    if (f.vencimiento && FILTRO_VENCIMIENTO[f.vencimiento] !== r.aviso_vencimiento.estado) return false;
     if (q && ![r.tratamiento_id, r.actividad_tratamiento, r.finalidad, r.area].some((c) => normalizarBusqueda(c).includes(q))) return false;
     return true;
   });

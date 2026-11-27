@@ -57,7 +57,7 @@ describe("GET /api/v1/dashboard (HU-33)", () => {
     expect(body).toHaveProperty("arco.por_vencer");
     expect(Array.isArray(body.alertas)).toBe(true);
     // HU-20: el bloque RAT incluye los vencimientos derivados; sin permiso sobre RAT, todo va en cero.
-    expect(body.rat).toEqual({ total: 0, borradores: 0, en_revision: 0, aprobados: 0, por_vencer: 0, vencidos: 0 });
+    expect(body.rat).toEqual({ total: 0, borradores: 0, en_revision: 0, aprobados: 0, por_vencer: 0, por_vencer_urgentes: 0, vencidos: 0 });
   });
 
   it("200 para AUDITOR y SUPERADMIN con indicadores RAT reales", async () => {

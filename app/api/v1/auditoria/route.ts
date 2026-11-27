@@ -20,10 +20,10 @@ function leerFecha(texto: string, esHasta: boolean): Date | null {
 }
 
 // HU-34: consulta de auditoría (auditoria · consultar: SUPERADMIN y AUDITOR). Parámetros con whitelist, sin SQL crudo.
-export const GET = conPermiso("auditoria", "consultar", async (req) => {
+export const GET = conPermiso("auditoria", "consultar", async (req, sesion) => {
   const sp = new URL(req.url).searchParams;
   const errors: Record<string, string> = {};
-  const f: FiltrosAuditoria = { page: 1, pageSize: PAGE_SIZE_DEFECTO };
+  const f: FiltrosAuditoria = { page: 1, pageSize: PAGE_SIZE_DEFECTO, rol: sesion.rol };
 
   const desde = sp.get("desde");
   if (desde) {

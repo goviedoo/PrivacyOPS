@@ -1,3 +1,4 @@
+import { CabeceraSeccion } from "../_components/cabecera-seccion";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { sesionActual } from "@/lib/auth";
@@ -47,12 +48,7 @@ export default async function Usuarios({ searchParams }: Props) {
 
   return (
     <>
-      <div className="cabecera-pagina">
-        <div>
-          <h1>Usuarios y roles</h1>
-          <p className="muted">Cuentas internas de la plataforma y su rol de acceso.</p>
-        </div>
-      </div>
+      <CabeceraSeccion icono="usuarios" titulo="Usuarios y roles" descripcion="Cuentas internas de la plataforma y su rol de acceso." />
 
       {aviso && <p className="aviso aviso-ok" role="status" aria-live="polite">{aviso}</p>}
 

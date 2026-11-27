@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
 import { umbralesRat } from "../../lib/alertas-config";
 import { nivelRiesgoDe } from "../rat/bandeja";
-import { estadoVencimiento, vencimientoRat } from "../rat/vencimiento";
+import { avisadorVencimiento, vencimientoRat } from "../rat/vencimiento";
 import { completitud } from "../rat/vigencia";
 import { esNivel } from "../riesgos/matriz";
 import { calcularPanel, evaluacionVigentePorRat, filtrarFilasKpi, type FilaKpi, type FiltrosKpis } from "./panel";
@@ -21,9 +21,11 @@ export async function obtenerPanelKpis(db: PrismaClient, filtros: FiltrosKpis, {
     }),
   ]);
   const vigente = evaluacionVigentePorRat(evaluaciones);
+  const avisar = avisadorVencimiento(hoy, umbrales);
   const filas: FilaKpi[] = rats.map((r) => {
     const e = vigente.get(r.tratamiento_id);
     const fechaVencimiento = vencimientoRat({ fechaUltimaRevision: r.fecha_ultima_revision });
+    const aviso = avisar(fechaVencimiento);
     return {
       tratamiento_id: r.tratamiento_id,
       actividad_tratamiento: r.actividad_tratamiento,
@@ -34,8 +36,8 @@ export async function obtenerPanelKpis(db: PrismaClient, filtros: FiltrosKpis, {
       inherente: e && esNivel(e.nivel_sugerido) ? e.nivel_sugerido : null,
       residual: nivelRiesgoDe(e?.nivel_asignado),
       controles: e?._count.control_riesgo ?? 0,
-      vencimiento: estadoVencimiento(fechaVencimiento, hoy, umbrales),
       fecha_vencimiento: fechaVencimiento,
+      aviso_vencimiento: aviso,
     };
   });
   return calcularPanel(filtrarFilasKpi(filas, filtros), acciones, hoy);

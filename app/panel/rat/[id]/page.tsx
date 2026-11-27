@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { sesionActual } from "@/lib/auth";
 import { paginaDenegada, puede } from "@/modules/usuarios/permisos";
 import { AccesoDenegado } from "../../_components/acceso-denegado";
-import { cargarCatalogos } from "@/modules/rat/catalogos";
+import { cargarCatalogos, nombresCatalogosRat } from "@/modules/rat/catalogos";
 import { obtenerRat } from "@/modules/rat/service";
 import { listarAcciones, listarEvaluaciones } from "@/modules/riesgos/service";
 import { accionVencida } from "@/modules/riesgos/reglas";
@@ -13,16 +13,28 @@ import { nombresCampos } from "../_components/pasos-rat";
 import { ratParaCliente } from "../_components/rat-cliente";
 import { EvaluacionRiesgo } from "../_components/evaluacion-riesgo";
 import { PlanMitigacion } from "../_components/plan-mitigacion";
+import { HistorialRat } from "../_components/historial-rat";
+import { historialRat, LIMITE_HISTORIAL } from "@/modules/auditoria/historial";
 
 export default async function DetalleRat({ params }: { params: Promise<{ id: string }> }) {
   const sesion = await sesionActual();
   if (await paginaDenegada(sesion, "rat", "gestionar")) return <AccesoDenegado />;
   const { id } = await params;
-  const [rat, catalogos] = await Promise.all([obtenerRat(prisma, id), cargarCatalogos(prisma)]);
-  if (!rat) notFound();
   // HU-21 y HU-22: evaluación de riesgo y plan de mitigación, solo para quien gestiona "riesgos" (HU-05).
   const conRiesgos = puede(sesion!.rol, "riesgos", "gestionar");
-  const [evaluaciones, acciones] = conRiesgos ? await Promise.all([listarEvaluaciones(prisma, id), listarAcciones(prisma, id)]) : [[], []];
+  // Historial: filas de auditoría del RAT, solo para quien puede consultar la auditoría (hoy, los mismos roles).
+  const conHistorial = puede(sesion!.rol, "auditoria", "consultar");
+  // Todo en paralelo; los nombres del historial reutilizan los catálogos del formulario (solo leen áreas y bases).
+  const pCatalogos = cargarCatalogos(prisma);
+  const [rat, catalogos, evaluaciones, acciones, historial, nombresRat] = await Promise.all([
+    obtenerRat(prisma, id),
+    pCatalogos,
+    conRiesgos ? listarEvaluaciones(prisma, id) : [],
+    conRiesgos ? listarAcciones(prisma, id) : [],
+    conHistorial ? historialRat(prisma, id, { limite: LIMITE_HISTORIAL }) : [],
+    conHistorial ? nombresCatalogosRat(prisma, pCatalogos) : {},
+  ]);
+  if (!rat) notFound();
   const hoy = new Date();
   return (
     <>
@@ -64,6 +76,7 @@ export default async function DetalleRat({ params }: { params: Promise<{ id: str
           />
         </>
       )}
+      {conHistorial && <HistorialRat entradas={historial} limite={LIMITE_HISTORIAL} nombres={nombresRat} />}
     </>
   );
 }

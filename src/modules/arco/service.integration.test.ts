@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ErrorDominio } from "../rat/errors";
 import { cambiarEstadoArco, crearSolicitudArco, liberarSolicitud, tomarSolicitud } from "./service";
 import { vaciarAuditoriaDePrueba } from "../../../tests/helpers/auditoria-prueba";
+import { listarAuditoria } from "../auditoria/consulta";
 
 // Corre contra MySQL real (rat_test, reconstruida por tests/global-setup.ts). Limpia sólo tablas ARCO.
 const db = new PrismaClient();
@@ -60,6 +61,10 @@ describe("solicitud ARCO: creación (HU-02)", () => {
     expect(s.estado_arco_id).toBe("RECIBIDA");
     expect(s.fecha_hora_limite?.toISOString()).toBe("2026-12-19T10:00:00.000Z");
     expect(s.numero_caso).toMatch(/^ARCO-2026-[0-9A-F]{6}$/);
+
+    // 31 dic 2026, 22:00 en Santiago (ya 1 ene 2027 en UTC): el número de caso lleva el año de Santiago.
+    const finDeAnio = await crearSolicitudArco(db, entrada(), new Date("2027-01-01T01:00:00Z"));
+    expect(finDeAnio.numero_caso).toMatch(/^ARCO-2026-[0-9A-F]{6}$/);
 
     expect(await db.titulares.count()).toBe(1);
     const fila = await db.solicitud_arco.findUniqueOrThrow({ where: { solicitud_arco_id: s.solicitud_arco_id } });
@@ -215,7 +220,7 @@ describe("solicitud ARCO: cambio de estado", () => {
     expect(acciones).toContain(`ESTADO ${solicitud_arco_id} RECIBIDA -> EN_PROCESO`);
   });
 
-  it("la auditoría del cambio de estado incluye el motivo, recortado a 500 caracteres", async () => {
+  it("la auditoría del cambio de estado incluye el motivo, recortado a 500 caracteres con \"…\"", async () => {
     const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
     await tomarSolicitud(db, solicitud_arco_id, ADMIN_A);
     await cambiarEstadoArco(db, solicitud_arco_id, "EN_PROCESO", null, ADMIN_A);
@@ -223,7 +228,7 @@ describe("solicitud ARCO: cambio de estado", () => {
     await cambiarEstadoArco(db, solicitud_arco_id, "CERRADA", "x".repeat(600), ADMIN_A);
     const acciones = (await db.auditoria.findMany({ orderBy: { fecha_hora: "asc" } })).map((a) => a.accion);
     expect(acciones).toContain(`ESTADO ${solicitud_arco_id} EN_PROCESO -> RESPONDIDA: Rectificación realizada`);
-    expect(acciones).toContain(`ESTADO ${solicitud_arco_id} RESPONDIDA -> CERRADA: ${"x".repeat(500)}`);
+    expect(acciones).toContain(`ESTADO ${solicitud_arco_id} RESPONDIDA -> CERRADA: ${"x".repeat(500)}…`);
   });
 
   it("el justificativo no puede superar 5000 caracteres (422) y no cambia el estado", async () => {
@@ -310,5 +315,31 @@ describe("solicitud ARCO: relevo por inactividad", () => {
       tomarSolicitud(db, solicitud_arco_id, "USR-ARCO-C"),
     ]);
     expect(resultados.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+  });
+});
+
+// HU-34: la auditoría ARCO+ guarda entidad "arco", el id de la solicitud y el estado antes/después.
+// Sin depender del orden por fecha_hora: ESTADO terminal y LIBERAR van en la misma tx y pueden empatar.
+describe("solicitud ARCO: auditoría estructurada", () => {
+  it("tomar, cambiar estado y liberar dejan entidad arco y entidad_id; el estado va en valor_anterior/valor_nuevo", async () => {
+    const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
+    await tomarSolicitud(db, solicitud_arco_id, ADMIN_A);
+    await cambiarEstadoArco(db, solicitud_arco_id, "EN_PROCESO", null, ADMIN_A);
+    await cambiarEstadoArco(db, solicitud_arco_id, "RECHAZADA", "No procede", ADMIN_A);
+    await cambiarEstadoArco(db, solicitud_arco_id, "CERRADA", "Cierre", ADMIN_A); // terminal: también LIBERAR
+
+    const logs = await db.auditoria.findMany();
+    expect(logs.map((l) => l.accion.split(" ")[0]).sort()).toEqual(["ESTADO", "ESTADO", "ESTADO", "LIBERAR", "TOMAR"]);
+    expect(logs.every((l) => l.entidad === "arco" && l.entidad_id === solicitud_arco_id)).toBe(true);
+    const estado = (de: string, a: string) => logs.find((l) => l.accion.startsWith(`ESTADO ${solicitud_arco_id} ${de} -> ${a}`))!;
+    const enProceso = estado("RECIBIDA", "EN_PROCESO");
+    expect(JSON.parse(enProceso.valor_anterior!)).toEqual({ estado_arco_id: "RECIBIDA" });
+    expect(JSON.parse(enProceso.valor_nuevo!)).toEqual({ estado_arco_id: "EN_PROCESO" });
+    const rechazada = estado("EN_PROCESO", "RECHAZADA");
+    expect(JSON.parse(rechazada.valor_anterior!)).toEqual({ estado_arco_id: "EN_PROCESO" });
+    expect(JSON.parse(rechazada.valor_nuevo!)).toEqual({ estado_arco_id: "RECHAZADA", justificativo: "No procede" });
+
+    const res = await listarAuditoria(db, { page: 1, pageSize: 20, modulo: "arco" });
+    expect(res.total).toBe(5);
   });
 });

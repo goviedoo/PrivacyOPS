@@ -23,7 +23,12 @@ export function esFechaIso(s: unknown): s is string {
   const m = FECHA_SOLA.exec(s);
   if (!m) return false;
   const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-  return d.toISOString().slice(0, 10) === s;
+  return isoDia(d) === s;
+}
+
+// YYYY-MM-DD de una fecha de calendario guardada como medianoche UTC (columna @db.Date).
+export function isoDia(d: Date): string {
+  return d.toISOString().slice(0, 10);
 }
 
 // Hora de pared de Santiago para un instante, expresada como UTC (para calcular el desfase).
@@ -56,4 +61,20 @@ export function finDiaSantiago(s: string): Date | null {
   const m = FECHA_SOLA.exec(s)!;
   const siguiente = instanteDePared(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) + DIA_MS);
   return new Date(siguiente.getTime() - 1);
+}
+
+// ---- "Hoy" como día de calendario ----
+// Las columnas DATE (fecha_ultima_revision, fecha_termino...) llegan como medianoche UTC del día de calendario.
+// Para compararlas con "hoy" hay que tomar el día de SANTIAGO del instante, no su día UTC: desde las 20:00/21:00
+// de Santiago (UTC-4 / UTC-3) el día UTC ya es mañana y un plazo que vence hoy se vería vencido.
+const DIA_SANTIAGO = new Intl.DateTimeFormat("en-CA", { timeZone: ZONA_NEGOCIO, year: "numeric", month: "2-digit", day: "2-digit" });
+
+// Día de calendario de Santiago de un instante, como "YYYY-MM-DD".
+export function claveDiaSantiago(instante: Date): string {
+  return DIA_SANTIAGO.format(instante);
+}
+
+// Día de calendario de Santiago de un instante, como medianoche UTC (mismo formato que una columna DATE).
+export function diaSantiagoUtc(instante: Date): Date {
+  return new Date(`${claveDiaSantiago(instante)}T00:00:00Z`);
 }

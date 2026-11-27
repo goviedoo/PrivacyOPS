@@ -3,20 +3,19 @@ import { accionVencida } from "../riesgos/reglas";
 export { accionVencida };
 // HU-23: panel de KPIs y riesgo consolidado. Funciones puras: filtros de la URL, regla de acción vencida y
 // agregaciones. Solo datos organizacionales y conteos (criterio 6): ni responsables ni descripciones.
+import { finDiaSantiago, inicioDiaSantiago, isoDia } from "../../lib/fecha";
 import { leerTexto } from "../../lib/query";
 import { ESTADO, ESTADOS_REGISTRO, type EstadoRegistro } from "../rat/dominios";
 import { NIVEL_SIN_EVALUAR, NIVELES_RIESGO, type NivelRiesgo } from "../rat/filtros";
 import { parseFecha } from "../rat/validation";
-import type { EstadoVencimiento } from "../rat/vencimiento";
+import type { AvisoVencimiento } from "../rat/vencimiento";
 import { esNivel, NIVELES, rango, type Nivel } from "../riesgos/matriz";
-
-const DIA_MS = 24 * 60 * 60 * 1000;
 
 export type FiltrosKpis = {
   area?: string; // area_prop_id
   estado?: EstadoRegistro;
   riesgo?: NivelRiesgo; // nivel residual vigente
-  desde?: Date; // fecha de registro del RAT (created_at), día UTC inclusive
+  desde?: Date; // fecha de registro del RAT (created_at), día de Santiago inclusive
   hasta?: Date;
 };
 
@@ -41,8 +40,8 @@ export type FilaKpi = {
   inherente: Nivel | null; // nivel_sugerido de la evaluación vigente
   residual: NivelRiesgo; // nivel_asignado de la evaluación vigente (o Sin evaluar)
   controles: number;
-  vencimiento: EstadoVencimiento;
   fecha_vencimiento: Date | null;
+  aviso_vencimiento: AvisoVencimiento;
 };
 
 export type AccionKpi = { accion_mitigacion_id: string; tratamiento_id: string; estado: string; fecha_termino: Date };
@@ -54,18 +53,17 @@ export function evaluacionVigentePorRat<T extends { tratamiento_id: string }>(ev
   return m;
 }
 
-export function inicioDiaUtc(d: Date): Date {
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-}
-
 export function filtrarFilasKpi(filas: readonly FilaKpi[], f: FiltrosKpis): FilaKpi[] {
+  // Rango en días de Santiago, convertido una vez a instantes (igual que ARCO): desde 00:00 hasta 23:59:59.999 inclusive.
+  const desde = f.desde ? inicioDiaSantiago(isoDia(f.desde))?.getTime() : undefined;
+  const hasta = f.hasta ? finDiaSantiago(isoDia(f.hasta))?.getTime() : undefined;
   return filas.filter(
     (r) =>
       (!f.area || r.area_propietaria_id === f.area) &&
       (!f.estado || r.estado_registro === f.estado) &&
       (!f.riesgo || r.residual === f.riesgo) &&
-      (!f.desde || r.created_at.getTime() >= f.desde.getTime()) &&
-      (!f.hasta || r.created_at.getTime() < f.hasta.getTime() + DIA_MS),
+      (desde === undefined || r.created_at.getTime() >= desde) &&
+      (hasta === undefined || r.created_at.getTime() <= hasta),
   );
 }
 
@@ -104,7 +102,7 @@ export function calcularPanel(filas: readonly FilaKpi[], acciones: readonly Acci
       (a, b) => rangoResidual(b.residual) - rangoResidual(a.residual) || a.tratamiento_id.localeCompare(b.tratamiento_id),
     ),
     vencimientos: vigentes
-      .filter((r) => r.vencimiento === "POR_VENCER" || r.vencimiento === "VENCIDO")
+      .filter((r) => r.aviso_vencimiento.estado === "POR_VENCER" || r.aviso_vencimiento.estado === "VENCIDO")
       .sort((a, b) => (a.fecha_vencimiento?.getTime() ?? 0) - (b.fecha_vencimiento?.getTime() ?? 0)),
     acciones: { pendientes: abiertas.length, vencidas: abiertas.filter((a) => a.vencida).length, lista: abiertas },
   };

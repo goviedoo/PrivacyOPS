@@ -1,7 +1,9 @@
 // Pasos del formulario RAT: definición de campos, catálogos y marcas. Sin React: lo usan la página (servidor, para
 // enviar solo los valores de estos campos) y el formulario (cliente).
-import type { Catalogos } from "@/modules/rat/catalogos";
+import { ENUMS_RAT, type Catalogos } from "@/modules/rat/catalogos";
 import { REQUERIDOS_APROBADO, REQUERIDOS_BORRADOR, REQUERIDOS_EN_REVISION } from "@/modules/rat/requeridos";
+import { ESTADO, PENDIENTE, PENDIENTE_INFORMAR, type EstadoRegistro } from "@/modules/rat/dominios";
+import { campoOculto, erroresCondicionales, requeridosCondicionales, type ContextoCondicional } from "@/modules/rat/condicionales";
 
 export type Opcion = { value: string; label: string };
 export type CampoDef = { name: string; label: string; ayuda?: string; tipo?: "area" | "fecha" | "select"; opciones?: Opcion[]; entradaLicitud?: "K" | "R" | "S" };
@@ -81,7 +83,7 @@ export function pasos(c: Catalogos): Paso[] {
         { name: "medio_informacion", label: "Medio de información al titular", tipo: "select", opciones: enumOpts(c.enums.medioInformacion) },
         { name: "referencia_aviso", label: "Aviso o política (versión y URL)" },
         { name: "canal_derechos", label: "Canal para ejercer derechos", ayuda: "Correo o formulario que se monitorea" },
-        { name: "referencia_eipd", label: "Referencia de la EIPD o justificación", tipo: "area" },
+        { name: "referencia_eipd", label: "Referencia de la EIPD o justificación", tipo: "area", ayuda: "Ej.: EIPD-2026-03 v1.2, o por qué no corresponde hacerla" },
         { name: "fecha_ultima_revision", label: "Fecha de última revisión", tipo: "fecha" },
         { name: "validado_por_cargo", label: "Validado por (cargo)", ayuda: "Cargo de quien revisa, por ejemplo Oficial de Cumplimiento" },
         { name: "observaciones", label: "Observaciones", tipo: "area", ayuda: "De dónde salió la información, si hubo entrevistas, etc." },
@@ -90,14 +92,77 @@ export function pasos(c: Catalogos): Paso[] {
   ];
 }
 
-// Marca de obligatoriedad según el estado al que se quiere llegar (validation.ts).
-export function marca(name: string): string | null {
+// Marca de obligatoriedad según el estado contra el que valida el guardado (validarRat: Borrador para un RAT nuevo o en
+// borrador, estadoAlEditar para uno en revisión o validado). Lo que ese estado ya exige es "obligatorio"; lo que exigirá un
+// estado posterior se anuncia. Las obligatorias por una regla condicional (condicionales.ts) las marca el formulario en vivo.
+export function marca(name: string, destino: EstadoRegistro = ESTADO.BORRADOR): string | null {
   if ((REQUERIDOS_BORRADOR as readonly string[]).includes(name)) return "obligatorio";
-  if ((REQUERIDOS_EN_REVISION as readonly string[]).includes(name)) return "para enviar a revisión";
-  if ((REQUERIDOS_APROBADO as readonly string[]).includes(name)) return "para aprobar";
+  if ((REQUERIDOS_EN_REVISION as readonly string[]).includes(name)) return destino !== ESTADO.BORRADOR ? "obligatorio" : "para enviar a revisión";
+  if ((REQUERIDOS_APROBADO as readonly string[]).includes(name)) return destino === ESTADO.VALIDADO ? "obligatorio" : "para aprobar";
   return null;
 }
 
+export type CompletitudPaso = {
+  requeridos: number;
+  requeridosCompletos: number;
+  opcionales: number;
+  opcionalesCompletos: number;
+  completo: boolean;
+  pct: number; // obligatorios completos, 0–100 (100 si el paso no tiene obligatorios)
+  // Selecciones visibles respondidas "pendiente": el paso puede estar completo y aún tener respuestas por confirmar.
+  pendientes: number;
+};
+
+const RESPUESTAS_PENDIENTES = new Set<string>([PENDIENTE, PENDIENTE_INFORMAR]);
+
+// Reglas condicionales vigentes para unos valores: qué campos exigen ahora (con su motivo) y cuáles rechazan su valor.
+// Dependen de todo el formulario, no de un paso: se calculan una vez y sirven a la completitud de todos los pasos.
+export type ReglasCondicionales = { requeridos: Record<string, string>; errores: Record<string, string> };
+
+export function reglasCondicionales(valores: Record<string, string>, ctx: ContextoCondicional): ReglasCondicionales {
+  return { requeridos: requeridosCondicionales(valores, ctx), errores: erroresCondicionales(valores, ctx) };
+}
+
+// Avance de un paso (ayuda del formulario; no es la completitud del registro de vigencia.ts). Cuenta como obligatorios los
+// marcados "obligatorio" y los que una regla condicional exige ahora; el resto de los visibles son opcionales. Los campos
+// ocultos por una respuesta "No" no cuentan. Un condicional con valor que la regla rechaza (p. ej. mecanismo NO APLICA
+// con transferencia) no está completo. `reglas`: reglasCondicionales de los mismos valores. `destino` es el mismo estado contra el que valida el guardado (ver marca).
+export function completitudPaso(
+  campos: CampoDef[],
+  valores: Record<string, string>,
+  { requeridos: condicionales, errores }: ReglasCondicionales,
+  destino: EstadoRegistro = ESTADO.BORRADOR,
+): CompletitudPaso {
+  const r = { requeridos: 0, requeridosCompletos: 0, opcionales: 0, opcionalesCompletos: 0, pendientes: 0 };
+  for (const c of campos) {
+    if (campoOculto(c.name, valores)) continue;
+    const lleno = (valores[c.name] ?? "").trim() !== "";
+    if (c.tipo === "select" && RESPUESTAS_PENDIENTES.has(valores[c.name] ?? "")) r.pendientes++;
+    if (marca(c.name, destino) === "obligatorio" || c.name in condicionales) {
+      r.requeridos++;
+      if (lleno && !errores[c.name]) r.requeridosCompletos++;
+    } else {
+      r.opcionales++;
+      if (lleno) r.opcionalesCompletos++;
+    }
+  }
+  const pct = r.requeridos ? Math.round((r.requeridosCompletos / r.requeridos) * 100) : 100;
+  return { ...r, completo: r.requeridosCompletos === r.requeridos, pct };
+}
+
+// Etiqueta legible de cada columna del RAT (p. ej. para la auditoría). Las etiquetas no dependen de los catálogos:
+// se arman los pasos sin catálogos de la BD. Incluye las columnas que se guardan con otro nombre que el campo.
+function etiquetasCamposRat(): Record<string, string> {
+  const c: Catalogos = { finalidades: [], categoriasTitular: [], categoriasDato: [], enums: ENUMS_RAT };
+  const mapa: Record<string, string> = Object.fromEntries(pasos(c).flatMap((p) => p.campos.map((x) => [x.name, x.label])));
+  mapa.area_propietaria_id = mapa.area_propietaria;
+  mapa.cat_base_licitud_id = "Base de licitud";
+  mapa.estado_registro = "Estado del registro";
+  return mapa;
+}
+
+// Columnas del RAT con su etiqueta del formulario: "RAT editado" muestra "Proceso", no "proceso".
+export const CAMPOS_RAT = etiquetasCamposRat();
 
 // Nombres de todos los campos de los pasos (lo que el formulario lee y envía): el servidor solo pasa estos valores al cliente.
 export function nombresCampos(c: Catalogos): string[] {

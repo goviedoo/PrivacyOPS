@@ -22,6 +22,11 @@ export const MEDIO_INFORMACION = [
   "Aviso de privacidad web", "Cláusula contractual", "Formulario de recolección", "Cartel o aviso físico", "Otro", "Pendiente de informar",
 ] as const;
 
+// Respuestas "aún no se sabe" (texto del script y códigos del proyecto) y el mecanismo de una transferencia que no existe.
+export const PENDIENTE_INFORMAR = "Pendiente de informar";
+export const PENDIENTE = "PENDIENTE";
+export const NO_APLICA = "NO_APLICA";
+
 // Columnas intervienen_terceros y transferencia_internacional (texto del script).
 export const SI_NO_PENDIENTE_TEXTO = ["Sí", "No", "Pendiente de informar"] as const;
 

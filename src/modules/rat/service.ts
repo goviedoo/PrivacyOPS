@@ -1,16 +1,23 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
-import { registrarAuditoria } from "./audit";
+import { recortarTextoAuditoria, registrar, valorAuditoria } from "../../lib/auditoria";
+import { ENTIDAD_POR_MODULO } from "../usuarios/matriz";
 import { ESTADO, type EstadoRegistro } from "./dominios";
 import { ErrorDominio } from "./errors";
 import { estadoAlEditar, transicionar } from "./state-machine";
 import { BASE_INFO, BASES, CAMPOS_SUBTABLA, SUBTABLA_DE_BASE, sugerirBase, validarLicitud, type Base, type Subtabla } from "./licitud-reglas";
 import { VIGENCIA_MESES, completitud, estadoRevision, type EstadoRevision } from "./vigencia";
 import { parseFecha, validarRat, erroresTipoLongitud, type DestinoValidacion } from "./validation";
+import { esTipoSensible, limpiezaCondicional } from "./condicionales";
+import { COLUMNAS_NO_NULAS } from "./requeridos";
 import { LONGITUD_AREA, LONGITUD_BASE_REVISADA_POR, LONGITUD_SUBTABLA } from "./longitudes";
 import { umbralesRat } from "../../lib/alertas-config";
+import { isoDia } from "../../lib/fecha";
 import { paginarRat, filtrarRat, nivelRiesgoDe, ordenarRat, type FilaRat } from "./bandeja";
 import type { FiltrosRat } from "./filtros";
-import { estadoVencimiento, vencimientoRat } from "./vencimiento";
+import { avisadorVencimiento, avisoVencimiento, vencimientoRat } from "./vencimiento";
+
+// Entidad con la que el RAT se guarda en auditoria.entidad: el filtro por módulo la usa (HU-34).
+const ENTIDAD_RAT = ENTIDAD_POR_MODULO.rat;
 
 type Db = PrismaClient;
 type Tx = Prisma.TransactionClient;
@@ -30,11 +37,8 @@ const CAMPOS_RAT = [
   "fecha_ultima_revision", "validado_por_cargo", "observaciones", "estado_actividad",
 ] as const;
 
-// Columnas con default en la BD: un null del cliente se ignora en vez de romper el UPDATE.
-const NO_NULOS = new Set([
-  "estado_actividad", "estado_info_licitud", "decisiones_automatizadas", "gran_escala", "usa_ia",
-  "intervienen_terceros", "transferencia_internacional",
-]);
+// Columnas NOT NULL: un null del cliente se ignora en vez de romper el UPDATE (lista compartida con el formulario).
+const NO_NULOS = new Set<string>(COLUMNAS_NO_NULAS);
 
 function normalizar(datos: Datos): Datos {
   const out: Datos = {};
@@ -49,23 +53,28 @@ function normalizar(datos: Datos): Datos {
   return out;
 }
 
-function exigirValido(datos: Datos, destino: DestinoValidacion) {
-  const errores = validarRat(datos, destino);
+// Valida contra `destino` y, después, que los códigos de catálogo existan (sin esto la FK rompe con 500 en vez de 422).
+// Las búsquedas van en paralelo y la categoría de dato se lee una sola vez: da lo que validarRat no puede saber solo
+// (si es Sensible o Especial: EIPD, art. 15 ter d) y su existencia. Un código inexistente no activa la regla.
+// `catalogos: false` (cambio de estado de un RAT ya guardado, cuyas FK existen) solo lee la categoría de dato.
+async function exigirValido(db: Db, datos: Datos, destino: DestinoValidacion, { catalogos = true } = {}) {
+  const codigo = (k: string) => (datos[k] != null ? (datos[k] as string) : undefined);
+  const finalidadId = catalogos ? codigo("cat_finalidad_id") : undefined;
+  const titularId = catalogos ? codigo("cat_categoria_titular_id") : undefined;
+  const datoId = codigo("categoria_dato_max_id");
+  const [finalidad, titular, dato] = await Promise.all([
+    finalidadId && db.cat_finalidad.findUnique({ where: { cat_finalidad_id: finalidadId }, select: { cat_finalidad_id: true } }),
+    titularId && db.cat_categoria_titular.findUnique({ where: { cat_categoria_titular_id: titularId }, select: { cat_categoria_titular_id: true } }),
+    datoId && db.cat_categoria_dato.findUnique({ where: { cat_categoria_dato_id: datoId }, select: { tipo: true } }),
+  ]);
+  const errores = validarRat(datos, destino, { categoriaSensible: esTipoSensible(dato ? dato.tipo : undefined) });
   if (Object.keys(errores).length) throw new ErrorDominio("VALIDACION", "Datos no válidos", errores);
-}
-
-// Un código de catálogo debe existir: sin esto la FK rompe con 500 en vez de 422.
-async function exigirCatalogos(db: Db, datos: Datos) {
-  const checks = [
-    ["cat_finalidad_id", () => db.cat_finalidad.findUnique({ where: { cat_finalidad_id: datos.cat_finalidad_id as string } })],
-    ["cat_categoria_titular_id", () => db.cat_categoria_titular.findUnique({ where: { cat_categoria_titular_id: datos.cat_categoria_titular_id as string } })],
-    ["categoria_dato_max_id", () => db.cat_categoria_dato.findUnique({ where: { cat_categoria_dato_id: datos.categoria_dato_max_id as string } })],
-  ] as const;
-  const errores: Record<string, string> = {};
-  for (const [campo, buscar] of checks) {
-    if (datos[campo] != null && !(await buscar())) errores[campo] = "Selecciona una opción válida";
-  }
-  if (Object.keys(errores).length) throw new ErrorDominio("VALIDACION", "Datos no válidos", errores);
+  if (!catalogos) return;
+  const invalidos: Record<string, string> = {};
+  if (finalidadId !== undefined && !finalidad) invalidos.cat_finalidad_id = "Selecciona una opción válida";
+  if (titularId !== undefined && !titular) invalidos.cat_categoria_titular_id = "Selecciona una opción válida";
+  if (datoId !== undefined && !dato) invalidos.categoria_dato_max_id = "Selecciona una opción válida";
+  if (Object.keys(invalidos).length) throw new ErrorDominio("VALIDACION", "Datos no válidos", invalidos);
 }
 
 // Área propietaria: el texto se busca por nombre; si no existe, se crea. Devuelve area_prop_id.
@@ -178,6 +187,40 @@ function traducirErrorBase(e: unknown): never {
 
 // ---- RAT ----
 
+// Auditoría RAT (HU-16/HU-34): entidad "rat", entidad_id = tratamiento_id. valor_anterior / valor_nuevo son JSON
+// con nombres de columna de tratamiento y SOLO los campos que cambiaron (fechas como YYYY-MM-DD; textos recortados
+// a 500 caracteres con "…", para no superar el TEXT de la auditoría). El área se registra como area_propietaria_id.
+// CAMBIAR_ESTADO: {"estado_registro": ...}; el nuevo añade "motivo" si lo hay. CREAR: solo valor_nuevo (estado y base).
+// Sin cambios reales (mismos valores), ambos quedan null.
+function aTextoAuditoria(v: unknown) {
+  if (v instanceof Date) return isoDia(v);
+  if (typeof v === "string") return recortarTextoAuditoria(v);
+  return v ?? null;
+}
+
+function diferencias(antes: Datos, despues: Datos, campos: Iterable<string>) {
+  const anterior: Datos = {};
+  const nuevo: Datos = {};
+  for (const k of new Set(campos)) {
+    const a = aTextoAuditoria(antes[k]);
+    const d = aTextoAuditoria(despues[k]);
+    if (a === d) continue;
+    anterior[k] = a;
+    nuevo[k] = d;
+  }
+  return { campos: Object.keys(nuevo), valores: { valorAnterior: valorAuditoria(anterior), valorNuevo: valorAuditoria(nuevo) } };
+}
+
+const CAMPOS_BASE_AUDITADOS = ["cat_base_licitud_id", "estado_base_licitud", "estado_registro"];
+
+// "Antes" de la auditoría: la fila vigente leída dentro de la transacción y bloqueada (FOR UPDATE) hasta el UPDATE,
+// para no registrar un valor que otra edición concurrente ya cambió. Debe ir primero en la tx: la lectura
+// siguiente fija la instantánea y ve lo último confirmado. La concurrencia optimista (estado leído) no cambia.
+async function leerParaAuditar(tx: Tx, id: string) {
+  await tx.$queryRaw`SELECT tratamiento_id FROM tratamiento WHERE tratamiento_id = ${id} FOR UPDATE`;
+  return tx.tratamiento.findUnique({ where: { tratamiento_id: id } });
+}
+
 // id = máximo numérico + 1; colisiones concurrentes se reintentan (3 intentos).
 // shortcut: cuando haya carga real, usar una secuencia dedicada.
 async function siguienteId(tx: Tx): Promise<string> {
@@ -195,8 +238,9 @@ async function columnasDe(tx: Tx, datos: Datos): Promise<Datos> {
 
 export async function crearRat(db: Db, datos: Datos, usuarioId: string) {
   const data = normalizar(datos);
-  exigirValido(data, ESTADO.BORRADOR);
-  await exigirCatalogos(db, data);
+  // Respuesta "No": los campos dependientes se limpian (países, mecanismo NO_APLICA, encargados).
+  Object.assign(data, limpiezaCondicional(data));
+  await exigirValido(db, data, ESTADO.BORRADOR);
   const sugerida = (await candidatosPara(db, data))[0] ?? null;
   if (!sugerida) {
     throw new ErrorDominio("VALIDACION", "La finalidad no tiene base sugerida", {
@@ -217,7 +261,13 @@ export async function crearRat(db: Db, datos: Datos, usuarioId: string) {
             creado_por: usuarioId,
           } as Prisma.tratamientoUncheckedCreateInput,
         });
-        await registrarAuditoria(tx, { usuarioId, accion: `CREAR ${id} (${ESTADO.BORRADOR})` });
+        await registrar({
+          usuarioId,
+          accion: `CREAR ${id} (${ESTADO.BORRADOR})`,
+          entidad: ENTIDAD_RAT,
+          entidadId: id,
+          valorNuevo: valorAuditoria({ estado_registro: ESTADO.BORRADOR, cat_base_licitud_id: sugerida, estado_base_licitud: "sugerido" }),
+        }, tx);
         return rat;
       });
     } catch (e) {
@@ -240,6 +290,10 @@ export async function actualizarRat(db: Db, id: string, datos: Datos, usuarioId:
     // Si el cliente envía area_propietaria (aunque sea null), se valida ese valor; no se sustituye por el actual.
     area_propietaria: "area_propietaria" in cambios ? cambios.area_propietaria : await nombreArea(db, actual.area_propietaria_id),
   };
+  // Sobre el resultado combinado: si queda "No" (aunque no venga en este cambio), se limpian sus campos dependientes.
+  const limpieza = limpiezaCondicional(merged);
+  Object.assign(cambios, limpieza);
+  Object.assign(merged, limpieza);
   if (actual.estado_base_licitud === "sugerido") {
     const sugerida = (await candidatosPara(db, merged))[0] ?? null;
     if (!sugerida) {
@@ -250,10 +304,10 @@ export async function actualizarRat(db: Db, id: string, datos: Datos, usuarioId:
     cambios.cat_base_licitud_id = sugerida;
     merged.cat_base_licitud_id = sugerida;
   }
-  exigirValido(merged, destino);
-  await exigirCatalogos(db, merged);
+  await exigirValido(db, merged, destino);
 
   return db.$transaction(async (tx) => {
+    const antes = (await leerParaAuditar(tx, id)) ?? actual; // si no existe, el UPDATE de abajo da CONFLICTO
     const columnas = await columnasDe(tx, cambios);
     // updateMany con el estado leído como condición: si cambió entre medio, no pisa.
     const r = await tx.tratamiento.updateMany({
@@ -262,11 +316,18 @@ export async function actualizarRat(db: Db, id: string, datos: Datos, usuarioId:
     });
     if (r.count !== 1) throw new ErrorDominio("CONFLICTO", "El RAT cambió mientras se guardaba");
     const cambioEstado = destino !== actual.estado_registro ? ` (${actual.estado_registro} -> ${destino})` : "";
-    await registrarAuditoria(tx, {
+    const despues = await tx.tratamiento.findUniqueOrThrow({ where: { tratamiento_id: id } });
+    // El formulario envía todos los campos: la acción nombra solo los que cambiaron de verdad (el estado va aparte).
+    const { campos, valores } = diferencias(antes, despues, [...Object.keys(columnas), "estado_registro"]);
+    const modificados = campos.filter((c) => c !== "estado_registro");
+    await registrar({
       usuarioId,
-      accion: `EDITAR ${id}: ${Object.keys(cambios).join(", ")}${cambioEstado}`,
-    });
-    return tx.tratamiento.findUniqueOrThrow({ where: { tratamiento_id: id } });
+      accion: `EDITAR ${id}: ${modificados.length > 0 ? modificados.join(", ") : "sin cambios"}${cambioEstado}`,
+      entidad: ENTIDAD_RAT,
+      entidadId: id,
+      ...valores,
+    }, tx);
+    return despues;
   });
 }
 
@@ -279,8 +340,13 @@ export async function cambiarEstado(
   const actual = await db.tratamiento.findUnique({ where: { tratamiento_id: id } });
   if (!actual) throw new ErrorDominio("NO_ENCONTRADO", "RAT no existe");
   const t = transicionar(actual.estado_registro as EstadoRegistro, a as EstadoRegistro, motivo);
+  // En la auditoría, el motivo va recortado como el justificativo de ARCO+ (DB-01).
+  const motivoAuditado = t.motivo ? recortarTextoAuditoria(t.motivo) : "";
+  // Solo al subir (En revisión, Validado) se valida todo, reglas condicionales incluidas. Bajar (a Borrador, Dar de baja)
+  // no re-valida: un registro incompleto debe poder devolverse o darse de baja. Confirmar o reabrir la base tampoco
+  // (no tocan los campos de estas reglas); el siguiente guardado o envío a revisión sí las exige.
   if (a === ESTADO.EN_REVISION || a === ESTADO.VALIDADO) {
-    exigirValido({ ...actual, area_propietaria: await nombreArea(db, actual.area_propietaria_id) }, a as DestinoValidacion);
+    await exigirValido(db, { ...actual, area_propietaria: await nombreArea(db, actual.area_propietaria_id) }, a as DestinoValidacion, { catalogos: false });
   }
   if (a === ESTADO.VALIDADO && actual.estado_base_licitud !== "revisado") {
     throw new ErrorDominio("VALIDACION", "Confirma la base de licitud antes de validar", {
@@ -294,10 +360,14 @@ export async function cambiarEstado(
       data: { estado_registro: a },
     });
     if (r.count !== 1) throw new ErrorDominio("CONFLICTO", "El RAT cambió mientras se guardaba");
-    await registrarAuditoria(tx, {
+    await registrar({
       usuarioId,
-      accion: `CAMBIAR_ESTADO ${id}: ${t.de} -> ${t.a}${t.motivo ? ` · motivo: ${t.motivo}` : ""}`,
-    });
+      accion: `CAMBIAR_ESTADO ${id}: ${t.de} -> ${t.a}${motivoAuditado ? ` · motivo: ${motivoAuditado}` : ""}`,
+      entidad: ENTIDAD_RAT,
+      entidadId: id,
+      valorAnterior: valorAuditoria({ estado_registro: t.de }),
+      valorNuevo: valorAuditoria({ estado_registro: t.a, motivo: motivoAuditado || undefined }),
+    }, tx);
     return tx.tratamiento.findUniqueOrThrow({ where: { tratamiento_id: id } });
   });
 }
@@ -337,6 +407,7 @@ export async function confirmarBase(db: Db, id: string, { base, licitud }: { bas
 
   try {
     return await db.$transaction(async (tx) => {
+      const antes = (await leerParaAuditar(tx, id)) ?? actual;
       // Primero la subtabla: el trigger del RAT exige que ya exista la de la base revisada (R2).
       await borrarSubtablasSalvo(tx, id, sub);
       await delegado(tx, sub).upsert({ where: { tratamiento_id: id }, create: { tratamiento_id: id, ...datos }, update: datos });
@@ -351,11 +422,15 @@ export async function confirmarBase(db: Db, id: string, { base, licitud }: { bas
         },
       });
       if (r.count !== 1) throw new ErrorDominio("CONFLICTO", "El RAT cambió mientras se guardaba");
-      await registrarAuditoria(tx, {
+      const despues = await tx.tratamiento.findUniqueOrThrow({ where: { tratamiento_id: id } });
+      await registrar({
         usuarioId,
         accion: `CONFIRMAR_BASE ${id}: ${b} (sugerida: ${candidatos[0]})${destino !== actual.estado_registro ? ` (${actual.estado_registro} -> ${destino})` : ""}`,
-      });
-      return tx.tratamiento.findUniqueOrThrow({ where: { tratamiento_id: id } });
+        entidad: ENTIDAD_RAT,
+        entidadId: id,
+        ...diferencias(antes, despues, CAMPOS_BASE_AUDITADOS).valores,
+      }, tx);
+      return despues;
     });
   } catch (e) {
     return traducirErrorBase(e);
@@ -371,6 +446,7 @@ export async function reabrirBase(db: Db, id: string, usuarioId: string) {
   const sugerida = (await candidatosPara(db, actual))[0] ?? actual.cat_base_licitud_id;
 
   return db.$transaction(async (tx) => {
+    const antes = (await leerParaAuditar(tx, id)) ?? actual;
     await borrarSubtablasSalvo(tx, id, null);
     const r = await tx.tratamiento.updateMany({
       where: { tratamiento_id: id, estado_registro: actual.estado_registro },
@@ -383,8 +459,15 @@ export async function reabrirBase(db: Db, id: string, usuarioId: string) {
       },
     });
     if (r.count !== 1) throw new ErrorDominio("CONFLICTO", "El RAT cambió mientras se guardaba");
-    await registrarAuditoria(tx, { usuarioId, accion: `REABRIR_BASE ${id}: sugerida ${sugerida}` });
-    return tx.tratamiento.findUniqueOrThrow({ where: { tratamiento_id: id } });
+    const despues = await tx.tratamiento.findUniqueOrThrow({ where: { tratamiento_id: id } });
+    await registrar({
+      usuarioId,
+      accion: `REABRIR_BASE ${id}: sugerida ${sugerida}`,
+      entidad: ENTIDAD_RAT,
+      entidadId: id,
+      ...diferencias(antes, despues, CAMPOS_BASE_AUDITADOS).valores,
+    }, tx);
+    return despues;
   });
 }
 
@@ -409,8 +492,13 @@ export async function obtenerRat(db: Db, id: string) {
   if (!rat) return null;
   const candidatos = await candidatosPara(db, rat);
   const sub = SUBTABLA_DE_BASE[rat.cat_base_licitud_id as Base] as Subtabla | null;
+  const hoy = new Date();
+  const meses = await vigenciaMeses();
+  const fechaVencimiento = vencimientoRat({ fechaUltimaRevision: rat.fecha_ultima_revision }, meses);
   return {
-    ...conDerivados({ ...rat, area_propietaria: await nombreArea(db, rat.area_propietaria_id) }, new Date(), await vigenciaMeses()),
+    ...conDerivados({ ...rat, area_propietaria: await nombreArea(db, rat.area_propietaria_id) }, hoy, meses),
+    // HU-20: vencimiento derivado (etiqueta, días y umbral alcanzado). Solo lectura: no cambia el estado del RAT.
+    vencimiento: { ...avisoVencimiento(fechaVencimiento, hoy, umbralesRat()), fecha: fechaVencimiento },
     sugerenciaBase: {
       candidatos,
       // Revisada y la sugerencia actual ya no coincide: se avisa, no se cambia la base (§1 regla 1).
@@ -444,8 +532,10 @@ export async function listarBandejaRat(
   const nivelPorRat = new Map<string, string>();
   for (const e of evaluaciones) if (!nivelPorRat.has(e.tratamiento_id)) nivelPorRat.set(e.tratamiento_id, e.nivel_asignado);
 
+  const avisar = avisadorVencimiento(hoy, umbrales);
   const filas: FilaRat[] = rats.map((r) => {
     const fechaVencimiento = vencimientoRat({ fechaUltimaRevision: r.fecha_ultima_revision }, meses);
+    const aviso = avisar(fechaVencimiento);
     return {
       tratamiento_id: r.tratamiento_id,
       actividad_tratamiento: r.actividad_tratamiento,
@@ -457,8 +547,8 @@ export async function listarBandejaRat(
       completitud: completitud(r),
       fecha_ultima_revision: r.fecha_ultima_revision,
       created_at: r.created_at,
-      vencimiento: estadoVencimiento(fechaVencimiento, hoy, umbrales),
       fecha_vencimiento: fechaVencimiento,
+      aviso_vencimiento: aviso,
     };
   });
   return paginarRat(ordenarRat(filtrarRat(filas, filtros), filtros.orden, filtros.dir), pagina.page, pagina.pageSize);

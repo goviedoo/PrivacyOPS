@@ -2,6 +2,9 @@
 // No se serializa el registro completo. Módulo sin directiva: lo usa la página (servidor).
 import type { Base } from "@/modules/rat/licitud-reglas";
 import type { obtenerRat } from "@/modules/rat/service";
+import type { AvisoVencimiento } from "@/modules/rat/vencimiento";
+import { isoDia } from "@/lib/fecha";
+import { fechaDia } from "../../_components/fecha";
 
 type RatCompleto = NonNullable<Awaited<ReturnType<typeof obtenerRat>>>;
 
@@ -9,7 +12,9 @@ export type RatCliente = {
   tratamiento_id: string;
   actividad_tratamiento: string;
   estado_registro: string;
-  estadoRevision: string;
+  // HU-20: vencimiento derivado (etiqueta, días, umbral alcanzado), su fecha como YYYY-MM-DD y ya formateada para mostrar.
+  // El texto se arma en el servidor: Intl en servidor y navegador puede diferir (ICU) y romper la hidratación.
+  vencimiento: AvisoVencimiento & { fecha: string | null; fechaTexto: string | null };
   estado_base_licitud: string;
   completitud: number;
   cat_base_licitud_id: string | null;
@@ -23,7 +28,7 @@ export type RatCliente = {
 // Texto plano para un control: fechas como YYYY-MM-DD (input type date); null/undefined → "".
 function textoDeCampo(v: unknown): string {
   if (v == null) return "";
-  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  if (v instanceof Date) return isoDia(v);
   return String(v);
 }
 
@@ -32,7 +37,11 @@ export function ratParaCliente(rat: RatCompleto, nombres: string[]): RatCliente 
     tratamiento_id: rat.tratamiento_id,
     actividad_tratamiento: rat.actividad_tratamiento,
     estado_registro: rat.estado_registro,
-    estadoRevision: rat.estadoRevision,
+    vencimiento: {
+      ...rat.vencimiento,
+      fecha: rat.vencimiento.fecha ? isoDia(rat.vencimiento.fecha) : null,
+      fechaTexto: rat.vencimiento.fecha ? fechaDia(rat.vencimiento.fecha) : null,
+    },
     estado_base_licitud: rat.estado_base_licitud,
     completitud: rat.completitud,
     cat_base_licitud_id: rat.cat_base_licitud_id,

@@ -9,6 +9,18 @@
   --azul-claro: #4f8fc0;
   --azul-50: #eef5fb;
   --azul-100: #dbe9f5;
+  /* Isotipo y bandas celestes (cabeceras de sección, tablas, detalle de auditoría) */
+  --marca-azul: #0637c2;
+  --marca-celeste: #12b5f5;
+  --celeste-50: #eaf6fd;
+  --celeste-borde: #cfe6f5;
+  --celeste-linea: #e3eff8;
+  --cebra: #f7fbfe;
+  --azul-rotulo: #1d4f73;
+  --texto-banda: #2f4f6b;
+
+  /* Alto de la barra superior fija: lo restan los elementos sticky, scroll-margin y el alto del paso del RAT. */
+  --alto-topbar: 3.75rem;
 
   /* Texto y superficies */
   --texto: #142b40;
@@ -84,11 +96,11 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .login { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); background: var(--superficie); }
 .login-marca {
   position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 2rem;
-  padding: 3rem 3.5rem; color: var(--azul-900); border-right: 1px solid #cfe6f5;
+  padding: 3rem 3.5rem; color: var(--azul-900); border-right: 1px solid var(--celeste-borde);
   /* Panel celeste claro: el isotipo (azul #0637C2 + celeste) está pensado para fondo claro y aquí contrasta sin alterarse. */
   background:
     radial-gradient(30rem circle at var(--mx) var(--my), rgba(18, 181, 245, 0.26), rgba(18, 181, 245, 0.07) 48%, transparent 72%),
-    radial-gradient(43.75rem 31.25rem at -20% 120%, rgba(18, 181, 245, 0.22), transparent 60%),
+    radial-gradient(4var(--alto-topbar) 31.25rem at -20% 120%, rgba(18, 181, 245, 0.22), transparent 60%),
     linear-gradient(160deg, #f4fbff, #dcf1fc);
   transition: --mx 700ms cubic-bezier(0.16, 1, 0.3, 1), --my 700ms cubic-bezier(0.16, 1, 0.3, 1),
     --px 900ms cubic-bezier(0.16, 1, 0.3, 1), --py 900ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -112,7 +124,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .login-marca .marca-sub { font-size: 0.875rem; }
 .login-hero { max-width: 34rem; }
 .login-hero h2 { font-size: clamp(2rem, 2.6vw, 2.875rem); line-height: 1.08; letter-spacing: -0.035em; text-wrap: balance; margin: 0 0 1.125rem; animation: login-revelar 900ms 260ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-.login-hero p { color: #2f4f6b; font-size: 1rem; line-height: 1.6; max-width: 28rem; margin: 0; animation: login-subir 700ms 520ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.login-hero p { color: var(--texto-banda); font-size: 1rem; line-height: 1.6; max-width: 28rem; margin: 0; animation: login-subir 700ms 520ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .login-puntos { list-style: none; margin: 2.25rem 0 0; padding: 0; display: grid; gap: 0.25rem; max-width: 28rem; }
 .login-puntos li { display: flex; align-items: center; gap: 0.875rem; padding: 0.625rem 0; color: #183a57; font-weight: 500; border-top: 1px solid rgba(11, 42, 69, 0.1); animation: login-subir 600ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .login-puntos li:nth-child(1) { animation-delay: 680ms; }
@@ -195,7 +207,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   /* Bañado azul suave arriba: el título de cada pantalla no queda sobre un gris plano. */
   background: radial-gradient(70rem 22rem at 20% -6rem, rgba(79, 143, 192, 0.16), transparent 70%), var(--fondo);
 }
-.topbar { position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; gap: 1rem; height: 3.75rem; padding: 0 2rem; background: rgba(255,255,255,.85); backdrop-filter: saturate(160%) blur(0.5rem); border-bottom: 1px solid var(--borde); }
+.topbar { position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; gap: 1rem; height: var(--alto-topbar); padding: 0 2rem; background: rgba(255,255,255,.85); backdrop-filter: saturate(160%) blur(0.5rem); border-bottom: 1px solid var(--borde); }
 .migas { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8125rem; color: var(--texto-3); }
 .migas strong { color: var(--texto); font-weight: 600; }
 .topbar-acciones { display: flex; align-items: center; gap: 0.75rem; }
@@ -222,6 +234,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .cabecera-tarjeta { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
 .barra-estado { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1.25rem; padding: 0.75rem 0.875rem; background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio-tarjeta); box-shadow: var(--sombra-xs); }
 .barra-estado .progreso { margin-left: auto; min-width: 11.25rem; }
+.barra-estado-vencimiento { display: inline-flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .progreso { display: flex; align-items: center; gap: 0.625rem; font-size: 0.75rem; font-weight: 600; color: var(--texto-2); font-variant-numeric: tabular-nums; }
 .progreso-barra { flex: 1; height: 0.375rem; border-radius: 999px; background: var(--neutro); overflow: hidden; }
 .progreso-barra > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--azul-claro), var(--azul-accion)); }
@@ -260,6 +273,8 @@ label { display: block; margin-bottom: 0.375rem; font-size: 0.8125rem; font-weig
 .error-campo { display: block; margin-top: 0.375rem; font-size: 0.75rem; font-weight: 500; color: var(--peligro); }
 .ayuda { display: block; margin: -2px 0 0.5rem; font-size: 0.75rem; color: var(--texto-3); }
 .marca-requerido { font-weight: 500; font-size: 0.6875rem; color: var(--texto-3); margin-left: 0.25rem; }
+/* Nota en vivo bajo un campo condicional del RAT (p. ej. por qué la EIPD es obligatoria). */
+.nota-condicional { margin: 0.5rem 0 0; font-weight: 400; }
 .obligatorio { color: var(--peligro); }
 .casilla { display: flex; gap: 0.625rem; align-items: center; font-weight: 500; }
 .casilla input { width: 1rem; }
@@ -309,6 +324,92 @@ label { display: block; margin-bottom: 0.375rem; font-size: 0.8125rem; font-weig
 .navegacion { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin: 0.25rem 0 1.25rem; }
 .navegacion .derecha { display: flex; gap: 0.625rem; margin-left: auto; }
 
+/* Formulario RAT por pasos. Al cambiar de paso, la ventana deja los botones de sección justo bajo la barra superior. */
+.pasos { scroll-margin-top: calc(var(--alto-topbar) + 0.75rem); }
+.paso-num { position: relative; }
+/* Sello verde sobre el número: la sección tiene todos sus obligatorios (el texto para lector va en .sr-only). */
+.paso-check { position: absolute; right: -0.3125rem; bottom: -0.3125rem; width: 0.875rem; height: 0.875rem; flex: none; }
+.paso-check circle { fill: var(--exito-fg); stroke: var(--superficie); stroke-width: 3; }
+.paso-check path { stroke: #fff; stroke-width: 3.5; }
+/* Línea de avance al pie de cada botón: gris vacía, verde en proporción a lo completo. */
+.paso-linea { position: absolute; left: 0.75rem; right: 0.75rem; bottom: 0.1875rem; height: 2px; border-radius: 999px; background: var(--borde); overflow: hidden; }
+.paso-linea > span { display: block; height: 100%; background: #3c9a5b; transition: width 400ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+.paso-completo .paso-linea > span { background: var(--exito-fg); }
+
+.tarjeta-paso { --relleno-paso: 1.75rem; padding-bottom: 0; }
+.cabecera-paso h2 { border-radius: 0.25rem; scroll-margin-top: calc(var(--alto-topbar) + 1rem); }
+.cabecera-paso h2:focus:not(:focus-visible) { box-shadow: none; }
+.paso-marco { position: relative; }
+.paso-cuerpo { padding-bottom: 0.25rem; }
+.paso-cuerpo:focus-visible { box-shadow: inset 0 0 0 0.1875rem rgba(26, 85, 128, 0.22); border-radius: 0.5rem; }
+/* Globo de ayuda hacia arriba cuando abajo no cabe (data-arriba, desde el formulario). */
+.info-campo[data-arriba] .info-campo-globo { top: auto; bottom: calc(100% + 0.625rem); transform: translateY(0.25rem) scale(0.98); transform-origin: bottom right; }
+.info-campo[data-arriba]:hover .info-campo-globo, .info-campo[data-arriba]:focus-within .info-campo-globo { transform: none; }
+.info-campo[data-arriba] .info-campo-globo::before { top: auto; bottom: -0.3125rem; }
+.info-campo[data-arriba] .info-campo-globo::after { top: auto; bottom: -0.75rem; }
+
+/* Barra de completitud del paso, al pie de la tarjeta (fuera del área con scroll). Pegada al pie de la ventana mientras
+   la tarjeta está a la vista: se ve aunque la página aún no haya subido hasta los botones de sección. */
+.paso-avance { position: sticky; bottom: 0; z-index: 1; display: grid; grid-template-columns: minmax(0, auto) minmax(8rem, 1fr); align-items: center; gap: 0.5rem 1.5rem; margin: 0 calc(-1 * var(--relleno-paso)); padding: 0.875rem var(--relleno-paso); border-top: 1px solid var(--borde); border-radius: 0 0 var(--radio-tarjeta) var(--radio-tarjeta); background: var(--fondo-zona); transition: background var(--transicion); }
+.paso-avance-texto { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin: 0; font-size: 0.8125rem; color: var(--texto-2); font-variant-numeric: tabular-nums; }
+.paso-avance-texto strong { color: var(--texto); font-weight: 600; }
+.paso-avance-texto .icono { width: 1rem; height: 1rem; flex-basis: 1rem; }
+.paso-avance-opcionales { font-size: 0.75rem; color: var(--texto-3); }
+.paso-avance-pendientes { font-size: 0.75rem; font-weight: 500; color: var(--adv-fg); }
+.paso-avance-barra { height: 0.5rem; border-radius: 999px; background: #e4ebf1; overflow: hidden; }
+.paso-avance-barra > span { display: block; height: 100%; min-width: 0; border-radius: inherit; background: linear-gradient(90deg, #4aa86a, var(--exito-fg)); transition: width 450ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+.paso-avance-completo { background: #f0f8f2; }
+.paso-avance-completo .paso-avance-texto strong, .paso-avance-completo .paso-avance-texto .icono { color: var(--exito-fg); }
+.paso-avance-completo .paso-avance-barra { background: #cfe8d7; }
+
+/* Pantallas anchas y con alto suficiente: el área de campos tiene scroll propio y la tarjeta cabe en la ventana junto con
+   los botones de sección (--alto-pasos, medido en el cliente) y la navegación. Alto = ventana − barra superior (--alto-topbar) −
+   aire sobre los pasos (0,75rem) − pasos − su margen (1,25rem) − margen de la tarjeta y navegación (≈4,25rem).
+   Empieza sobre 900px: más angosto, los botones de sección se apilan en una columna y no dejarían alto para los campos.
+   La misma media query está en formulario-rat.tsx (MEDIA_SCROLL_INTERNO): cambiar ambas a la vez. */
+@media (min-width: 56.3125rem) and (min-height: 34rem) {
+  .tarjeta-paso {
+    display: flex; flex-direction: column; margin-bottom: 0.75rem; min-height: 22rem;
+    max-height: calc(100vh - var(--alto-topbar) - 0.75rem - var(--alto-pasos, 4.25rem) - 1.25rem - 4.25rem);
+    max-height: calc(100dvh - var(--alto-topbar) - 0.75rem - var(--alto-pasos, 4.25rem) - 1.25rem - 4.25rem);
+  }
+  .cabecera-paso { flex: none; }
+  .paso-marco { flex: 1 1 auto; min-height: 10rem; display: flex; flex-direction: column; margin: 0 calc(-1 * var(--relleno-paso)); }
+  .paso-cuerpo {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--relleno-paso) 0.5rem;
+    /* El foco en un campo cerca del borde no queda bajo la sombra. */
+    scroll-padding-block: 2.75rem 3rem;
+    scrollbar-width: thin; scrollbar-color: #9fd6f2 transparent;
+    /* Desvanecido arriba / abajo cuando queda contenido por desplazar (data-mas-arriba / data-mas-abajo, desde el cliente). */
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--desvanecer-arriba, 0px), #000 calc(100% - var(--desvanecer-abajo, 0px)), transparent);
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--desvanecer-arriba, 0px), #000 calc(100% - var(--desvanecer-abajo, 0px)), transparent);
+    transition: --desvanecer-arriba 200ms ease, --desvanecer-abajo 200ms ease;
+  }
+  .paso-cuerpo::-webkit-scrollbar { width: 0.5rem; }
+  .paso-cuerpo::-webkit-scrollbar-track { background: transparent; }
+  .paso-cuerpo::-webkit-scrollbar-thumb { background: #9fd6f2; border-radius: 999px; border: 2px solid var(--superficie); }
+  .paso-cuerpo::-webkit-scrollbar-thumb:hover { background: var(--marca-celeste); }
+  .paso-marco[data-mas-arriba] > .paso-cuerpo { --desvanecer-arriba: 2rem; }
+  .paso-marco[data-mas-abajo] > .paso-cuerpo { --desvanecer-abajo: 2.5rem; }
+}
+@property --desvanecer-arriba { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --desvanecer-abajo { syntax: "<length>"; inherits: false; initial-value: 0px; }
+/* Sin scroll interno (teléfono o ventana baja) la página fluye normal: la sombra marca la barra pegada al pie. */
+@media not all and (min-width: 56.3125rem) and (min-height: 34rem) {
+  .paso-avance { box-shadow: 0 -0.25rem 0.75rem -0.5rem rgba(15, 42, 69, 0.18); }
+  /* Mientras se escribe en un campo, la barra vuelve a su lugar: pegada al pie taparía el campo o su error (y con el
+     teclado de iOS el pie de la ventana se mueve). El foco deja aire bajo el campo por si la barra sigue pegada. */
+  .paso-marco:focus-within ~ .paso-avance { position: relative; box-shadow: none; }
+  html:has(.tarjeta-paso) { scroll-padding-bottom: 5rem; }
+}
+@media (max-width: 900px) { .tarjeta-paso { --relleno-paso: 1.25rem; } }
+@media (max-width: 40rem) {
+  .paso-avance { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .paso-linea > span, .paso-avance-barra > span, .paso-cuerpo { transition: none; }
+}
+
 /* Base de licitud */
 .bloque-licitud { margin-top: 0.5rem; padding: 1.25rem; border: 1px solid var(--borde); border-radius: var(--radio-tarjeta); background: var(--fondo-zona); }
 .bloque-licitud h3 { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9375rem; margin: 0 0 0.625rem; }
@@ -340,10 +441,22 @@ label { display: block; margin-bottom: 0.375rem; font-size: 0.8125rem; font-weig
 /* Tabla */
 .tabla-scroll { overflow-x: auto; }
 .tabla { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
-.tabla th { padding: 0.625rem 1.5rem; text-align: left; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--texto-2); background: var(--fondo-zona); border-top: 1px solid var(--borde); border-bottom: 1px solid var(--borde); }
+/* Diseño común de todas las tablas: encabezado celeste claro (paleta DataLexIA), filas alternadas y fila en alerta teñida. */
+/* Rótulo en versalitas: encabezados de tabla y de la rejilla de cambios, y etiquetas de los datos del detalle de auditoría. */
+.tabla th, .cambios-fila.cambios-encabezado, .cambios-texto dt, .detalle-operacion-id, .detalle-operacion-datos dt, .detalle-operacion-cambios h3 {
+  font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--azul-rotulo);
+}
+.tabla th { padding: 0.625rem 1.5rem; text-align: left; font-size: 0.6875rem; background: var(--celeste-50); border-top: 1px solid var(--celeste-borde); border-bottom: 1px solid var(--celeste-borde); }
 .tabla td { padding: 0.875rem 1.5rem; border-bottom: 1px solid var(--borde); vertical-align: middle; }
 .tabla tbody tr { transition: background var(--transicion); }
-.tabla tbody tr:hover { background: var(--azul-50); }
+/* Cebra sin contar las franjas de detalle (Auditoría): cada franja lleva el tono de su fila, también si está en alerta.
+   :where() deja la especificidad de siempre, para que la fila en alerta gane a la cebra. */
+.tabla tbody tr:nth-child(even of :where(:not(.fila-detalle))),
+.tabla tbody tr:nth-child(even of :where(:not(.fila-detalle))) + tr.fila-detalle { background: var(--cebra); }
+.tabla tbody tr:not(.fila-detalle):hover { background: #edf7fd; }
+.tabla tbody tr.fila-alerta, .tabla tbody tr.fila-alerta + tr.fila-detalle { background: #fff6f7; }
+.tabla tbody tr.fila-alerta:hover { background: #ffeef1; }
+.tabla th a { color: inherit; }
 .tabla tbody tr:last-child td { border-bottom: 0; }
 .tabla a { font-weight: 600; text-decoration: none; }
 .tabla a:hover { text-decoration: underline; }
@@ -501,7 +614,7 @@ a.alerta-titulo:hover { color: var(--azul-accion); text-decoration: underline; }
 .aviso-pendiente:empty { display: none; }
 .filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0 1.5rem 1rem; }
 .filtros select { width: auto; min-width: 9.375rem; padding-top: 0.4375rem; padding-bottom: 0.4375rem; font-size: 0.8125rem; }
-.campo-buscar { position: relative; flex: 1 1 13.75rem; max-width: 20rem; margin: 0; font-weight: 400; }
+.campo-buscar { position: relative; flex: 1 1 1var(--alto-topbar); max-width: 20rem; margin: 0; font-weight: 400; }
 .campo-buscar .icono { position: absolute; left: 0.6875rem; top: 50%; transform: translateY(-50%); width: 1rem; height: 1rem; color: var(--texto-3); pointer-events: none; }
 .campo-buscar input { padding: 0.4375rem 0.75rem 0.4375rem 2.125rem; font-size: 0.8125rem; }
 .filtros-acciones { margin-left: auto; display: flex; gap: 0.5rem; }
@@ -617,11 +730,114 @@ button.matriz-celda:hover { box-shadow: 0 0 0 2px var(--superficie), 0 0 0 0.25r
 .gestion-tomada { color: var(--info-fg); font-weight: 600; }
 .accion-log { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .accion-log strong { font-weight: 600; color: var(--texto); }
-.accion-detalle { font-size: 0.75rem; color: var(--texto-2); overflow-wrap: anywhere; }
+/* Detalle acotado a dos líneas (p. ej. la lista de campos de un RAT editado); el texto completo va en el title. */
+.accion-detalle {
+  font-size: 0.75rem; color: var(--texto-2); overflow-wrap: anywhere; max-width: 48rem;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
 .accion-log code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 0.6875rem; color: var(--texto-2); }
 
 /* Las tablas se ajustan al ancho de su tarjeta (no al de la ventana): con menú lateral o sin él. */
-.tarjeta-tabla { container: tabla / inline-size; }
+.tarjeta-tabla, .vista-auditoria { container: tabla / inline-size; }
+
+/* ---- Cabecera de sección ----
+   La misma en todas las secciones del menú: banda celeste con ondas que fluyen y se apartan bajo el cursor
+   (ondas-fondo.tsx), el icono de la sección en el azul del isotipo, título, descripción y acciones o cifras. */
+.cabecera-seccion {
+  position: relative; isolation: isolate; overflow: hidden;
+  display: flex; align-items: center; justify-content: space-between; gap: 1.25rem 2.5rem; flex-wrap: wrap;
+  min-height: 10rem; margin-bottom: 1.5rem; padding: 1.625rem 2rem;
+  background: linear-gradient(115deg, #f6fbff 0%, #e8f5fd 50%, #d6eefb 100%);
+  border: 1px solid var(--celeste-borde); border-radius: var(--radio-tarjeta); box-shadow: var(--sombra);
+  animation: entrada-contenido 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.cabecera-ondas { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; pointer-events: none; animation: login-aparecer 1200ms 150ms ease-out both; }
+.cabecera-seccion-texto { display: flex; align-items: center; gap: 1.125rem; min-width: 0; flex: 1 1 24rem; }
+.cabecera-seccion-icono {
+  display: grid; place-items: center; flex: 0 0 3.25rem; width: 3.25rem; height: 3.25rem; border-radius: 0.875rem;
+  background: linear-gradient(140deg, var(--marca-azul), #1a8fe0); color: #fff;
+  box-shadow: 0 0.375rem 1rem -0.25rem rgba(6, 55, 194, 0.45);
+}
+.cabecera-seccion-icono .icono { width: 1.5rem; height: 1.5rem; flex-basis: 1.5rem; }
+.cabecera-seccion h1 { display: flex; align-items: center; flex-wrap: wrap; gap: 0.25rem 0.75rem; font-size: 1.75rem; letter-spacing: -0.025em; color: var(--azul-900); }
+.cabecera-seccion p { margin-top: 0.25rem; font-size: 0.875rem; color: var(--texto-banda); max-width: 62ch; }
+.cabecera-seccion-acciones { display: flex; gap: 0.625rem; flex-wrap: wrap; }
+
+.cabecera-seccion-cifras { display: flex; gap: 0.75rem; flex-wrap: wrap; margin: 0; }
+.cabecera-seccion-cifras > div {
+  min-width: 7.5rem; padding: 0.75rem 1rem; border-radius: 0.75rem;
+  background: rgba(255, 255, 255, 0.8); border: 1px solid rgba(18, 181, 245, 0.25);
+}
+.cabecera-seccion-cifras dt { font-size: 0.75rem; font-weight: 600; color: var(--texto-banda); }
+.cabecera-seccion-cifras dd { margin: 0.125rem 0 0; font-size: 1.625rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; color: var(--marca-azul); font-variant-numeric: tabular-nums; }
+.cabecera-seccion-cifras .con-alerta dd { color: var(--peligro); }
+@media (max-width: 40rem) {
+  .cabecera-seccion { padding: 1.25rem; }
+  .cabecera-seccion-icono { flex-basis: 2.75rem; width: 2.75rem; height: 2.75rem; }
+  .cabecera-seccion-cifras { width: 100%; }
+  .cabecera-seccion-cifras > div { flex: 1 1 0; min-width: 0; }
+}
+
+/* ---- Auditoría ----
+   Cabecera común de sección con las cifras del registro. Debajo, una tarjeta a todo
+   el ancho con filtros y la tabla común (encabezado fijo aquí) con el módulo como etiqueta.
+   La tarjeta no recorta (overflow visible): si lo hiciera, el encabezado fijo se pegaría a ella y no a la ventana. */
+.contenido:has(.vista-auditoria) { max-width: none; }
+
+
+/* Tarjeta de la tabla (.tarjeta): como las demás del panel, sin relleno (la tabla va a sangre). */
+.tarjeta.vista-auditoria { padding: 0; }
+.vista-auditoria .cabecera-tarjeta { padding: 1.25rem 1.5rem 1rem; margin: 0; }
+.vista-auditoria .barra-filtros > div { flex: 1 1 8rem; }
+.vista-auditoria .barra-filtros > div:has(#orden) { flex: 0 1 17rem; margin-right: auto; }
+.vista-auditoria .tabla-scroll { overflow: visible; }
+
+.vista-auditoria .tabla { width: 100%; border-collapse: separate; border-spacing: 0; }
+.vista-auditoria .tabla thead th { position: sticky; top: var(--alto-topbar); z-index: 2; }
+.vista-auditoria .tabla td.numero, .vista-auditoria .tabla td[data-label="Usuario"] { white-space: nowrap; }
+.vista-auditoria .tabla td.celda-principal { width: 100%; }
+.fecha-log { color: var(--texto); font-variant-numeric: tabular-nums; }
+
+/* Módulo: etiqueta de color (paleta DataLexIA) con el ID de la ficha debajo. */
+.modulo-etiqueta {
+  display: inline-flex; align-items: center; padding: 0.1875rem 0.625rem; border-radius: 999px;
+  font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap;
+  background: var(--neutro-bg-badge); color: var(--neutro-fg-badge);
+}
+.modulo-etiqueta.rat { background: rgba(6, 55, 194, 0.1); color: var(--marca-azul); }
+.modulo-etiqueta.arco { background: rgba(18, 181, 245, 0.18); color: #075e88; }
+.modulo-etiqueta.cuentas { background: #e6edf4; color: #34506a; }
+.modulo-etiqueta.incidentes { background: var(--alerta-bg); color: var(--alerta-fg); }
+.modulo-etiqueta.riesgos { background: var(--adv-bg); color: var(--adv-fg); }
+
+.dato-doble { display: flex; flex-direction: column; align-items: flex-start; gap: 0.3125rem; }
+.dato-doble .id { font-size: 0.75rem; color: var(--texto-2); }
+.id-enlace {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 0.75rem; font-weight: 600; color: var(--marca-azul); white-space: nowrap;
+  text-decoration: underline; text-decoration-color: rgba(6, 55, 194, 0.3); text-underline-offset: 0.2em;
+  transition: color var(--transicion), text-decoration-color var(--transicion);
+}
+.id-enlace:hover { color: #04288f; text-decoration-color: currentColor; }
+
+/* Resultado: el éxito en voz baja; fallos y denegaciones, en insignia y con la fila teñida. */
+.resultado-log { display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
+.resultado-log .icono { width: 1rem; height: 1rem; flex-basis: 1rem; }
+.resultado-log.exito { color: var(--exito-fg); font-weight: 500; }
+.resultado-log.fallido, .resultado-log.denegado { padding: 0.1875rem 0.625rem; border-radius: 999px; }
+.resultado-log.fallido { color: var(--peligro-fg); background: var(--peligro-bg); }
+.resultado-log.denegado { color: var(--adv-fg); background: var(--adv-bg); }
+.origen-log { font-size: 0.6875rem; letter-spacing: 0.06em; color: var(--texto-2); }
+
+/* Angosta: ficha compacta (fecha y usuario · acción · módulo y resultado). */
+@container tabla (max-width: 47.5rem) {
+  .vista-auditoria .tabla-apilable tr { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem 1rem; padding: 0.875rem 1.25rem; }
+  .vista-auditoria .tabla-apilable td:first-child { grid-column: 1; margin-bottom: 0; }
+  .vista-auditoria .tabla-apilable td[data-label="Usuario"] { grid-column: 2; align-items: flex-end; text-align: right; }
+  .vista-auditoria .tabla-apilable td[data-label="Usuario"]::before { display: none; }
+}
+@container tabla (max-width: 30rem) {
+  .vista-auditoria .tabla-apilable td:first-child, .vista-auditoria .tabla-apilable td[data-label="Usuario"] { grid-column: 1 / -1; align-items: flex-start; text-align: left; }
+}
 @container tabla (max-width: 75rem) {
   .tabla th, .tabla td { padding-left: 0.875rem; padding-right: 0.875rem; }
   .tabla th:first-child, .tabla td:first-child { padding-left: 1.5rem; }
@@ -650,6 +866,7 @@ button.matriz-celda:hover { box-shadow: 0 0 0 2px var(--superficie), 0 0 0 0.25r
   .tabla-ordenable thead tr { display: flex; flex-wrap: wrap; gap: 0.375rem 0.875rem; padding: 0.625rem 1.25rem; border-top: 1px solid var(--borde); background: var(--fondo-zona); }
   .tabla-ordenable thead tr::before { content: "Ordenar por"; font-size: 0.75rem; color: var(--texto-2); }
   .tabla-ordenable thead th { padding: 0; border: 0; background: none; text-transform: none; letter-spacing: 0; font-size: 0.75rem; }
+  .tabla-ordenable thead th a { color: var(--azul-accion); }
   .tabla-ordenable thead th.sin-orden { display: none; }
   .tabla-ordenable thead th[aria-sort="ascending"] a::after { content: " ↑"; }
   .tabla-ordenable thead th[aria-sort="descending"] a::after { content: " ↓"; }
@@ -755,3 +972,143 @@ button.matriz-celda:hover { box-shadow: 0 0 0 2px var(--superficie), 0 0 0 0.25r
 .barra-nivel > span { display: block; height: 100%; border-radius: 0.25rem; }
 .seg-sin { background: repeating-linear-gradient(135deg, #8494a4 0 0.1875rem, #d3dbe3 0.1875rem 0.375rem); }
 .tabla-incidentes .celda-pila { white-space: nowrap; }
+
+/* ---- Cambios de auditoría (antes / después) ----
+   "Ver cambios" es un <details> nativo en el historial del RAT; en Auditoría los cambios van en la franja de detalle. La rejilla
+   Campo | Antes | Después usa los colores de la tabla (encabezado celeste, cebra) y se apila cuando es angosta. */
+.ver-cambios { width: 100%; margin-top: 0.5rem; }
+.ver-cambios > summary {
+  display: inline-flex; align-items: center; gap: 0.375rem; min-height: 1.75rem; padding: 0.1875rem 0.75rem 0.1875rem 0.625rem;
+  border: 1px solid rgba(18, 181, 245, 0.35); border-radius: 999px; background: rgba(18, 181, 245, 0.1);
+  font-size: 0.75rem; font-weight: 600; color: var(--marca-azul); cursor: pointer; list-style: none; user-select: none;
+  transition: background var(--transicion), border-color var(--transicion);
+}
+.ver-cambios > summary::-webkit-details-marker { display: none; }
+.ver-cambios > summary::before {
+  content: ""; width: 0.375rem; height: 0.375rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg); transition: transform var(--transicion);
+}
+.ver-cambios[open] > summary::before { transform: rotate(45deg) translate(-0.0625rem, -0.0625rem); }
+.ver-cambios > summary:hover { background: rgba(18, 181, 245, 0.18); border-color: rgba(18, 181, 245, 0.55); }
+.ver-cambios > summary:focus-visible { outline: none; box-shadow: var(--anillo); }
+
+.detalle-cambios { container: cambios / inline-size; margin-top: 0.5rem; }
+.vista-auditoria .detalle-cambios, .historial-rat .detalle-cambios { max-width: 48rem; }
+.cambios-tabla { position: relative; border: 1px solid var(--celeste-borde); border-radius: 0.5rem; overflow: hidden; background: var(--superficie); font-size: 0.75rem; line-height: 1.45; }
+.cambios-fila {
+  display: grid; grid-template-columns: minmax(7rem, 0.8fr) minmax(0, 1fr) minmax(0, 1fr); gap: 0.75rem;
+  padding: 0.5rem 0.75rem; border-top: 1px solid var(--borde); align-items: start;
+}
+.cambios-fila:nth-child(odd) { background: var(--cebra); }
+.cambios-fila.cambios-encabezado {
+  padding-top: 0.375rem; padding-bottom: 0.375rem; border-top: 0; background: var(--celeste-50); font-size: 0.625rem;
+}
+.cambios-fila.cambios-encabezado + .cambios-fila { border-top-color: var(--celeste-borde); }
+.cambio-campo { font-weight: 600; color: var(--texto); overflow-wrap: anywhere; }
+.cambio-antes, .cambio-despues {
+  padding: 0.0625rem 0.3125rem; border-radius: 0.25rem; overflow-wrap: anywhere; white-space: pre-line;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+.cambio-antes { background: var(--peligro-bg); color: #7d2333; text-decoration: line-through; text-decoration-color: rgba(163, 33, 53, 0.4); }
+.cambio-despues { background: var(--exito-bg); color: var(--exito-fg); }
+.cambio-vacio { color: var(--texto-3); }
+.cambio-nota { margin: 0.5rem 0 0; font-size: 0.75rem; color: var(--texto-2); overflow-wrap: anywhere; white-space: pre-line; }
+.cambio-nota strong { color: var(--texto); font-weight: 600; }
+.cambios-texto { display: grid; gap: 0.375rem; margin: 0; padding: 0.625rem 0.75rem; border: 1px solid var(--celeste-borde); border-radius: 0.5rem; background: var(--cebra); font-size: 0.75rem; }
+.cambios-texto > div { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: 0.5rem; align-items: start; }
+.cambios-texto dt { font-size: 0.625rem; padding-top: 0.125rem; }
+.cambios-texto dd { margin: 0; min-width: 0; }
+.cambios-texto .cambio-antes { text-decoration: none; }
+/* Angosta (ficha apilada, celular): cada campo es un bloque con su antes y después rotulados. */
+@container cambios (max-width: 28rem) {
+  .cambios-fila { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
+  /* Encabezados ocultos solo a la vista (como .sr-only): el lector de pantalla sigue anunciando Antes / Después. */
+  .cambios-fila.cambios-encabezado { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  .cambios-fila:nth-child(2) { border-top: 0; }
+  .cambios-fila > [data-label] { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: 0.5rem; align-items: start; }
+  .cambios-fila > [data-label]::before { content: attr(data-label) / ""; padding-top: 0.125rem; font-size: 0.625rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--texto-2); }
+  .cambios-fila > [data-label] > span { justify-self: start; }
+}
+
+/* ---- Historial de cambios del RAT ----
+   Línea de tiempo: punto celeste por operación unido por una guía; las operaciones fallidas o denegadas, en rojo. */
+.linea-tiempo { list-style: none; margin: 0; padding: 0; }
+.linea-tiempo > li { position: relative; padding: 0 0 1.25rem 1.75rem; min-width: 0; }
+.linea-tiempo > li:last-child { padding-bottom: 0; }
+.linea-tiempo > li::before {
+  content: ""; position: absolute; left: 0.1875rem; top: 0.3125rem; width: 0.625rem; height: 0.625rem; border-radius: 50%;
+  background: var(--marca-celeste); box-shadow: 0 0 0 0.1875rem var(--celeste-50);
+}
+.linea-tiempo > li::after { content: ""; position: absolute; left: 0.4375rem; top: 1.25rem; bottom: 0.125rem; width: 2px; border-radius: 1px; background: var(--celeste-borde); }
+.linea-tiempo > li:last-child::after { display: none; }
+.linea-tiempo > li.con-alerta::before { background: var(--peligro); box-shadow: 0 0 0 0.1875rem var(--peligro-bg); }
+.linea-tiempo-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.125rem 0.75rem; margin-bottom: 0.1875rem; font-size: 0.75rem; color: var(--texto-2); }
+.linea-tiempo-meta .fecha-log { font-weight: 600; }
+.linea-tiempo-meta .resultado-log { font-size: 0.6875rem; padding: 0.0625rem 0.5rem; }
+/* ---- Detalle de Auditoría: la fila se expande hacia abajo ----
+   Bajo cada fila hay una franja a todo el ancho de la tabla (fila-auditoria.tsx). Se abre con una transición de
+   altura (grid-template-rows 0fr → 1fr) y el contenido entra deslizándose. La flecha gira y se pinta de azul. */
+.vista-auditoria .tabla tbody tr.fila-expandible { cursor: pointer; }
+.vista-auditoria .tabla td.celda-expandir { width: 1%; padding-left: 0; text-align: right; }
+.btn-expandir {
+  display: inline-grid; place-items: center; width: 1.875rem; height: 1.875rem; border-radius: 999px;
+  border: 1px solid var(--celeste-borde); background: var(--superficie); color: var(--marca-azul); cursor: pointer;
+  transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+}
+.btn-expandir .icono { width: 0.875rem; height: 0.875rem; flex-basis: 0.875rem; transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1); }
+.fila-expandible:hover .btn-expandir { border-color: rgba(18, 181, 245, 0.6); background: var(--celeste-50); }
+.btn-expandir:focus-visible { outline: none; box-shadow: var(--anillo); }
+.fila-expandible.abierta .btn-expandir { background: var(--marca-azul); border-color: var(--marca-azul); color: #fff; box-shadow: 0 0.25rem 0.75rem -0.25rem rgba(6, 55, 194, 0.5); }
+.fila-expandible.abierta .btn-expandir .icono { transform: rotate(90deg); }
+.vista-auditoria .tabla tbody tr.fila-expandible.abierta > td { border-bottom-color: transparent; }
+
+
+.vista-auditoria .tabla tbody tr.fila-detalle > td { padding: 0 1.5rem; border-bottom: 0; }
+.vista-auditoria .tabla tbody tr.fila-detalle.abierta > td { border-bottom: 1px solid var(--borde); }
+.fila-detalle-marco { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 360ms cubic-bezier(0.16, 1, 0.3, 1); }
+.fila-detalle.abierta .fila-detalle-marco { grid-template-rows: 1fr; }
+.fila-detalle-contenido { min-height: 0; overflow: hidden; opacity: 0; transform: translateY(-0.5rem); transition: opacity 220ms ease, transform 360ms cubic-bezier(0.16, 1, 0.3, 1); }
+.fila-detalle.abierta .fila-detalle-contenido { opacity: 1; transform: none; transition-delay: 60ms; }
+
+.detalle-operacion {
+  margin: 0.125rem 0 0.875rem; overflow: hidden; font-size: 0.75rem;
+  background: var(--superficie); border: 1px solid var(--celeste-borde); border-radius: 0.625rem;
+  box-shadow: 0 0.5rem 1.25rem -0.875rem rgba(11, 42, 69, 0.26);
+}
+.detalle-operacion-cabecera {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem 1.5rem; flex-wrap: wrap;
+  padding: 0.75rem 1rem; background: linear-gradient(115deg, #f6fbff 0%, #e6f4fd 100%); border-bottom: 1px solid var(--celeste-borde);
+}
+.detalle-operacion-titular { min-width: 0; flex: 1 1 30rem; }
+.detalle-operacion-accion { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; font-size: 0.875rem; font-weight: 700; letter-spacing: -0.01em; color: var(--azul-900); }
+.detalle-operacion-texto { margin-top: 0.3125rem; max-width: 110ch; line-height: 1.5; font-size: 0.75rem; color: var(--texto-banda); overflow-wrap: anywhere; white-space: pre-line; }
+.detalle-operacion-id { display: flex; flex-direction: column; align-items: flex-end; gap: 0.1875rem; font-size: 0.5625rem; }
+.detalle-operacion-id code { padding: 0.1875rem 0.4375rem; border: 1px solid var(--celeste-borde); border-radius: 0.375rem; background: rgba(255, 255, 255, 0.85); font-size: 0.625rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--texto-2); }
+
+.detalle-operacion-datos { display: flex; flex-wrap: wrap; margin: 0; }
+.detalle-operacion-datos > div { flex: 1 1 auto; padding: 0.5625rem 1rem; border-right: 1px solid var(--celeste-linea); min-width: 0; }
+.detalle-operacion-datos > div:last-child { border-right: 0; }
+.detalle-operacion-datos dt { font-size: 0.5625rem; }
+.detalle-operacion-datos dd { display: flex; flex-direction: column; align-items: flex-start; gap: 0.125rem; margin: 0.25rem 0 0; font-size: 0.8125rem; color: var(--texto); overflow-wrap: break-word; }
+.detalle-operacion-datos dd code { font-size: 0.625rem; color: var(--texto-2); }
+.detalle-operacion-datos dd .detalle-operacion-codigo { font-size: 0.75rem; color: var(--texto); }
+
+.detalle-operacion-cambios { padding: 0.75rem 1rem 0.875rem; border-top: 1px solid var(--celeste-linea); background: #fbfdff; }
+.detalle-operacion-cambios h3 { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; font-size: 0.625rem; }
+.detalle-operacion-cambios h3 span { padding: 0.125rem 0.5rem; border-radius: 999px; background: rgba(18, 181, 245, 0.16); color: #075e88; font-size: 0.6875rem; letter-spacing: 0; text-transform: none; }
+.detalle-operacion-sin { display: flex; align-items: center; gap: 0.5rem; color: var(--texto-2); }
+.detalle-operacion-sin .icono { color: #1a8fe0; }
+.detalle-operacion .detalle-cambios { margin-top: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fila-detalle-marco, .fila-detalle-contenido, .btn-expandir .icono { transition: none; }
+}
+/* Angosta: la franja ocupa el ancho de la ficha y los datos se apilan de a dos. */
+@container tabla (max-width: 47.5rem) {
+  .vista-auditoria .tabla-apilable tr.fila-detalle { display: block; padding: 0; border-top: 0; }
+  .vista-auditoria .tabla-apilable tr.fila-detalle > td { display: block; padding: 0 1rem; }
+  .vista-auditoria .tabla-apilable tr.fila-expandible.abierta { border-bottom: 0; }
+  .detalle-operacion-id { align-items: flex-start; }
+  .detalle-operacion-datos > div { flex-basis: 45%; border-right: 0; border-bottom: 1px solid var(--celeste-linea); padding: 0.75rem 1rem; }
+  .detalle-operacion-cabecera, .detalle-operacion-cambios { padding-left: 1rem; padding-right: 1rem; }
+}

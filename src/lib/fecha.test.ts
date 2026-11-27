@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { esFechaIso, finDiaSantiago, inicioDiaSantiago } from "./fecha";
+import { claveDiaSantiago, diaSantiagoUtc, esFechaIso, finDiaSantiago, inicioDiaSantiago } from "./fecha";
 
 describe("esFechaIso", () => {
   it("acepta fechas existentes YYYY-MM-DD", () => {
@@ -46,5 +46,31 @@ describe("inicioDiaSantiago / finDiaSantiago", () => {
     expect(inicioDiaSantiago("2026-02-31")).toBeNull();
     expect(finDiaSantiago("2026-02-31")).toBeNull();
     expect(inicioDiaSantiago("no-es-fecha")).toBeNull();
+  });
+});
+
+describe("diaSantiagoUtc / claveDiaSantiago (hoy como día de calendario de Santiago)", () => {
+  const dia = (s: string) => new Date(`${s}T00:00:00Z`);
+
+  it("verano (UTC-3): a las 21:30 de Santiago el día UTC ya cambió, pero sigue siendo el mismo día", () => {
+    expect(claveDiaSantiago(new Date("2026-11-26T00:30:00Z"))).toBe("2026-11-25"); // 21:30 del 25
+    expect(diaSantiagoUtc(new Date("2026-11-26T00:30:00Z"))).toEqual(dia("2026-11-25"));
+    expect(diaSantiagoUtc(new Date("2026-11-26T03:00:00Z"))).toEqual(dia("2026-11-26")); // 00:00 del 26
+  });
+
+  it("invierno (UTC-4)", () => {
+    expect(diaSantiagoUtc(new Date("2026-07-15T03:30:00Z"))).toEqual(dia("2026-07-14")); // 23:30 del 14
+    expect(diaSantiagoUtc(new Date("2026-07-15T04:00:00Z"))).toEqual(dia("2026-07-15")); // 00:00 del 15
+  });
+
+  it("días de cambio de horario", () => {
+    // Septiembre: a las 00:00 del 6 se adelanta a la 01:00 (UTC-4 → UTC-3).
+    expect(claveDiaSantiago(new Date("2026-09-06T03:30:00Z"))).toBe("2026-09-05");
+    expect(claveDiaSantiago(new Date("2026-09-06T04:30:00Z"))).toBe("2026-09-06");
+    expect(claveDiaSantiago(new Date("2026-09-07T02:59:00Z"))).toBe("2026-09-06");
+    // Abril: a las 24:00 del 4 se atrasa a las 23:00 (UTC-3 → UTC-4): las 23:30 se repiten y siguen siendo el 4.
+    expect(claveDiaSantiago(new Date("2026-04-05T02:30:00Z"))).toBe("2026-04-04");
+    expect(claveDiaSantiago(new Date("2026-04-05T03:30:00Z"))).toBe("2026-04-04");
+    expect(claveDiaSantiago(new Date("2026-04-05T04:00:00Z"))).toBe("2026-04-05");
   });
 });

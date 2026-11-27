@@ -58,3 +58,17 @@ describe("validarAccion", () => {
     expect(validarAccion({ ...ok, responsable: "x".repeat(121) }).errores.responsable).toMatch(/Máximo/);
   });
 });
+
+describe("accionVencida: hoy es el día de Santiago (HU-22, zona horaria)", () => {
+  const termino = (d: string) => new Date(`${d}T00:00:00Z`);
+  it("término hoy a las 22:00 de Santiago (ya es mañana en UTC): no vencida", () => {
+    expect(accionVencida({ fecha_termino: termino("2026-11-25"), estado: "PENDIENTE" }, new Date("2026-11-26T01:00:00Z"))).toBe(false);
+  });
+  it("desde las 00:00 de Santiago del día siguiente: vencida", () => {
+    expect(accionVencida({ fecha_termino: termino("2026-11-25"), estado: "PENDIENTE" }, new Date("2026-11-26T03:00:00Z"))).toBe(true);
+  });
+  it("invierno (UTC-4): a las 23:30 del día de término sigue sin vencer", () => {
+    expect(accionVencida({ fecha_termino: termino("2026-07-14"), estado: "EN_CURSO" }, new Date("2026-07-15T03:30:00Z"))).toBe(false);
+    expect(accionVencida({ fecha_termino: termino("2026-07-14"), estado: "EN_CURSO" }, new Date("2026-07-15T04:00:00Z"))).toBe(true);
+  });
+});

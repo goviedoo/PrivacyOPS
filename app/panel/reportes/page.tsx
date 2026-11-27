@@ -17,6 +17,7 @@ export default async function Reportes() {
   return (
     <>
       <CabeceraVistaPrevia
+        icono="herramienta"
         titulo="Reportes de mitigación"
         descripcion="Reportes PDF de mitigación y de incidentes de alto riesgo, con su historial de entrega."
         acciones={<AccionPendiente clase="btn btn-primario" icono="documento">Generar reporte</AccionPendiente>}

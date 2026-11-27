@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { diaSantiagoUtc } from "../../lib/fecha";
 import { crearRat } from "../rat/service";
 import { obtenerPanelKpis } from "./consultas";
 
@@ -7,7 +8,9 @@ import { obtenerPanelKpis } from "./consultas";
 const db = new PrismaClient();
 const USUARIO = "USR-KPIS";
 const HOY = new Date();
-const enDias = (d: number) => new Date(Date.UTC(HOY.getUTCFullYear(), HOY.getUTCMonth(), HOY.getUTCDate() + d));
+// Días de calendario relativos al día de Santiago de HOY (la regla de vencimiento cuenta días de Santiago).
+const HOY_DIA = diaSantiagoUtc(HOY);
+const enDias = (d: number) => new Date(HOY_DIA.getTime() + d * 24 * 60 * 60 * 1000);
 
 const datosRat = (area: string) => ({
   proceso: "Proceso", actividad_tratamiento: "Actividad KPI", descripcion: "Descripción", area_propietaria: area,

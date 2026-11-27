@@ -8,6 +8,7 @@ import { LONGITUD_SUBTABLA } from "@/modules/rat/longitudes";
 import { CampoFormulario, atributosCampo, useFocoErrores } from "../../_components/campo";
 import { enviarJson, erroresDe } from "../../_components/api-cliente";
 import { fechaCorta } from "../../_components/fecha";
+import { isoDia } from "@/lib/fecha";
 
 // Etiquetas de la prueba que pide cada base (02-modelo-bd.md §2).
 const ETIQUETAS: Record<string, string> = {
@@ -50,7 +51,7 @@ export type PanelLicitud = {
 function inicial(licitud: Record<string, unknown> | null, campo: string): string {
   const v = licitud?.[campo];
   if (v == null) return "";
-  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  if (v instanceof Date) return isoDia(v);
   if (typeof v === "boolean") return v ? "si" : "no";
   return String(v);
 }

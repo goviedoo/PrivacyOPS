@@ -2,11 +2,11 @@
 // Módulo puro: sin Prisma en runtime (solo tipos), para probar el parseo y el where sin base de datos.
 import type { Prisma } from "@prisma/client";
 import { leerPaginacion } from "../../lib/paginacion";
-import { finDiaSantiago, inicioDiaSantiago } from "../../lib/fecha";
+import { claveDiaSantiago, finDiaSantiago, inicioDiaSantiago } from "../../lib/fecha";
 import { leerTexto } from "../../lib/query";
 import { SOLI_TIPO, type SoliTipo } from "./dominios";
 import { ESTADOS_ARCO, ESTADOS_PENDIENTES, ESTADOS_POR_CERRAR, ESTADOS_SIN_PLAZO, type EstadoArco } from "./estados";
-import { diaSantiago, finVentanaPorVencer } from "./plazo";
+import { finVentanaPorVencer } from "./plazo";
 
 export const PLAZOS_FILTRO = ["por_vencer", "vencida"] as const;
 export type PlazoFiltro = (typeof PLAZOS_FILTRO)[number];
@@ -238,8 +238,8 @@ export function aFiltrosBandeja(f: FiltrosArco): FiltrosBandeja {
     estado: f.estado ?? "",
     tipo: f.tipo ?? "",
     plazo: f.plazo ?? "",
-    desde: f.desde ? diaSantiago(f.desde) : "",
-    hasta: f.hasta ? diaSantiago(f.hasta) : "",
+    desde: f.desde ? claveDiaSantiago(f.desde) : "",
+    hasta: f.hasta ? claveDiaSantiago(f.hasta) : "",
     orden: f.orden,
     page: f.page,
   };

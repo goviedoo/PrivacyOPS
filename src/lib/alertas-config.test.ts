@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ALERTA_ARCO_UMBRALES_DEFECTO,
   enVentanaDeAviso,
+  umbralAlcanzado,
   leerUmbrales,
   plazoArcoDias,
   umbralesArco,
@@ -32,5 +33,33 @@ describe("alertas-config", () => {
     expect(enVentanaDeAviso(7, [7, 3, 1])).toBe(true);
     expect(enVentanaDeAviso(8, [7, 3, 1])).toBe(false);
     expect(enVentanaDeAviso(0, [])).toBe(false);
+  });
+});
+
+describe("umbralAlcanzado (HU-20 criterio 2: umbrales escalonados)", () => {
+  it("el menor umbral configurado que sea ≥ días restantes", () => {
+    expect(umbralAlcanzado(12, [60, 30])).toBe(30);
+    expect(umbralAlcanzado(45, [60, 30])).toBe(60);
+    expect(umbralAlcanzado(0, [60, 30])).toBe(30);
+  });
+
+  it("justo en un umbral: ese umbral", () => {
+    expect(umbralAlcanzado(30, [60, 30])).toBe(30);
+    expect(umbralAlcanzado(31, [60, 30])).toBe(60);
+    expect(umbralAlcanzado(60, [60, 30])).toBe(60);
+  });
+
+  it("fuera de la ventana, vencido o sin umbrales: null", () => {
+    expect(umbralAlcanzado(61, [60, 30])).toBeNull();
+    expect(umbralAlcanzado(-1, [60, 30])).toBeNull();
+    expect(umbralAlcanzado(5, [])).toBeNull();
+  });
+
+  it("no depende del orden: lista desordenada del entorno", () => {
+    const umbrales = umbralesRat({ ALERTA_RAT_UMBRALES: "15, 90,45" });
+    expect(umbrales).toEqual([90, 45, 15]);
+    expect(umbralAlcanzado(40, umbrales)).toBe(45);
+    expect(umbralAlcanzado(10, umbrales)).toBe(15);
+    expect(umbralAlcanzado(10, [30, 90, 15, 60])).toBe(15);
   });
 });

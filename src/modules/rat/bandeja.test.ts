@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { filtrarRat, nivelRiesgoDe, ordenarRat, paginarRat, type FilaRat } from "./bandeja";
 import { FILTROS_RAT_DEFECTO, leerFiltrosRat, queryRat, type FiltrosRat } from "./filtros";
+import type { AvisoVencimiento, EstadoVencimiento } from "./vencimiento";
+
+const aviso = (estado: EstadoVencimiento): AvisoVencimiento => ({ estado, dias: null, umbral: null, urgente: false });
 
 const fila = (o: Partial<FilaRat> & Pick<FilaRat, "tratamiento_id">): FilaRat => ({
   actividad_tratamiento: "Gestión de nómina",
@@ -12,16 +15,16 @@ const fila = (o: Partial<FilaRat> & Pick<FilaRat, "tratamiento_id">): FilaRat =>
   completitud: 80,
   fecha_ultima_revision: new Date("2026-01-10T00:00:00Z"),
   created_at: new Date("2026-01-01T00:00:00Z"),
-  vencimiento: "VIGENTE",
   fecha_vencimiento: new Date("2027-01-10T00:00:00Z"),
+  aviso_vencimiento: { estado: "VIGENTE", dias: 100, umbral: null, urgente: false },
   ...o,
 });
 
 const filas: FilaRat[] = [
-  fila({ tratamiento_id: "RAT-003", actividad_tratamiento: "Videovigilancia", area_propietaria_id: "AREA-SEG", area: "Área de Seguridad", finalidad: "Seguridad física", estado_registro: "Borrador", nivel_riesgo: "Alto", vencimiento: "VENCIDO", fecha_vencimiento: new Date("2026-05-01T00:00:00Z"), created_at: new Date("2026-03-01T00:00:00Z") }),
-  fila({ tratamiento_id: "RAT-001", vencimiento: "POR_VENCER", fecha_vencimiento: new Date("2026-12-10T00:00:00Z"), nivel_riesgo: "Medio", created_at: new Date("2026-01-01T00:00:00Z") }),
-  fila({ tratamiento_id: "RAT-002", actividad_tratamiento: "Marketing directo", area_propietaria_id: "AREA-COM", area: "Comercial", finalidad: "Promoción", estado_registro: "En revisión (sin validar)", nivel_riesgo: "Sin evaluar", vencimiento: "SIN_FECHA", fecha_vencimiento: null, fecha_ultima_revision: null, created_at: new Date("2026-02-01T00:00:00Z") }),
-  fila({ tratamiento_id: "RAT-004", actividad_tratamiento: "Cobranza", area_propietaria_id: "AREA-COM", area: "Comercial", estado_registro: "Validado", nivel_riesgo: "Sin evaluar", vencimiento: "VIGENTE", fecha_vencimiento: new Date("2027-06-01T00:00:00Z"), created_at: new Date("2026-04-01T00:00:00Z") }),
+  fila({ tratamiento_id: "RAT-003", actividad_tratamiento: "Videovigilancia", area_propietaria_id: "AREA-SEG", area: "Área de Seguridad", finalidad: "Seguridad física", estado_registro: "Borrador", nivel_riesgo: "Alto", aviso_vencimiento: aviso("VENCIDO"), fecha_vencimiento: new Date("2026-05-01T00:00:00Z"), created_at: new Date("2026-03-01T00:00:00Z") }),
+  fila({ tratamiento_id: "RAT-001", aviso_vencimiento: aviso("POR_VENCER"), fecha_vencimiento: new Date("2026-12-10T00:00:00Z"), nivel_riesgo: "Medio", created_at: new Date("2026-01-01T00:00:00Z") }),
+  fila({ tratamiento_id: "RAT-002", actividad_tratamiento: "Marketing directo", area_propietaria_id: "AREA-COM", area: "Comercial", finalidad: "Promoción", estado_registro: "En revisión (sin validar)", nivel_riesgo: "Sin evaluar", aviso_vencimiento: aviso("SIN_FECHA"), fecha_vencimiento: null, fecha_ultima_revision: null, created_at: new Date("2026-02-01T00:00:00Z") }),
+  fila({ tratamiento_id: "RAT-004", actividad_tratamiento: "Cobranza", area_propietaria_id: "AREA-COM", area: "Comercial", estado_registro: "Validado", nivel_riesgo: "Sin evaluar", aviso_vencimiento: aviso("VIGENTE"), fecha_vencimiento: new Date("2027-06-01T00:00:00Z"), created_at: new Date("2026-04-01T00:00:00Z") }),
 ];
 
 const base: FiltrosRat = { orden: "creado", dir: "asc" };

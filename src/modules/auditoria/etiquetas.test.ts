@@ -23,4 +23,10 @@ describe("describirAccion", () => {
   it("un código desconocido se muestra tal cual", () => {
     expect(describirAccion("OTRA_COSA x y")).toEqual({ codigo: "OTRA_COSA", nombre: "OTRA_COSA x y", detalle: "" });
   });
+  it("EDITAR con etiquetas muestra los nombres de campo legibles y conserva id y estado", () => {
+    const etiquetas = { proceso: "Proceso", area_propietaria_id: "Área propietaria" };
+    expect(describirAccion("EDITAR RAT-004: proceso, area_propietaria_id, otro (Validado -> En revisión (sin validar))", etiquetas).detalle)
+      .toBe("RAT-004: Proceso, Área propietaria, otro (Validado → En revisión (sin validar))");
+    expect(describirAccion("EDITAR RAT-004: proceso").detalle).toBe("RAT-004: proceso");
+  });
 });

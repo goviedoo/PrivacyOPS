@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ESTADO } from "./dominios";
-import { ETIQUETA_VENCIMIENTO, contarVencimientos, diasHastaVencimiento, estadoVencimiento, vencimientoRat } from "./vencimiento";
+import { umbralesRat } from "../../lib/alertas-config";
+import { ETIQUETA_VENCIMIENTO, avisoVencimiento, contarVencimientos, diasHastaVencimiento, estadoVencimiento, vencimientoRat } from "./vencimiento";
 import { sumarMeses, vencimientoPorRevision, estadoRevision } from "./vigencia";
 
 const hoy = new Date("2026-11-23T12:00:00Z");
@@ -30,36 +31,13 @@ describe("vencimientoPorRevision", () => {
   });
 });
 
-describe("vencimientoRat: revisión y conservación", () => {
+describe("vencimientoRat: solo la última revisión (sin conservación)", () => {
   it("sin ninguna fecha: no hay vencimiento", () => {
     expect(vencimientoRat({ fechaUltimaRevision: null })).toBeNull();
   });
 
   it("solo revisión: vence 12 meses después de la última revisión", () => {
     expect(vencimientoRat({ fechaUltimaRevision: "2025-12-01" })).toEqual(dia("2026-12-01"));
-  });
-
-  it("toma el más próximo: conservación antes que la revisión", () => {
-    const v = vencimientoRat({ fechaUltimaRevision: "2025-12-01", fechaFinConservacion: dia("2026-06-30") });
-    expect(v).toEqual(dia("2026-06-30"));
-  });
-
-  it("toma el más próximo: revisión antes que la conservación", () => {
-    const v = vencimientoRat({ fechaUltimaRevision: "2025-12-01", fechaFinConservacion: dia("2030-01-01") });
-    expect(v).toEqual(dia("2026-12-01"));
-  });
-
-  it("solo conservación: sin revisión, vence la conservación", () => {
-    expect(vencimientoRat({ fechaUltimaRevision: null, fechaFinConservacion: dia("2027-03-15") })).toEqual(dia("2027-03-15"));
-  });
-
-  it("normaliza la conservación a su día (sin hora)", () => {
-    const v = vencimientoRat({ fechaUltimaRevision: null, fechaFinConservacion: new Date("2027-03-15T18:30:00Z") });
-    expect(v).toEqual(dia("2027-03-15"));
-  });
-
-  it("sin conservación calculable (texto libre del modelo), el cálculo depende solo de la revisión", () => {
-    expect(vencimientoRat({ fechaUltimaRevision: "2026-01-10" })).toEqual(vencimientoRat({ fechaUltimaRevision: "2026-01-10", fechaFinConservacion: null }));
   });
 });
 
@@ -103,11 +81,11 @@ describe("estadoVencimiento (HU-20: Por vencer / Vencido)", () => {
 describe("contarVencimientos", () => {
   it("cuenta por vencer y vencidos, ignorando sin fecha y vigentes", () => {
     const vencimientos = [dia("2026-11-30"), dia("2026-11-01"), dia("2027-06-01"), null, dia("2026-11-22")];
-    expect(contarVencimientos(vencimientos, hoy, umbrales)).toEqual({ por_vencer: 1, vencidos: 2 });
+    expect(contarVencimientos(vencimientos, hoy, umbrales)).toEqual({ por_vencer: 1, por_vencer_urgentes: 1, vencidos: 2 });
   });
 
   it("lista vacía: ceros", () => {
-    expect(contarVencimientos([], hoy, umbrales)).toEqual({ por_vencer: 0, vencidos: 0 });
+    expect(contarVencimientos([], hoy, umbrales)).toEqual({ por_vencer: 0, por_vencer_urgentes: 0, vencidos: 0 });
   });
 });
 
@@ -128,7 +106,89 @@ describe("etiquetas derivadas no son estados del RAT", () => {
     const fecha = "2025-11-23"; // vence 2026-11-23: hoy todavía es vigente, mañana no
     expect(estadoRevision(fecha, hoy)).toBe("VIGENTE");
     expect(estadoVencimiento(vencimientoRat({ fechaUltimaRevision: fecha }), hoy, umbrales)).toBe("POR_VENCER");
-    expect(estadoRevision(fecha, new Date("2026-11-24T00:00:00Z"))).toBe("VENCIDA");
-    expect(estadoVencimiento(vencimientoRat({ fechaUltimaRevision: fecha }), new Date("2026-11-24T00:00:00Z"), umbrales)).toBe("VENCIDO");
+    expect(estadoRevision(fecha, new Date("2026-11-24T12:00:00Z"))).toBe("VENCIDA");
+    expect(estadoVencimiento(vencimientoRat({ fechaUltimaRevision: fecha }), new Date("2026-11-24T12:00:00Z"), umbrales)).toBe("VENCIDO");
+  });
+});
+
+describe("zona horaria: hoy es el día de calendario de Santiago", () => {
+  it("21:30 de Santiago (00:30 UTC del día siguiente): vence hoy, no vencido", () => {
+    const ahora = new Date("2026-11-26T00:30:00Z"); // 25 nov, 21:30 en Santiago (UTC-3)
+    expect(diasHastaVencimiento(dia("2026-11-25"), ahora)).toBe(0);
+    expect(avisoVencimiento(dia("2026-11-25"), ahora, umbrales)).toEqual({ estado: "POR_VENCER", dias: 0, umbral: 30, urgente: true });
+    expect(estadoRevision("2025-11-25", ahora)).toBe("VIGENTE");
+  });
+
+  it("desde las 00:00 de Santiago del día siguiente: vencido", () => {
+    const ahora = new Date("2026-11-26T03:00:00Z");
+    expect(estadoVencimiento(dia("2026-11-25"), ahora, umbrales)).toBe("VENCIDO");
+    expect(estadoRevision("2025-11-25", ahora)).toBe("VENCIDA");
+  });
+
+  it("invierno (UTC-4): 23:30 del día de vencimiento sigue vigente", () => {
+    expect(diasHastaVencimiento(dia("2026-07-14"), new Date("2026-07-15T03:30:00Z"))).toBe(0);
+    expect(diasHastaVencimiento(dia("2026-07-14"), new Date("2026-07-15T04:00:00Z"))).toBe(-1);
+    expect(estadoRevision("2025-07-14", new Date("2026-07-15T03:30:00Z"))).toBe("VIGENTE");
+  });
+
+  it("días de cambio de horario (abril y septiembre)", () => {
+    // 4 abr 2026, 23:30 en Santiago repetido tras atrasar el reloj (03:30 UTC del 5): sigue siendo el 4.
+    expect(diasHastaVencimiento(dia("2026-04-04"), new Date("2026-04-05T03:30:00Z"))).toBe(0);
+    expect(diasHastaVencimiento(dia("2026-04-04"), new Date("2026-04-05T04:00:00Z"))).toBe(-1);
+    // 6 sep 2026: el día dura 23 h; a las 23:59 sigue siendo el 6.
+    expect(diasHastaVencimiento(dia("2026-09-06"), new Date("2026-09-07T02:59:00Z"))).toBe(0);
+    expect(diasHastaVencimiento(dia("2026-09-06"), new Date("2026-09-06T03:30:00Z"))).toBe(1); // 23:30 del 5
+  });
+});
+
+describe("avisoVencimiento (HU-20 criterio 2: umbral alcanzado)", () => {
+  // hoy = 2026-11-23 (mediodía en Santiago)
+  const en = (d: number) => new Date(Date.UTC(2026, 10, 23 + d));
+
+  it("12 días con [60, 30]: alcanza 30 (urgente); 45 días: alcanza 60", () => {
+    expect(avisoVencimiento(en(12), hoy, umbrales)).toEqual({ estado: "POR_VENCER", dias: 12, umbral: 30, urgente: true });
+    expect(avisoVencimiento(en(45), hoy, umbrales)).toEqual({ estado: "POR_VENCER", dias: 45, umbral: 60, urgente: false });
+  });
+
+  it("justo en un umbral", () => {
+    expect(avisoVencimiento(en(30), hoy, umbrales)).toMatchObject({ umbral: 30, urgente: true });
+    expect(avisoVencimiento(en(31), hoy, umbrales)).toMatchObject({ umbral: 60, urgente: false });
+    expect(avisoVencimiento(en(60), hoy, umbrales)).toMatchObject({ estado: "POR_VENCER", umbral: 60 });
+    expect(avisoVencimiento(en(61), hoy, umbrales)).toEqual({ estado: "VIGENTE", dias: 61, umbral: null, urgente: false });
+  });
+
+  it("0 días (vence hoy): umbral más estricto", () => {
+    expect(avisoVencimiento(en(0), hoy, umbrales)).toEqual({ estado: "POR_VENCER", dias: 0, umbral: 30, urgente: true });
+  });
+
+  it("vencido: sin umbral, días negativos", () => {
+    expect(avisoVencimiento(en(-3), hoy, umbrales)).toEqual({ estado: "VENCIDO", dias: -3, umbral: null, urgente: false });
+  });
+
+  it("sin fecha", () => {
+    expect(avisoVencimiento(null, hoy, umbrales)).toEqual({ estado: "SIN_FECHA", dias: null, umbral: null, urgente: false });
+  });
+
+  it("umbrales personalizados y desordenados (ALERTA_RAT_UMBRALES)", () => {
+    const propios = umbralesRat({ ALERTA_RAT_UMBRALES: "15,90, 45" });
+    expect(avisoVencimiento(en(50), hoy, propios)).toMatchObject({ estado: "POR_VENCER", umbral: 90, urgente: false });
+    expect(avisoVencimiento(en(40), hoy, propios)).toMatchObject({ umbral: 45, urgente: false });
+    expect(avisoVencimiento(en(15), hoy, propios)).toMatchObject({ umbral: 15, urgente: true });
+    expect(avisoVencimiento(en(10), hoy, [30, 90, 15])).toMatchObject({ umbral: 15, urgente: true });
+    expect(avisoVencimiento(en(91), hoy, propios).estado).toBe("VIGENTE");
+  });
+
+  it("un solo umbral: todo lo que está por vencer es urgente", () => {
+    expect(avisoVencimiento(en(20), hoy, [30])).toMatchObject({ umbral: 30, urgente: true });
+  });
+
+  it("el estado coincide siempre con estadoVencimiento (los filtros no cambian)", () => {
+    for (const d of [-5, -1, 0, 1, 29, 30, 31, 59, 60, 61, 400]) {
+      expect(avisoVencimiento(en(d), hoy, umbrales).estado).toBe(estadoVencimiento(en(d), hoy, umbrales));
+    }
+  });
+
+  it("contarVencimientos separa los urgentes (umbral más estricto)", () => {
+    expect(contarVencimientos([en(5), en(30), en(31), en(59), en(-1), null], hoy, umbrales)).toEqual({ por_vencer: 4, por_vencer_urgentes: 2, vencidos: 1 });
   });
 });

@@ -1,4 +1,5 @@
 import { REQUERIDOS_APROBADO, REQUERIDOS_BORRADOR, REQUERIDOS_EN_REVISION } from "./requeridos";
+import { diaSantiagoUtc } from "../../lib/fecha";
 import { parseFecha, vacio } from "./validation";
 
 export type EstadoRevision = "VIGENTE" | "VENCIDA" | "SIN_FECHA";
@@ -20,11 +21,11 @@ export function vencimientoPorRevision(fecha: unknown, meses = VIGENCIA_MESES): 
   return f ? sumarMeses(f, meses) : null;
 }
 
+// Vigente hasta el último día incluido. `hoy` es un instante: cuenta su día de calendario de Santiago (no el UTC).
 export function estadoRevision(fecha: unknown, hoy: Date, meses = VIGENCIA_MESES): EstadoRevision {
   const vence = vencimientoPorRevision(fecha, meses);
   if (!vence) return "SIN_FECHA";
-  const hoyDia = Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth(), hoy.getUTCDate());
-  return hoyDia <= vence.getTime() ? "VIGENTE" : "VENCIDA";
+  return diaSantiagoUtc(hoy).getTime() <= vence.getTime() ? "VIGENTE" : "VENCIDA";
 }
 
 // % de campos clave llenados (los mismos que exige VALIDADO).

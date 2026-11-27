@@ -1,6 +1,7 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
-import { registrarAuditoria } from "../rat/audit";
+import { recortarTextoAuditoria, registrar, valorAuditoria } from "../../lib/auditoria";
+import { ENTIDAD_POR_MODULO } from "../usuarios/matriz";
 import { ErrorDominio } from "../rat/errors";
 import { ESTADO_ARCO_INICIAL, INACTIVIDAD_TOMA_MIN } from "./dominios";
 import { ESTADOS_CON_JUSTIFICATIVO, puedeTransicionar, siguientesEstados, type EstadoArco } from "./estados";
@@ -10,12 +11,16 @@ import { calcularFechaLimite, plazoVencidoSolicitud } from "./plazo";
 import { normalizarRut } from "./rut";
 import { validarSolicitud, type EntradaSolicitud } from "./validacion";
 import { normalizarCorreo } from "../../lib/validacion-comun";
+import { claveDiaSantiago } from "../../lib/fecha";
 
 type Db = PrismaClient;
 type Tx = Prisma.TransactionClient;
 
 // Tope del justificativo al cambiar de estado (mismo límite que la descripción de la solicitud).
 const JUSTIFICATIVO_MAX_CARACTERES = 5000;
+
+// Entidad con la que ARCO+ se guarda en auditoria.entidad: el filtro por módulo la usa (HU-34).
+const ENTIDAD_ARCO = ENTIDAD_POR_MODULO.arco;
 
 const MENSAJE_EN_USO = "La solicitud está siendo manipulada por otro administrador";
 
@@ -56,7 +61,7 @@ export async function crearSolicitudArco(db: Db, entrada: EntradaSolicitud, ahor
         return tx.solicitud_arco.create({
           data: {
             solicitud_arco_id: `ARCO-${randomUUID().slice(0, 8)}`,
-            numero_caso: `ARCO-${ahora.getUTCFullYear()}-${randomUUID().slice(0, 6).toUpperCase()}`,
+            numero_caso: `ARCO-${claveDiaSantiago(ahora).slice(0, 4)}-${randomUUID().slice(0, 6).toUpperCase()}`,
             titulares_id: titular.titulares_id,
             correo_titular: correo,
             estado_arco_id: ESTADO_ARCO_INICIAL,
@@ -118,10 +123,12 @@ export async function tomarSolicitud(db: Db, solicitudId: string, usuarioId: str
     }
     const s = await tx.solicitud_arco.findUniqueOrThrow({ where: { solicitud_arco_id: solicitudId } });
     await tx.historial_solicitud_arco.create({ data: { solicitud_arco_id: solicitudId, usuario_id: usuarioId } });
-    await registrarAuditoria(tx, {
+    await registrar({
       usuarioId,
       accion: relevo ? `TOMAR ${solicitudId} (relevo por inactividad de ${relevo})` : `TOMAR ${solicitudId}`,
-    });
+      entidad: ENTIDAD_ARCO,
+      entidadId: solicitudId,
+    }, tx);
     return { ...s, plazo_vencido: plazoVencidoSolicitud(s, ahora) };
   });
 }
@@ -134,7 +141,7 @@ export async function liberarSolicitud(db: Db, solicitudId: string, usuarioId: s
       data: { activo: false, usuario_activo_id: null },
     });
     if (r.count === 1) {
-      await registrarAuditoria(tx, { usuarioId, accion: `LIBERAR ${solicitudId}` });
+      await registrar({ usuarioId, accion: `LIBERAR ${solicitudId}`, entidad: ENTIDAD_ARCO, entidadId: solicitudId }, tx);
       return { solicitud_arco_id: solicitudId, activo: false };
     }
     const s = await tx.solicitud_arco.findUnique({ where: { solicitud_arco_id: solicitudId } });
@@ -189,10 +196,21 @@ export async function cambiarEstadoArco(
     if (r.count === 0) throw new ErrorDominio("CONFLICTO", "La solicitud cambió; recarga la página");
     const actualizada = await tx.solicitud_arco.findUniqueOrThrow({ where: { solicitud_arco_id: solicitudId } });
     await tx.historial_solicitud_arco.create({ data: { solicitud_arco_id: solicitudId, usuario_id: usuarioId } });
-    // DB-01: el motivo (justificativo nuevo) va en la auditoría, recortado a 500 caracteres.
-    const detalle = texto ? `: ${texto.slice(0, 500)}` : "";
-    await registrarAuditoria(tx, { usuarioId, accion: `ESTADO ${solicitudId} ${s.estado_arco_id} -> ${a}${detalle}` });
-    if (terminal) await registrarAuditoria(tx, { usuarioId, accion: `LIBERAR ${solicitudId}` });
+    // DB-01: el motivo (justificativo nuevo) va en la auditoría, recortado a 500 caracteres (con "…").
+    // valor_anterior / valor_nuevo: JSON {"estado_arco_id": ...}; el nuevo añade "justificativo" (mismo recorte) si lo hay.
+    const motivo = texto ? recortarTextoAuditoria(texto) : "";
+    const detalle = motivo ? `: ${motivo}` : "";
+    await registrar({
+      usuarioId,
+      accion: `ESTADO ${solicitudId} ${s.estado_arco_id} -> ${a}${detalle}`,
+      entidad: ENTIDAD_ARCO,
+      entidadId: solicitudId,
+      valorAnterior: valorAuditoria({ estado_arco_id: s.estado_arco_id }),
+      valorNuevo: valorAuditoria({ estado_arco_id: a, justificativo: motivo || undefined }),
+    }, tx);
+    if (terminal) {
+      await registrar({ usuarioId, accion: `LIBERAR ${solicitudId}`, entidad: ENTIDAD_ARCO, entidadId: solicitudId }, tx);
+    }
     return actualizada;
   });
 }

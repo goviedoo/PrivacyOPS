@@ -1,3 +1,4 @@
+import { CabeceraSeccion } from "../_components/cabecera-seccion";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { sesionActual } from "@/lib/auth";
@@ -7,22 +8,14 @@ import { AccesoDenegado } from "../_components/acceso-denegado";
 import { areasParaFiltro, listarBandejaRat } from "@/modules/rat/service";
 import { ESTADOS_REGISTRO } from "@/modules/rat/dominios";
 import { FILTRO_VENCIMIENTO, NIVELES_RIESGO, leerFiltrosRat, queryRat, type OrdenRat } from "@/modules/rat/filtros";
-import { ETIQUETA_VENCIMIENTO, type EstadoVencimiento } from "@/modules/rat/vencimiento";
 import { Icono } from "../../_components/iconos";
 import { EstadoVacio } from "../_components/estado";
-import { EstadoRatBadge } from "../_components/insignias";
+import { EstadoRatBadge, VencimientoRatBadge } from "../_components/insignias";
+import { detalleVencimiento } from "../_components/texto";
 import { enUrlParams } from "../_components/params";
+import { fechaDia } from "../_components/fecha";
 
 // Fechas de calendario (DATE de MySQL llegan a medianoche UTC): se formatean en UTC para no perder un día.
-const FECHA_DIA = new Intl.DateTimeFormat("es-CL", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
-const fechaDia = (d: Date | null) => (d ? FECHA_DIA.format(d) : "Sin fecha");
-
-const CLASE_VENCIMIENTO: Record<EstadoVencimiento, string> = {
-  VIGENTE: "badge badge-exito",
-  POR_VENCER: "badge badge-advertencia",
-  VENCIDO: "badge badge-peligro",
-  SIN_FECHA: "badge",
-};
 
 const CLASE_RIESGO: Record<string, string> = {
   Alto: "badge badge-peligro",
@@ -76,13 +69,12 @@ export default async function ListaRat({ searchParams }: Props) {
 
   return (
     <>
-      <div className="cabecera-pagina">
-        <div>
-          <h1>Registro de tratamientos (RAT)</h1>
-          <p className="muted">Inventario de las actividades de tratamiento de datos personales de la organización.</p>
-        </div>
-        {puedeGestionar && <Link className="btn btn-primario" href="/panel/rat/nuevo"><Icono nombre="mas" /> Nuevo RAT</Link>}
-      </div>
+      <CabeceraSeccion
+        icono="documento"
+        titulo="Registro de tratamientos (RAT)"
+        descripcion="Inventario de las actividades de tratamiento de datos personales de la organización."
+        acciones={puedeGestionar && <Link className="btn btn-primario" href="/panel/rat/nuevo"><Icono nombre="mas" /> Nuevo RAT</Link>}
+      />
 
       <section className="tarjeta tarjeta-tabla">
         <div className="cabecera-tarjeta">
@@ -165,8 +157,8 @@ export default async function ListaRat({ searchParams }: Props) {
                       {/* El vencimiento se calcula desde la última revisión (12 meses): van juntos en una celda. */}
                       <td data-label="Vencimiento">
                         <span className="celda-pila">
-                          <span className={CLASE_VENCIMIENTO[r.vencimiento]}>{ETIQUETA_VENCIMIENTO[r.vencimiento]}</span>
-                          {r.fecha_vencimiento && <small className="numero">Vence {fechaDia(r.fecha_vencimiento)}</small>}
+                          <VencimientoRatBadge aviso={r.aviso_vencimiento} />
+                          {r.fecha_vencimiento && <small className="numero">{detalleVencimiento(r.aviso_vencimiento, fechaDia(r.fecha_vencimiento))}</small>}
                           <small className="numero">{r.fecha_ultima_revision ? `Revisado ${fechaDia(r.fecha_ultima_revision)}` : "Sin revisión registrada"}</small>
                         </span>
                       </td>

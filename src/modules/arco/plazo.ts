@@ -1,5 +1,5 @@
 import { enVentanaDeAviso, plazoArcoDias } from "../../lib/alertas-config";
-import { ZONA_NEGOCIO, finDiaSantiago } from "../../lib/fecha";
+import { claveDiaSantiago, diaSantiagoUtc, finDiaSantiago, isoDia } from "../../lib/fecha";
 import { correPlazo } from "./estados";
 
 const DIA_MS = 24 * 60 * 60 * 1000;
@@ -24,22 +24,11 @@ export function plazoVencidoSolicitud(
   return correPlazo(s.estado_arco_id) && plazoVencido(s.fecha_hora_limite, ahora);
 }
 
-// Día de calendario de Santiago ("YYYY-MM-DD"). Los días restantes se cuentan por día de calendario, no por 24 h,
-// igual que el texto del plazo (textoPlazo en app/panel/arco/_components/formato.ts).
-const DIA_SANTIAGO = new Intl.DateTimeFormat("en-CA", { timeZone: ZONA_NEGOCIO, year: "numeric", month: "2-digit", day: "2-digit" });
-
-export function diaSantiago(instante: Date): string {
-  return DIA_SANTIAGO.format(instante);
-}
-
-const aMedianocheUtc = (ymd: string) => {
-  const [y, m, d] = ymd.split("-").map(Number);
-  return Date.UTC(y, m - 1, d);
-};
-
 // Días de calendario desde `ahora` hasta `limite`: 0 el mismo día, 1 el día siguiente, negativo si ya pasó el día.
+// Se cuentan por día de calendario de Santiago, no por 24 h, igual que el texto del plazo (textoPlazo en
+// app/panel/arco/_components/formato.ts).
 export function diasRestantes(limite: Date, ahora: Date): number {
-  return Math.round((aMedianocheUtc(diaSantiago(limite)) - aMedianocheUtc(diaSantiago(ahora))) / DIA_MS);
+  return Math.round((diaSantiagoUtc(limite).getTime() - diaSantiagoUtc(ahora).getTime()) / DIA_MS);
 }
 
 // "Por vencer": el plazo sigue corriendo (no vencido) y los días restantes caen dentro de la ventana de aviso
@@ -60,9 +49,8 @@ export function plazoPorVencerSolicitud(
 // Último instante de la ventana "por vencer" en SQL: fin del día de Santiago que está `max(umbrales)` días después de hoy.
 // Equivale a `diasRestantes(limite, ahora) <= max(umbrales)` para límites no vencidos (ver alertas.test.ts).
 export function finVentanaPorVencer(ahora: Date, umbrales: readonly number[]): Date {
-  const [y, m, d] = diaSantiago(ahora).split("-").map(Number);
   const dias = umbrales.length > 0 ? Math.max(...umbrales) : 0;
-  const diaLimite = new Date(Date.UTC(y, m - 1, d + dias)).toISOString().slice(0, 10);
+  const diaLimite = isoDia(new Date(diaSantiagoUtc(ahora).getTime() + dias * DIA_MS));
   const fin = finDiaSantiago(diaLimite);
   if (!fin) throw new Error("No se pudo calcular la ventana de aviso");
   return fin;

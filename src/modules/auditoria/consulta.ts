@@ -1,7 +1,8 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { PAGE_SIZE_MAXIMO, rangoPagina } from "../../lib/paginacion";
 import { escaparLike } from "../../lib/query";
-import { ENTIDADES_AUDITADAS, entidadDeModulo } from "../usuarios/matriz";
+import { ENTIDADES_AUDITADAS, entidadDeModulo, ENTIDAD_POR_MODULO, puede } from "../usuarios/matriz";
+import { CODIGOS_POR_MODULO } from "./etiquetas";
 
 export { PAGE_SIZE_DEFECTO, PAGE_SIZE_MAXIMO } from "../../lib/paginacion";
 
@@ -17,6 +18,9 @@ export type FiltrosAuditoria = {
   pageSize: number;
   // Orden por fecha/hora. Por defecto, el más reciente primero.
   orden?: "asc" | "desc";
+  // Rol de quien consulta: los valores de las filas de cuentas (nombre, correo, teléfono) solo se devuelven si
+  // puede consultar "cuentas". Sin rol, se ocultan.
+  rol?: string;
 };
 
 export type EntradaAuditoriaVista = {
@@ -29,12 +33,18 @@ export type EntradaAuditoriaVista = {
   entidad_id: string | null;
   resultado: string;
   origen: string;
+  // JSON de campos cambiados (RAT, ARCO+), texto libre (otros módulos) o null. Se leen con leerCambios (cambios.ts).
+  valor_anterior: string | null;
+  valor_nuevo: string | null;
 };
 
 // DEPRECADO (solo para que la página de auditoría compile hasta que la UI use ENTIDADES_AUDITADAS de
 // usuarios/matriz.ts). Eran las entidades antiguas; el filtro de la API ya no las acepta tal cual: usa los módulos.
 export const MODULOS_AUDITORIA = ["usuario", "rat", "arco"] as const;
 export type ModuloAuditoria = (typeof MODULOS_AUDITORIA)[number];
+
+// Acciones de cuentas que guardan valores (nombre, correo, teléfono, rol), por su código.
+const CODIGOS_CUENTAS = new RegExp(`^(${CODIGOS_POR_MODULO.cuentas.join("|")})(\\s|$)`);
 
 export async function listarAuditoria(db: PrismaClient, f: FiltrosAuditoria) {
   const page = Math.max(1, Math.floor(f.page));
@@ -65,11 +75,18 @@ export async function listarAuditoria(db: PrismaClient, f: FiltrosAuditoria) {
         entidad_id: true,
         resultado: true,
         origen: true,
+        valor_anterior: true,
+        valor_nuevo: true,
         usuario_administrador: { select: { nombre: true } },
       },
     }),
   ]);
 
+  // Auditor: consulta la auditoría pero no las cuentas (HU-05). Ve que hubo un cambio de cuenta, no sus datos.
+  const verCuentas = f.rol !== undefined && puede(f.rol, "cuentas", "consultar");
+  // Filas antiguas sin entidad: se reconocen por el código de la acción.
+  const ocultar = (a: { entidad: string | null; accion: string }) =>
+    !verCuentas && (a.entidad === ENTIDAD_POR_MODULO.cuentas || (a.entidad === null && CODIGOS_CUENTAS.test(a.accion)));
   const items: EntradaAuditoriaVista[] = filas.map((a) => ({
     auditoria_id: a.auditoria_id,
     fecha_hora: a.fecha_hora.toISOString(),
@@ -80,6 +97,8 @@ export async function listarAuditoria(db: PrismaClient, f: FiltrosAuditoria) {
     entidad_id: a.entidad_id,
     resultado: a.resultado,
     origen: a.origen,
+    valor_anterior: ocultar(a) ? null : a.valor_anterior,
+    valor_nuevo: ocultar(a) ? null : a.valor_nuevo,
   }));
   return { items, total, page, pageSize, ...rangoPagina({ total, page, pageSize }) };
 }

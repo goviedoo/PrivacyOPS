@@ -32,6 +32,7 @@ model auditoria {
 
   @@index([usuario_id], map: "fk_auditoria_usuario")
   @@index([fecha_hora, auditoria_id], map: "idx_auditoria_fecha")
+  @@index([entidad, entidad_id, fecha_hora], map: "idx_auditoria_entidad")
 }
 
 model brecha {

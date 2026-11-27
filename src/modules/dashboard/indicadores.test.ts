@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { construirAlertas, dashboardParaRol, MAX_ALERTAS, ratDesdeGrupos, type Dashboard, type SolicitudParaIndicadores } from "./indicadores";
+import { accionVencida } from "../riesgos/reglas";
+import { condicionAccionVencida, construirAlertas, dashboardParaRol, MAX_ALERTAS, ratDesdeGrupos, type Dashboard, type SolicitudParaIndicadores } from "./indicadores";
 
 // HU-33: indicadores. Las cuentas (COUNT) se calculan en SQL; aquí se prueban las funciones puras.
 const AHORA = new Date("2026-11-23T12:00:00.000Z");
@@ -64,16 +65,16 @@ describe("ratDesdeGrupos (HU-33)", () => {
         { estado_registro: "Validado", n: 4 },
         { estado_registro: "Dado de baja", n: 1 },
       ]),
-    ).toEqual({ total: 10, borradores: 2, en_revision: 3, aprobados: 4, por_vencer: 0, vencidos: 0 });
+    ).toEqual({ total: 10, borradores: 2, en_revision: 3, aprobados: 4, por_vencer: 0, por_vencer_urgentes: 0, vencidos: 0 });
   });
 
   it("sin grupos: todo a cero", () => {
-    expect(ratDesdeGrupos([])).toEqual({ total: 0, borradores: 0, en_revision: 0, aprobados: 0, por_vencer: 0, vencidos: 0 });
+    expect(ratDesdeGrupos([])).toEqual({ total: 0, borradores: 0, en_revision: 0, aprobados: 0, por_vencer: 0, por_vencer_urgentes: 0, vencidos: 0 });
   });
 
   it("incluye los vencimientos derivados que recibe (HU-20)", () => {
-    expect(ratDesdeGrupos([{ estado_registro: "Validado", n: 2 }], { por_vencer: 1, vencidos: 1 })).toEqual({
-      total: 2, borradores: 0, en_revision: 0, aprobados: 2, por_vencer: 1, vencidos: 1,
+    expect(ratDesdeGrupos([{ estado_registro: "Validado", n: 2 }], { por_vencer: 1, por_vencer_urgentes: 1, vencidos: 1 })).toEqual({
+      total: 2, borradores: 0, en_revision: 0, aprobados: 2, por_vencer: 1, por_vencer_urgentes: 1, vencidos: 1,
     });
   });
 });
@@ -81,7 +82,7 @@ describe("ratDesdeGrupos (HU-33)", () => {
 describe("dashboardParaRol (HU-33, A)", () => {
   const d: Dashboard = {
     arco: { pendientes: 3, vencidas: 1, por_vencer: 2 },
-    rat: { total: 10, borradores: 2, en_revision: 3, aprobados: 4, por_vencer: 1, vencidos: 1 },
+    rat: { total: 10, borradores: 2, en_revision: 3, aprobados: 4, por_vencer: 1, por_vencer_urgentes: 1, vencidos: 1 },
     incidentes: { abiertos: 3, criticos: 1 },
     riesgos: { criticos_vigentes: 2, acciones_vencidas: 1 },
     alertas: [
@@ -89,7 +90,7 @@ describe("dashboardParaRol (HU-33, A)", () => {
       { tipo: "ACCION_VENCIDA", titulo: "a", referencia: "MIT-1 · RAT-1", criticidad: "alta" },
     ],
   };
-  const ceros = { total: 0, borradores: 0, en_revision: 0, aprobados: 0, por_vencer: 0, vencidos: 0 };
+  const ceros = { total: 0, borradores: 0, en_revision: 0, aprobados: 0, por_vencer: 0, por_vencer_urgentes: 0, vencidos: 0 };
 
   it("SUPERADMIN y AUDITOR ven el bloque RAT", () => {
     expect(dashboardParaRol(d, "SUPERADMIN", true).rat).toEqual(d.rat);
@@ -123,5 +124,28 @@ describe("dashboardParaRol (HU-33, A)", () => {
   it("no modifica el dashboard original", () => {
     dashboardParaRol(d, "OPERATIVO", false);
     expect(d.rat.total).toBe(10);
+  });
+});
+
+describe("condicionAccionVencida (HU-22: mismo día de Santiago que accionVencida)", () => {
+  const termino = (d: string) => new Date(`${d}T00:00:00Z`);
+  const limite = (ahora: Date) => (condicionAccionVencida(ahora).fecha_termino as { lt: Date }).lt;
+
+  it("a las 22:00 de Santiago (ya mañana en UTC) compara contra el día de Santiago, no el UTC", () => {
+    const ahora = new Date("2026-11-26T01:00:00Z"); // 22:00 del 25 en Santiago
+    expect(limite(ahora)).toEqual(termino("2026-11-25"));
+  });
+
+  it("coincide con accionVencida en el borde del día (verano e invierno)", () => {
+    for (const [ahora, dia] of [
+      ["2026-11-26T01:00:00Z", "2026-11-25"],
+      ["2026-11-26T03:00:00Z", "2026-11-25"],
+      ["2026-07-15T03:30:00Z", "2026-07-14"],
+      ["2026-07-15T04:00:00Z", "2026-07-14"],
+    ] as const) {
+      const a = new Date(ahora);
+      const enSql = termino(dia).getTime() < limite(a).getTime();
+      expect(enSql).toBe(accionVencida({ fecha_termino: termino(dia), estado: "PENDIENTE" }, a));
+    }
   });
 });

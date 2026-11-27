@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { accionVencida, calcularPanel, evaluacionVigentePorRat, filtrarFilasKpi, leerFiltrosKpis, type AccionKpi, type FilaKpi } from "./panel";
+import type { AvisoVencimiento, EstadoVencimiento } from "../rat/vencimiento";
+
+const aviso = (estado: EstadoVencimiento): AvisoVencimiento => ({ estado, dias: null, umbral: null, urgente: false });
 
 // HU-23: agregaciones puras del panel de KPIs.
 const HOY = new Date("2026-11-25T15:00:00.000Z");
@@ -15,8 +18,8 @@ const fila = (id: string, extra: Partial<FilaKpi> = {}): FilaKpi => ({
   inherente: null,
   residual: "Sin evaluar",
   controles: 0,
-  vencimiento: "VIGENTE",
   fecha_vencimiento: null,
+  aviso_vencimiento: { estado: "VIGENTE", dias: null, umbral: null, urgente: false },
   ...extra,
 });
 const accion = (id: string, rat: string, estado: string, termino: string): AccionKpi => ({
@@ -58,25 +61,27 @@ describe("leerFiltrosKpis y filtrarFilasKpi", () => {
     });
   });
 
-  it("filtra por área, estado, nivel residual y rango de fechas (hasta inclusive)", () => {
+  it("filtra por área, estado, nivel residual y rango de fechas (días de Santiago, hasta inclusive)", () => {
     const filas = [
       fila("R1", { residual: "Alto", created_at: new Date("2026-03-10T23:00:00Z") }),
       fila("R2", { residual: "Bajo", area_propietaria_id: "AREA-2" }),
       fila("R3", { residual: "Alto", estado_registro: "Borrador" }),
-      fila("R4", { residual: "Alto", created_at: dia("2026-03-11") }),
+      fila("R4", { residual: "Alto", created_at: new Date("2026-03-11T04:00:00Z") }), // 01:00 del 11 en Santiago: fuera
+      fila("R6", { residual: "Alto", created_at: new Date("2026-03-11T02:00:00Z") }), // 23:00 del 10 en Santiago: dentro
+      fila("R7", { residual: "Alto", created_at: new Date("2026-03-01T02:00:00Z") }), // 23:00 del 28 feb en Santiago: fuera
     ];
     const f = leerFiltrosKpis(new URLSearchParams("area=AREA-1&estado=Validado&riesgo=Alto&desde=2026-03-01&hasta=2026-03-10"));
-    expect(filtrarFilasKpi(filas, f).map((r) => r.tratamiento_id)).toEqual(["R1"]);
+    expect(filtrarFilasKpi(filas, f).map((r) => r.tratamiento_id)).toEqual(["R1", "R6"]);
   });
 });
 
 describe("calcularPanel (HU-23)", () => {
   const filas = [
-    fila("R1", { residual: "Crítico", inherente: "Crítico", controles: 2, completitud: 80, vencimiento: "VENCIDO", fecha_vencimiento: dia("2026-11-01") }),
-    fila("R2", { residual: "Alto", completitud: 100, vencimiento: "POR_VENCER", fecha_vencimiento: dia("2026-12-01") }),
+    fila("R1", { residual: "Crítico", inherente: "Crítico", controles: 2, completitud: 80, aviso_vencimiento: aviso("VENCIDO"), fecha_vencimiento: dia("2026-11-01") }),
+    fila("R2", { residual: "Alto", completitud: 100, aviso_vencimiento: aviso("POR_VENCER"), fecha_vencimiento: dia("2026-12-01") }),
     fila("R3", { residual: "Bajo", completitud: 90 }),
     fila("R4", { completitud: 70 }), // vigente sin evaluar
-    fila("R5", { estado_registro: "Borrador", residual: "Crítico", completitud: 40, vencimiento: "VENCIDO" }),
+    fila("R5", { estado_registro: "Borrador", residual: "Crítico", completitud: 40, aviso_vencimiento: aviso("VENCIDO") }),
   ];
 
   it("inventario sobre todos; riesgo y vencimientos solo sobre los vigentes (Validados)", () => {

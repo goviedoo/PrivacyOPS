@@ -1,9 +1,10 @@
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { actualizarRat, cambiarEstado, confirmarBase, crearRat, listarRat, obtenerRat } from "./service";
+import { actualizarRat, cambiarEstado, confirmarBase, crearRat, listarRat, obtenerRat, reabrirBase } from "./service";
 import { ErrorDominio } from "./errors";
 import { ESTADO } from "./dominios";
 import { errorDominio } from "@/lib/api";
+import { listarAuditoria } from "../auditoria/consulta";
 import { vaciarAuditoriaDePrueba } from "../../../tests/helpers/auditoria-prueba";
 
 // Corre contra MySQL real (base rat_test, reconstruida por tests/global-setup.ts). Limpia sólo tablas RAT.
@@ -225,5 +226,231 @@ describe("RAT (MySQL real)", () => {
     expect(largo.errores).toEqual({ contrato_ref: "Máximo 255 caracteres" });
     expect(errorDominio(largo).status).toBe(422);
     expect((await obtenerRat(db, r.tratamiento_id))?.estado_base_licitud).toBe("sugerido");
+  });
+});
+
+// HU-16/HU-34: la auditoría RAT guarda entidad "rat", el id del RAT y los valores antes/después.
+// Sin depender del orden por fecha_hora (dos filas pueden caer en el mismo milisegundo): se buscan por acción.
+describe("RAT: auditoría estructurada (MySQL real)", () => {
+  const filas = (id: string) => db.auditoria.findMany({ where: { entidad_id: id } });
+  const json = (v: string | null) => (v === null ? null : JSON.parse(v));
+  async function unaFila(id: string, prefijo: string) {
+    const encontradas = (await filas(id)).filter((l) => l.accion.startsWith(`${prefijo} ${id}`));
+    expect(encontradas).toHaveLength(1);
+    return encontradas[0];
+  }
+
+  it("crear, cambiar estado y confirmar base dejan entidad rat y entidad_id", async () => {
+    const r = await crearRat(db, completo(), USUARIO);
+    await cambiarEstado(db, r.tratamiento_id, { a: ESTADO.EN_REVISION }, USUARIO);
+    await confirmarBaseDePrueba(r.tratamiento_id);
+
+    const logs = await filas(r.tratamiento_id);
+    expect(logs.map((l) => l.accion.split(" ")[0]).sort()).toEqual(["CAMBIAR_ESTADO", "CONFIRMAR_BASE", "CREAR"]);
+    expect(logs.every((l) => l.entidad === "rat")).toBe(true);
+
+    const crear = await unaFila(r.tratamiento_id, "CREAR");
+    expect(crear.valor_anterior).toBeNull();
+    expect(json(crear.valor_nuevo)).toEqual({
+      estado_registro: ESTADO.BORRADOR,
+      cat_base_licitud_id: "CONTRATO_PRECONTRACTUAL",
+      estado_base_licitud: "sugerido",
+    });
+    const estado = await unaFila(r.tratamiento_id, "CAMBIAR_ESTADO");
+    expect(json(estado.valor_anterior)).toEqual({ estado_registro: ESTADO.BORRADOR });
+    expect(json(estado.valor_nuevo)).toEqual({ estado_registro: ESTADO.EN_REVISION });
+    const confirmar = await unaFila(r.tratamiento_id, "CONFIRMAR_BASE");
+    expect(json(confirmar.valor_anterior)).toEqual({ estado_base_licitud: "sugerido" });
+    expect(json(confirmar.valor_nuevo)).toEqual({ estado_base_licitud: "revisado" });
+  });
+
+  it("reabrir la base deja entidad rat y el paso de revisado a sugerido", async () => {
+    const r = await crearRat(db, completo(), USUARIO);
+    await confirmarBaseDePrueba(r.tratamiento_id);
+    await reabrirBase(db, r.tratamiento_id, USUARIO);
+    const reabrir = await unaFila(r.tratamiento_id, "REABRIR_BASE");
+    expect(reabrir.entidad).toBe("rat");
+    expect(json(reabrir.valor_anterior)).toEqual({ estado_base_licitud: "revisado" });
+    expect(json(reabrir.valor_nuevo)).toEqual({ estado_base_licitud: "sugerido" });
+  });
+
+  it("el motivo del cambio de estado va en valor_nuevo, recortado a 500 caracteres", async () => {
+    const r = await crearRat(db, completo(), USUARIO);
+    await cambiarEstado(db, r.tratamiento_id, { a: ESTADO.EN_REVISION }, USUARIO);
+    await cambiarEstado(db, r.tratamiento_id, { a: ESTADO.BORRADOR, motivo: "m".repeat(600) }, USUARIO);
+    const devolver = (await filas(r.tratamiento_id)).find((l) => l.accion.includes("-> Borrador"))!;
+    expect(devolver.accion.endsWith(`motivo: ${"m".repeat(500)}…`)).toBe(true);
+    expect(json(devolver.valor_anterior)).toEqual({ estado_registro: ESTADO.EN_REVISION });
+    expect(json(devolver.valor_nuevo)).toEqual({ estado_registro: ESTADO.BORRADOR, motivo: `${"m".repeat(500)}…` });
+  });
+
+  it("editar guarda solo los campos cambiados (fecha como YYYY-MM-DD) y el cambio de estado", async () => {
+    const r = await crearRat(db, completo(), USUARIO);
+    await cambiarEstado(db, r.tratamiento_id, { a: ESTADO.EN_REVISION }, USUARIO);
+    await confirmarBaseDePrueba(r.tratamiento_id);
+    await cambiarEstado(db, r.tratamiento_id, { a: ESTADO.VALIDADO }, USUARIO);
+
+    // responsable_interno se envía con el mismo valor: no es un cambio.
+    await actualizarRat(
+      db,
+      r.tratamiento_id,
+      { proceso: "Nómina 2", fecha_ultima_revision: "2026-11-01", responsable_interno: "Jefe de RRHH" },
+      USUARIO,
+    );
+    const editar = await unaFila(r.tratamiento_id, "EDITAR");
+    expect(editar.entidad).toBe("rat");
+    // La acción nombra solo lo que cambió (no responsable_interno, enviado igual), y el estado aparte.
+    expect(editar.accion).toBe(
+      `EDITAR ${r.tratamiento_id}: proceso, fecha_ultima_revision (${ESTADO.VALIDADO} -> ${ESTADO.EN_REVISION})`,
+    );
+    expect(json(editar.valor_anterior)).toEqual({
+      proceso: "Nómina",
+      fecha_ultima_revision: "2026-10-01",
+      estado_registro: ESTADO.VALIDADO,
+    });
+    expect(json(editar.valor_nuevo)).toEqual({
+      proceso: "Nómina 2",
+      fecha_ultima_revision: "2026-11-01",
+      estado_registro: ESTADO.EN_REVISION,
+    });
+  });
+
+  it("editar sin cambios reales deja valor_anterior y valor_nuevo en null", async () => {
+    const r = await crearRat(db, base(), USUARIO);
+    await actualizarRat(db, r.tratamiento_id, { proceso: "Nómina", responsable_interno: "Jefe de RRHH" }, USUARIO);
+    const editar = await unaFila(r.tratamiento_id, "EDITAR");
+    expect(editar.entidad).toBe("rat");
+    expect(editar.accion).toBe(`EDITAR ${r.tratamiento_id}: sin cambios`);
+    expect(editar.valor_anterior).toBeNull();
+    expect(editar.valor_nuevo).toBeNull();
+  });
+
+  it("editar textos largos guarda el RAT completo y la auditoría recortada a 500 caracteres", async () => {
+    const r = await crearRat(db, base(), USUARIO);
+    // Tres TEXT de 40.000 caracteres: sin recorte, el JSON superaría el TEXT de la auditoría y haría rollback.
+    const largo = (c: string) => c.repeat(40_000);
+    const editado = await actualizarRat(
+      db,
+      r.tratamiento_id,
+      { descripcion: largo("d"), operaciones: largo("o"), medidas_seguridad: largo("s") },
+      USUARIO,
+    );
+    expect(editado.descripcion).toBe(largo("d"));
+    const nuevo = json((await unaFila(r.tratamiento_id, "EDITAR")).valor_nuevo);
+    expect(nuevo).toEqual({
+      descripcion: `${"d".repeat(500)}…`,
+      operaciones: `${"o".repeat(500)}…`,
+      medidas_seguridad: `${"s".repeat(500)}…`,
+    });
+  });
+
+  it("el filtro por módulo rat de la consulta de auditoría devuelve esas filas", async () => {
+    const r = await crearRat(db, base(), USUARIO);
+    await actualizarRat(db, r.tratamiento_id, { proceso: "Nómina 2" }, USUARIO);
+    const res = await listarAuditoria(db, { page: 1, pageSize: 20, modulo: "rat" });
+    expect(res.total).toBe(2);
+    expect(res.items.every((i) => i.entidad === "rat" && i.entidad_id === r.tratamiento_id)).toBe(true);
+  });
+});
+
+// HU-15 criterio 4: reglas condicionales desde Borrador (condicionales.ts), en el alta y en cada edición.
+describe("RAT: validación condicional (MySQL real)", () => {
+  it("crear con transferencia Sí sin países ni mecanismo se rechaza con el motivo", async () => {
+    const e = await error(crearRat(db, { ...base(), transferencia_internacional: "Sí", mecanismo_transferencia: "NO_APLICA" }, USUARIO));
+    expect(e.codigo).toBe("VALIDACION");
+    expect(e.errores).toEqual({
+      paises_destino: "Obligatorio: hay transferencia internacional",
+      mecanismo_transferencia: "Elige el mecanismo habilitante: hay transferencia internacional (no vale NO APLICA ni PENDIENTE)",
+    });
+    expect(await db.tratamiento.count()).toBe(0);
+  });
+
+  it("crear con terceros Sí exige encargados; con todo informado se guarda", async () => {
+    const e = await error(crearRat(db, { ...base(), intervienen_terceros: "Sí" }, USUARIO));
+    expect(e.errores).toEqual({ encargados_destinatarios: "Obligatorio: intervienen encargados o destinatarios" });
+    const r = await crearRat(
+      db,
+      { ...base(), intervienen_terceros: "Sí", encargados_destinatarios: "Proveedor de nómina", transferencia_internacional: "Sí", paises_destino: "EE.UU.", mecanismo_transferencia: "GARANTIAS_CLAUSULAS" },
+      USUARIO,
+    );
+    expect(r).toMatchObject({ encargados_destinatarios: "Proveedor de nómina", paises_destino: "EE.UU.", mecanismo_transferencia: "GARANTIAS_CLAUSULAS" });
+  });
+
+  it("EIPD: la categoría Sensible (D10) o Especial (D09) la exige; Personal (D01) no", async () => {
+    for (const dato of ["D10", "D09"]) {
+      const e = await error(crearRat(db, { ...base(), categoria_dato_max_id: dato }, USUARIO));
+      expect(e.errores).toEqual({ referencia_eipd: "Obligatorio: se tratan datos sensibles o de categoría especial (art. 15 ter d)" });
+    }
+    const r = await crearRat(db, { ...base(), categoria_dato_max_id: "D10", referencia_eipd: "EIPD-2026-03 v1.2" }, USUARIO);
+    expect(r.referencia_eipd).toBe("EIPD-2026-03 v1.2");
+    await expect(crearRat(db, { ...base(), gran_escala: "PENDIENTE", usa_ia: "PENDIENTE" }, USUARIO)).resolves.toBeTruthy();
+  });
+
+  it("editar un RAT válido a transferencia Sí sin países falla y no cambia nada", async () => {
+    const r = await crearRat(db, base(), USUARIO);
+    const e = await error(actualizarRat(db, r.tratamiento_id, { transferencia_internacional: "Sí" }, USUARIO));
+    expect(e.codigo).toBe("VALIDACION");
+    expect(e.errores?.paises_destino).toBe("Obligatorio: hay transferencia internacional");
+    expect(e.errores?.mecanismo_transferencia).toMatch(/hay transferencia internacional/); // quedó NO_APLICA del alta
+    expect((await obtenerRat(db, r.tratamiento_id))?.transferencia_internacional).toBe("No");
+  });
+
+  it("editar a gran escala sin EIPD falla con el artículo", async () => {
+    const r = await crearRat(db, base(), USUARIO);
+    const e = await error(actualizarRat(db, r.tratamiento_id, { gran_escala: "SI" }, USUARIO));
+    expect(e.errores).toEqual({ referencia_eipd: "Obligatorio: el tratamiento es a gran escala (art. 15 ter b)" });
+  });
+
+  it("responder No limpia los campos dependientes", async () => {
+    const r = await crearRat(
+      db,
+      { ...base(), intervienen_terceros: "Sí", encargados_destinatarios: "Proveedor", transferencia_internacional: "Sí", paises_destino: "Perú", mecanismo_transferencia: "PAIS_NIVEL_ADECUADO" },
+      USUARIO,
+    );
+    const editado = await actualizarRat(db, r.tratamiento_id, { transferencia_internacional: "No", intervienen_terceros: "No" }, USUARIO);
+    expect(editado).toMatchObject({ paises_destino: null, mecanismo_transferencia: "NO_APLICA", encargados_destinatarios: null });
+    // En el alta también: con No, lo que venga en los dependientes no se guarda.
+    const nuevo = await crearRat(db, { ...base(), paises_destino: "Perú", encargados_destinatarios: "X" }, USUARIO);
+    expect(nuevo).toMatchObject({ paises_destino: null, mecanismo_transferencia: "NO_APLICA", encargados_destinatarios: null });
+  });
+
+  it("cambiarEstado a En revisión rechaza un RAT antiguo que no cumple las reglas", async () => {
+    const r = await crearRat(db, completo(), USUARIO);
+    // Como un RAT importado: transferencia Sí sin países ni mecanismo (se escribe directo, sin pasar por el servicio).
+    await db.tratamiento.update({
+      where: { tratamiento_id: r.tratamiento_id },
+      data: { transferencia_internacional: "Sí", paises_destino: null, mecanismo_transferencia: null },
+    });
+    const e = await error(cambiarEstado(db, r.tratamiento_id, { a: ESTADO.EN_REVISION }, USUARIO));
+    expect(e.errores).toEqual({
+      paises_destino: "Obligatorio: hay transferencia internacional",
+      mecanismo_transferencia: "Obligatorio: hay transferencia internacional",
+    });
+    expect((await obtenerRat(db, r.tratamiento_id))?.estado_registro).toBe(ESTADO.BORRADOR);
+  });
+
+  it("la auditoría EDITAR registra la limpieza de los campos dependientes", async () => {
+    const r = await crearRat(
+      db,
+      { ...base(), intervienen_terceros: "Sí", encargados_destinatarios: "Proveedor", transferencia_internacional: "Sí", paises_destino: "Perú", mecanismo_transferencia: "PAIS_NIVEL_ADECUADO" },
+      USUARIO,
+    );
+    await actualizarRat(db, r.tratamiento_id, { transferencia_internacional: "No", intervienen_terceros: "No" }, USUARIO);
+    const filas = await db.auditoria.findMany({ where: { entidad_id: r.tratamiento_id } });
+    const editar = filas.filter((f) => f.accion.startsWith(`EDITAR ${r.tratamiento_id}`));
+    expect(editar).toHaveLength(1);
+    expect(JSON.parse(editar[0].valor_nuevo!)).toMatchObject({
+      transferencia_internacional: "No",
+      intervienen_terceros: "No",
+      paises_destino: null,
+      mecanismo_transferencia: "NO_APLICA",
+      encargados_destinatarios: null,
+    });
+  });
+
+  it("editar sin enviar la categoría usa la guardada: si es Sensible, exige la EIPD", async () => {
+    const r = await crearRat(db, { ...base(), categoria_dato_max_id: "D10", referencia_eipd: "EIPD-1" }, USUARIO);
+    const e = await error(actualizarRat(db, r.tratamiento_id, { referencia_eipd: null, proceso: "Nómina 2" }, USUARIO));
+    expect(e.errores).toEqual({ referencia_eipd: "Obligatorio: se tratan datos sensibles o de categoría especial (art. 15 ter d)" });
   });
 });

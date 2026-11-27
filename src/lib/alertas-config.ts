@@ -47,3 +47,12 @@ export function enVentanaDeAviso(diasRestantes: number, umbrales: readonly numbe
   if (umbrales.length === 0) return false;
   return diasRestantes <= Math.max(...umbrales);
 }
+
+// HU-20 criterio 2 (umbrales escalonados): umbral alcanzado con `diasRestantes` días por delante, es decir, el menor
+// umbral configurado que sea ≥ días restantes (12 días con [60, 30] → 30; 45 días → 60). Null si ninguno aplica
+// (fuera de la ventana) o si ya venció (días negativos). No depende del orden de la lista.
+export function umbralAlcanzado(diasRestantes: number, umbrales: readonly number[]): number | null {
+  if (diasRestantes < 0) return null;
+  const alcanzados = umbrales.filter((u) => u >= diasRestantes);
+  return alcanzados.length > 0 ? Math.min(...alcanzados) : null;
+}

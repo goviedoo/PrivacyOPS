@@ -1,6 +1,7 @@
 import { esFechaIso } from "../../lib/fecha";
 import { REQUERIDOS_APROBADO, REQUERIDOS_BORRADOR, REQUERIDOS_EN_REVISION } from "./requeridos";
 import { LONGITUD_RAT, type Limite } from "./longitudes";
+import { erroresCondicionales, vacio, type ContextoCondicional } from "./condicionales";
 import {
   ESTADO,
   ESTADOS_ACTIVIDAD,
@@ -30,12 +31,10 @@ const ENUMS: Record<string, readonly string[]> = {
   mecanismo_transferencia: MECANISMO_TRANSFERENCIA,
 };
 
-// Códigos de catálogo: texto. La existencia en catálogo se valida en service.ts (exigirCatalogos).
+// Códigos de catálogo: texto. La existencia en catálogo se valida en service.ts (exigirValido).
 const CODIGO_CAMPOS = ["cat_finalidad_id", "cat_categoria_titular_id", "categoria_dato_max_id"] as const;
 
-export function vacio(v: unknown): boolean {
-  return v == null || (typeof v === "string" && v.trim() === "");
-}
+export { vacio };
 
 // Acepta Date o "YYYY-MM-DD"; rechaza fechas inexistentes como 2026-02-30 (validación de calendario en lib/fecha.ts).
 export function parseFecha(v: unknown): Date | null {
@@ -66,7 +65,13 @@ export function erroresTipoLongitud(datos: Record<string, unknown>, mapa: Record
   return errores;
 }
 
-export function validarRat(datos: Record<string, unknown>, destino: DestinoValidacion): Record<string, string> {
+// `contexto`: si la categoría de dato más sensible es Sensible o Especial (lo resuelve quien llama; ver condicionales.ts).
+// El servidor siempre lo pasa; sin él, esa regla de la EIPD no se activa.
+export function validarRat(
+  datos: Record<string, unknown>,
+  destino: DestinoValidacion,
+  contexto: ContextoCondicional = { categoriaSensible: false },
+): Record<string, string> {
   const requeridos: readonly string[] = [
     ...REQUERIDOS_BORRADOR,
     ...(destino !== ESTADO.BORRADOR ? REQUERIDOS_EN_REVISION : []),
@@ -86,5 +91,7 @@ export function validarRat(datos: Record<string, unknown>, destino: DestinoValid
     errores.fecha_ultima_revision = "Fecha no válida";
   }
   for (const [campo, e] of Object.entries(erroresTipoLongitud(datos, LONGITUD_RAT))) errores[campo] ??= e;
+  // Reglas condicionales (HU-15 c4): desde Borrador, sea cual sea el destino.
+  for (const [campo, e] of Object.entries(erroresCondicionales(datos, contexto))) errores[campo] ??= e;
   return errores;
 }

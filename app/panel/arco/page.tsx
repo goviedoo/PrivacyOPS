@@ -1,3 +1,4 @@
+import { CabeceraSeccion } from "../_components/cabecera-seccion";
 import { prisma } from "@/lib/prisma";
 import { sesionActual } from "@/lib/auth";
 import { paginaDenegada } from "@/modules/usuarios/permisos";
@@ -23,7 +24,11 @@ export default async function ListaArco({ searchParams }: Props) {
 
   return (
     <>
-      <h1>Solicitudes ARCO+</h1>
+      <CabeceraSeccion
+        icono="bandeja"
+        titulo="Solicitudes ARCO+"
+        descripcion="Solicitudes de derechos de los titulares, con su estado y plazo legal de respuesta."
+      />
       <BandejaArco inicial={inicial} filtrosIniciales={aFiltrosBandeja(valor)} />
     </>
   );

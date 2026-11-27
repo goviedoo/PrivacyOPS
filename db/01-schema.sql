@@ -148,6 +148,7 @@ CREATE TABLE auditoria (
     valor_anterior text        NULL,
     valor_nuevo    text        NULL,
     INDEX idx_auditoria_fecha (fecha_hora, auditoria_id),           -- listado de auditoría: orden y filtro por fecha
+    INDEX idx_auditoria_entidad (entidad, entidad_id, fecha_hora),  -- filtro por módulo e historial de una ficha (RAT)
     CONSTRAINT fk_auditoria_usuario FOREIGN KEY (usuario_id) REFERENCES usuario_administrador(usuario_id)
 );
 
@@ -599,6 +600,9 @@ SELECT
     cd.tipo                                       AS tipo_dato_max,
     (SELECT count(*) FROM tercero x
       WHERE x.tratamiento_id = t.tratamiento_id)  AS n_terceros,
+    -- estado_revision NO es autoritativo: CURDATE() usa la zona de la sesión MySQL y entre ~20:00 y 24:00 de
+    -- Santiago contradice a la aplicación. La regla vigente es estadoRevision (src/modules/rat/vigencia.ts, día de
+    -- Santiago). Ningún código lee esta columna; se mantiene solo por compatibilidad del esquema.
     CASE
         WHEN t.fecha_ultima_revision IS NULL THEN 'Sin fecha'
         WHEN DATE_ADD(t.fecha_ultima_revision, INTERVAL 12 MONTH) < CURDATE() THEN 'Vencida'
