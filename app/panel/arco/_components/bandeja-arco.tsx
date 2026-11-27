@@ -18,7 +18,6 @@ import { enviarJson, erroresDe } from "../../_components/api-cliente";
 import { EstadoVacio } from "../../_components/estado";
 import { fechaCorta } from "../../_components/fecha";
 import { PlazoBadge } from "../../_components/insignias";
-import { Icono } from "../../../_components/iconos";
 import { ESTADO_ARCO, TONO_ESTADO_ARCO } from "./formato";
 
 type Props = { inicial: RespuestaBusquedaArco; filtrosIniciales: FiltrosBandeja };
@@ -188,10 +187,10 @@ export function BandejaArco({ inicial, filtrosIniciales }: Props) {
                 <tr>
                   <th scope="col">Caso</th>
                   <th scope="col">Derecho</th>
+                  <th scope="col">Responsable</th>
                   <th scope="col">Estado</th>
                   <th scope="col">Recibida</th>
                   <th scope="col">Plazo</th>
-                  <th scope="col">Gestión</th>
                   <th scope="col">Acciones</th>
                 </tr>
               </thead>
@@ -202,6 +201,7 @@ export function BandejaArco({ inicial, filtrosIniciales }: Props) {
                       <Link href={`/panel/arco/${s.solicitud_arco_id}`}>{s.numero_caso}</Link>
                     </td>
                     <td data-label="Derecho" className="actividad">{s.soli_tipo}</td>
+                    <td data-label="Responsable">{s.responsable?.nombre ?? "—"}</td>
                     <td data-label="Estado"><span className={TONO_ESTADO_ARCO[s.estado_arco_id] ?? "badge"}>{ESTADO_ARCO[s.estado_arco_id] ?? s.estado_arco_id}</span></td>
                     <td data-label="Recibida" className="numero">{fechaCorta(s.fecha_hora_creacion)}</td>
                     <td data-label="Plazo">
@@ -212,13 +212,6 @@ export function BandejaArco({ inicial, filtrosIniciales }: Props) {
                         cerrada={!correPlazo(s.estado_arco_id)}
                         porVencer={s.plazo_por_vencer}
                       />
-                    </td>
-                    <td data-label="Gestión">
-                      {s.activo ? (
-                        <span className="gestion gestion-tomada"><Icono nombre="candado" /> En gestión</span>
-                      ) : (
-                        <span className="gestion">Disponible</span>
-                      )}
                     </td>
                     <td className="celda-accion">
                       <Link className="btn btn-pill" href={`/panel/arco/${s.solicitud_arco_id}`} aria-label={`Ver solicitud ${s.numero_caso}`}>Ver</Link>

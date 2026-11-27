@@ -26,6 +26,11 @@ describe("accionVencida", () => {
     expect(accionVencida({ fecha_termino: termino("2026-11-25"), estado: "PENDIENTE" }, hoy)).toBe(false);
     expect(accionVencida({ fecha_termino: termino("2026-11-01"), estado: "COMPLETADO" }, hoy)).toBe(false);
   });
+  it("el día es el de Chile: 26 nov 22:30 en Santiago (27 nov en UTC) no vence la del 26 y sí la del 25", () => {
+    const noche = new Date("2026-11-27T01:30:00Z");
+    expect(accionVencida({ fecha_termino: termino("2026-11-26"), estado: "PENDIENTE" }, noche)).toBe(false);
+    expect(accionVencida({ fecha_termino: termino("2026-11-25"), estado: "PENDIENTE" }, noche)).toBe(true);
+  });
 });
 
 describe("validarEvaluacion", () => {

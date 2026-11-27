@@ -4,9 +4,9 @@ import { leerBooleano, leerTexto } from "@/lib/query";
 import { conPermiso } from "@/modules/usuarios/permisos";
 import { crearUsuario, listarUsuarios, type FiltrosUsuarios } from "@/modules/usuarios/servicio";
 
-const ROLES_FILTRO = ["SUPERADMIN", "AUDITOR", "OPERATIVO"] as const;
+const ROLES_FILTRO = ["SUPERADMIN", "DPO", "AUDITOR", "OPERATIVO"] as const;
 
-// HU-04 criterio 1: listado con nombre, correo, rol, estado y último acceso. Solo SUPERADMIN (cuentas · consultar).
+// HU-04 criterio 1: listado con nombre, correo, rol, estado y último acceso. Solo SUPERADMIN y DPO (cuentas · consultar).
 export const GET = conPermiso("cuentas", "consultar", async (req) => {
   const sp = new URL(req.url).searchParams;
   const errors: Record<string, string> = {};

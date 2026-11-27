@@ -2,10 +2,10 @@
 import type { Modulo } from "@/modules/usuarios/permisos";
 
 // Rol como texto (nombre corto, usado en la barra lateral).
-export const ROL_TEXTO: Record<string, string> = { SUPERADMIN: "Superadministrador", AUDITOR: "Auditor", OPERATIVO: "Operativo" };
+export const ROL_TEXTO: Record<string, string> = { SUPERADMIN: "Superadministrador", DPO: "Delegado de Protección de Datos", AUDITOR: "Auditor", OPERATIVO: "Operativo" };
 
 // Rol con numeración de HU-03 (Auditor (1), Operativo (2)), para tablas y selectores.
-export const ROL_ETIQUETA: Record<string, string> = { SUPERADMIN: "Superadministrador", AUDITOR: "Auditor (1)", OPERATIVO: "Operativo (2)" };
+export const ROL_ETIQUETA: Record<string, string> = { SUPERADMIN: "Superadministrador", DPO: "Delegado de Protección de Datos", AUDITOR: "Auditor (1)", OPERATIVO: "Operativo (2)" };
 
 // Nombre de cada módulo de la matriz de permisos (HU-05).
 export const NOMBRE_MODULO: Record<Modulo, string> = {

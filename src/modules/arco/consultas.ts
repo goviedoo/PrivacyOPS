@@ -14,6 +14,7 @@ const SELECCION_BANDEJA = {
   fecha_hora_creacion: true,
   fecha_hora_limite: true,
   activo: true,
+  responsable: { select: { nombre: true } },
 } satisfies Prisma.solicitud_arcoSelect;
 
 // Bandeja: búsqueda, filtros, orden y paginación en SQL. Si la página pedida está fuera de rango, se muestra la última.
@@ -47,13 +48,25 @@ export async function buscarSolicitudesArco(
   return { items, total, page, pageSize: filtros.pageSize, paginas };
 }
 
+// Operativos activos que el DPO puede asignar como responsable de una solicitud.
+export async function listarOperativosAsignables(db: Db) {
+  return db.usuario_administrador.findMany({
+    where: { tipo_rol: "OPERATIVO", activo: true },
+    select: { usuario_id: true, nombre: true },
+    orderBy: { nombre: "asc" },
+  });
+}
+
 // Detalle: datos del titular y de la solicitud. Null si no existe.
 // paso_revision_hecho: la solicitud pasó alguna vez por EN_PROCESO. El historial no guarda el estado, así que
 // se lee de la auditoría, donde cada cambio de estado queda como "ESTADO <id> <de> -> <a>[: motivo]".
 export async function obtenerSolicitudArco(db: Db, id: string, ahora: Date = new Date(), umbrales: readonly number[] = umbralesArco()) {
   const s = await db.solicitud_arco.findUnique({
     where: { solicitud_arco_id: id },
-    include: { titulares: { select: { rut: true, nombre_completo: true, correo_titular: true } } },
+    include: {
+      titulares: { select: { rut: true, nombre_completo: true, correo_titular: true } },
+      responsable: { select: { usuario_id: true, nombre: true } },
+    },
   });
   if (!s) return null;
   const cambios = await db.auditoria.findMany({

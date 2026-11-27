@@ -8,7 +8,8 @@ import { hash } from "bcryptjs";
 import mysql from "mysql2/promise";
 import { aplicarTriggers } from "../../src/lib/db-triggers";
 
-export const ARCHIVO_ENV_E2E = join(__dirname, ".env.e2e");
+// E2E_ENV_FILE permite corridas paralelas aisladas (una BD, un puerto y un archivo de credenciales por corrida).
+export const ARCHIVO_ENV_E2E = process.env.E2E_ENV_FILE ?? join(__dirname, ".env.e2e");
 const URL_E2E = process.env.E2E_DATABASE_URL ?? "mysql://rat:rat@127.0.0.1:3306/rat_test";
 
 // Cuentas de prueba. Correos en el dominio .test.local (reservado, nunca real).
@@ -16,6 +17,8 @@ export const CUENTAS_E2E = [
   { clave: "SUPERADMIN", id: "USR-E2E-SUP", rol: "SUPERADMIN", correo: "superadmin.e2e@test.local", nombre: "Superadmin E2E" },
   { clave: "AUDITOR", id: "USR-E2E-AUD", rol: "AUDITOR", correo: "auditor.e2e@test.local", nombre: "Auditor E2E" },
   { clave: "OPERATIVO", id: "USR-E2E-OPE", rol: "OPERATIVO", correo: "operativo.e2e@test.local", nombre: "Operativo E2E" },
+  { clave: "DPO", id: "USR-E2E-DPO", rol: "DPO", correo: "dpo.e2e@test.local", nombre: "DPO E2E" },
+  { clave: "OPERATIVO2", id: "USR-E2E-OP2", rol: "OPERATIVO", correo: "operativo2.e2e@test.local", nombre: "Operativo Dos E2E" },
   // Auxiliares: se mutan en los tests (edición, cambio de rol, desactivación, sesión revocada).
   { clave: "GESTIONADO", id: "USR-E2E-GES", rol: "OPERATIVO", correo: "gestionado.e2e@test.local", nombre: "Usuario Gestionado E2E" },
   { clave: "REVOCABLE", id: "USR-E2E-REV", rol: "OPERATIVO", correo: "revocable.e2e@test.local", nombre: "Sesion Revocable E2E" },
@@ -48,7 +51,7 @@ export async function prepararBaseE2E() {
       );
     }
 
-    // Titular y solicitudes ARCO+ de prueba (dependen de las cuentas: usuario_activo_id).
+    // Titular y solicitudes ARCO+ de prueba (sin responsable: los tests lo asignan).
     await conn.query(fs.readFileSync(join(__dirname, "datos-arco.sql"), "utf8"));
 
     // El secreto de sesión se conserva entre corridas: la app en marcha lo usa para verificar tokens.

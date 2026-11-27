@@ -4,7 +4,7 @@ import { compare } from "bcryptjs";
 import { invalidarSesiones, type Sesion } from "../../lib/auth";
 import { vaciarAuditoriaDePrueba } from "../../../tests/helpers/auditoria-prueba";
 import { ErrorDominio } from "../rat/errors";
-import { crearSolicitudArco, tomarSolicitud } from "../arco/service";
+import { asignarResponsable, crearSolicitudArco } from "../arco/service";
 import { actualizarUsuario, crearUsuario, listarUsuarios, obtenerUsuario } from "./servicio";
 
 // HU-03, HU-04: servicio de cuentas contra rat_test. Prefijo USV- para no chocar con otros tests.
@@ -13,10 +13,12 @@ const SA = "USV-SA";
 const SA2 = "USV-SA2";
 const OP = "USV-OP";
 const AUD = "USV-AUD";
+const DPO = "USV-DPO";
 const PASS = "Clave-segura-123";
 
 const actorSA = (): Sesion => ({ usuarioId: SA, rol: "SUPERADMIN", nombre: "SA" });
 const actorOP = (): Sesion => ({ usuarioId: OP, rol: "OPERATIVO", nombre: "OP" });
+const actorDPO = (): Sesion => ({ usuarioId: DPO, rol: "DPO", nombre: "DPO" });
 
 const datosNuevo = (correo: string, extra: Partial<Parameters<typeof crearUsuario>[1]> = {}) => ({
   nombre: "Nueva Persona",
@@ -43,6 +45,7 @@ beforeAll(async () => {
     { usuario_id: SA2, correo_electronico: "usv-sa2@rat.local", tipo_rol: "SUPERADMIN", nombre: "SA2" },
     { usuario_id: OP, correo_electronico: "usv-op@rat.local", tipo_rol: "OPERATIVO", nombre: "OP" },
     { usuario_id: AUD, correo_electronico: "usv-aud@rat.local", tipo_rol: "AUDITOR", nombre: "Auditora Test" },
+    { usuario_id: DPO, correo_electronico: "usv-dpo@rat.local", tipo_rol: "DPO", nombre: "DPO Test" },
   ];
   for (const u of base) {
     await db.usuario_administrador.upsert({
@@ -55,12 +58,13 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await vaciarAuditoriaDePrueba();
-  for (const id of [SA, SA2, OP, AUD]) {
+  for (const id of [SA, SA2, OP, AUD, DPO]) {
     await db.usuario_administrador.update({ where: { usuario_id: id }, data: { activo: true, version_sesion: 0 } });
   }
   await db.usuario_administrador.update({ where: { usuario_id: AUD }, data: { tipo_rol: "AUDITOR", nombre: "Auditora Test", telefono: null, correo_electronico: "usv-aud@rat.local" } });
   await db.usuario_administrador.update({ where: { usuario_id: SA }, data: { tipo_rol: "SUPERADMIN" } });
   await db.usuario_administrador.update({ where: { usuario_id: OP }, data: { tipo_rol: "OPERATIVO" } });
+  await db.usuario_administrador.update({ where: { usuario_id: DPO }, data: { tipo_rol: "DPO" } });
   await db.usuario_administrador.deleteMany({ where: { correo_electronico: { startsWith: "usv-nuevo" } } }).catch(() => undefined);
 });
 
@@ -212,6 +216,45 @@ describe("actualizarUsuario (HU-04)", () => {
   });
 });
 
+describe("DPO (mismos permisos de cuentas que el Superadministrador, salvo sobre SUPERADMIN)", () => {
+  it("crea cuentas con rol DPO, AUDITOR u OPERATIVO", async () => {
+    const v = await crearUsuario(db, datosNuevo("usv-nuevo5@rat.local", { tipo_rol: "DPO" }), actorDPO());
+    expect(v.tipo_rol).toBe("DPO");
+    expect(await db.auditoria.count({ where: { accion: "CREAR_USUARIO", usuario_id: DPO } })).toBe(1);
+  });
+
+  it("cambia el rol de una cuenta OPERATIVO a DPO y la desactiva", async () => {
+    const v = await actualizarUsuario(db, OP, { tipo_rol: "DPO" }, actorDPO());
+    expect(v.tipo_rol).toBe("DPO");
+    const d = await actualizarUsuario(db, OP, { activo: false }, actorDPO());
+    expect(d.activo).toBe(false);
+  });
+
+  it("no puede desactivar ni cambiar el rol de un SUPERADMIN aunque haya otro activo (CONFLICTO)", async () => {
+    await db.usuario_administrador.update({ where: { usuario_id: SA2 }, data: { activo: true } });
+    const e1 = await error(actualizarUsuario(db, SA, { activo: false }, actorDPO()));
+    const e2 = await error(actualizarUsuario(db, SA2, { activo: false }, actorDPO()));
+    const e3 = await error(actualizarUsuario(db, SA2, { tipo_rol: "AUDITOR" }, actorDPO()));
+    const e4 = await error(actualizarUsuario(db, SA2, { nombre: "Otro" }, actorDPO()));
+    for (const e of [e1, e2, e3, e4]) expect(e.codigo).toBe("CONFLICTO");
+    expect((await db.usuario_administrador.findUniqueOrThrow({ where: { usuario_id: SA } })).activo).toBe(true);
+    expect((await db.usuario_administrador.findUniqueOrThrow({ where: { usuario_id: SA2 } })).activo).toBe(true);
+    expect(await db.auditoria.count()).toBe(0);
+  });
+
+  it("no puede desactivarse a sí mismo (VALIDACION errors.activo)", async () => {
+    const e = await error(actualizarUsuario(db, DPO, { activo: false }, actorDPO()));
+    expect(e.codigo).toBe("VALIDACION");
+    expect(e.errores).toHaveProperty("activo");
+  });
+
+  it("no asigna SUPERADMIN (VALIDACION errors.tipo_rol)", async () => {
+    const e = await error(actualizarUsuario(db, AUD, { tipo_rol: "SUPERADMIN" }, actorDPO()));
+    expect(e.codigo).toBe("VALIDACION");
+    expect(e.errores).toHaveProperty("tipo_rol");
+  });
+});
+
 describe("consultas de usuarios", () => {
   it("listarUsuarios filtra por texto, rol y estado; nunca expone el hash", async () => {
     await db.usuario_administrador.update({ where: { usuario_id: AUD }, data: { activo: false } });
@@ -239,8 +282,8 @@ describe("consultas de usuarios", () => {
   });
 });
 
-describe("desactivar con solicitudes ARCO tomadas (H)", () => {
-  it("libera en la misma transacción las solicitudes que tenía tomadas y lo registra en DESACTIVAR_USUARIO", async () => {
+describe("desactivar con solicitudes ARCO asignadas", () => {
+  it("quita el responsable de sus solicitudes no terminales y lo audita como QUITAR_RESPONSABLE", async () => {
     await db.historial_solicitud_arco.deleteMany();
     await db.solicitud_arco.deleteMany();
     await db.titulares.deleteMany();
@@ -253,15 +296,14 @@ describe("desactivar con solicitudes ARCO tomadas (H)", () => {
       descripcion: "Solicito acceso a mis datos",
       politica_aceptada: true,
     });
-    await tomarSolicitud(db, solicitud_arco_id, AUD);
-    expect((await db.solicitud_arco.findUniqueOrThrow({ where: { solicitud_arco_id } })).usuario_activo_id).toBe(AUD);
+    await asignarResponsable(db, solicitud_arco_id, OP, actorSA());
+    expect((await db.solicitud_arco.findUniqueOrThrow({ where: { solicitud_arco_id } })).responsable_id).toBe(OP);
 
-    await actualizarUsuario(db, AUD, { activo: false }, actorSA());
+    await actualizarUsuario(db, OP, { activo: false }, actorSA());
 
-    const s = await db.solicitud_arco.findUniqueOrThrow({ where: { solicitud_arco_id } });
-    expect(s).toMatchObject({ activo: false, usuario_activo_id: null });
+    expect((await db.solicitud_arco.findUniqueOrThrow({ where: { solicitud_arco_id } })).responsable_id).toBeNull();
+    expect(await db.auditoria.findFirst({ where: { accion: `QUITAR_RESPONSABLE ${solicitud_arco_id}` } })).toMatchObject({ valor_anterior: OP, valor_nuevo: null });
     const a = await db.auditoria.findFirstOrThrow({ where: { accion: "DESACTIVAR_USUARIO" } });
-    expect(a.valor_nuevo).toContain("false");
-    expect(a.valor_nuevo).toContain(solicitud_arco_id);
+    expect(a.valor_nuevo).toBe("false");
   });
 });

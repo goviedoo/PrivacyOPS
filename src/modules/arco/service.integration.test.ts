@@ -1,7 +1,8 @@
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { Sesion } from "../../lib/auth";
 import { ErrorDominio } from "../rat/errors";
-import { cambiarEstadoArco, crearSolicitudArco, liberarSolicitud, tomarSolicitud } from "./service";
+import { asignarResponsable, cambiarEstadoArco, crearSolicitudArco } from "./service";
 import { vaciarAuditoriaDePrueba } from "../../../tests/helpers/auditoria-prueba";
 import { listarAuditoria } from "../auditoria/consulta";
 
@@ -9,6 +10,10 @@ import { listarAuditoria } from "../auditoria/consulta";
 const db = new PrismaClient();
 const ADMIN_A = "USR-ARCO-A";
 const ADMIN_B = "USR-ARCO-B";
+const DPO = "USR-ARCO-DPO";
+const actorDPO: Sesion = { usuarioId: DPO, rol: "DPO", nombre: "DPO" };
+// Un operativo sólo cambia el estado de una solicitud asignada a él: el DPO le asigna el responsable.
+const asignar = (solicitudId: string, responsable: string) => asignarResponsable(db, solicitudId, responsable, actorDPO);
 
 const entrada = (over: Record<string, unknown> = {}) => ({
   rut: "12.345.678-5",
@@ -31,10 +36,14 @@ async function error(p: Promise<unknown>): Promise<ErrorDominio> {
 }
 
 beforeAll(async () => {
-  for (const [id, correo] of [[ADMIN_A, "arco-a@rat.local"], [ADMIN_B, "arco-b@rat.local"], ["USR-ARCO-C", "arco-c@rat.local"]] as const) {
+  for (const [id, correo, rol] of [
+    [ADMIN_A, "arco-a@rat.local", "OPERATIVO"],
+    [ADMIN_B, "arco-b@rat.local", "OPERATIVO"],
+    [DPO, "arco-dpo@rat.local", "DPO"],
+  ] as const) {
     await db.usuario_administrador.upsert({
       where: { correo_electronico: correo },
-      create: { usuario_id: id, correo_electronico: correo, tipo_rol: "OPERATIVO", password_hash: "x" },
+      create: { usuario_id: id, correo_electronico: correo, tipo_rol: rol, password_hash: "x" },
       update: {},
     });
   }
@@ -110,96 +119,63 @@ describe("solicitud ARCO: creación (HU-02)", () => {
   });
 });
 
-describe("solicitud ARCO: toma exclusiva (activo)", () => {
-  it("el primer administrador la toma; el segundo recibe conflicto", async () => {
+describe("solicitud ARCO: quién puede cambiar el estado", () => {
+  it("operativo sin responsable asignado: 409 y el estado no cambia", async () => {
     const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
-
-    const tomada = await tomarSolicitud(db, solicitud_arco_id, ADMIN_A);
-    expect(tomada.activo).toBe(true);
-    expect(tomada.usuario_activo_id).toBe(ADMIN_A);
-
-    const e = await error(tomarSolicitud(db, solicitud_arco_id, ADMIN_B));
-    expect(e.codigo).toBe("CONFLICTO");
-    expect((await db.solicitud_arco.findUniqueOrThrow({ where: { solicitud_arco_id } })).usuario_activo_id).toBe(ADMIN_A);
+    const e = await error(cambiarEstadoArco(db, solicitud_arco_id, "EN_PROCESO", null, ADMIN_A));
+    expect(e).toMatchObject({ codigo: "CONFLICTO", message: "Esta solicitud aún no tiene responsable asignado" });
+    expect((await db.solicitud_arco.findUniqueOrThrow({ where: { solicitud_arco_id } })).estado_arco_id).toBe("RECIBIDA");
   });
 
-  it("dos tomas simultáneas: sólo una gana", async () => {
+  it("operativo asignado a otro: 409 y el estado no cambia", async () => {
     const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
-    const resultados = await Promise.allSettled([
-      tomarSolicitud(db, solicitud_arco_id, ADMIN_A),
-      tomarSolicitud(db, solicitud_arco_id, ADMIN_B),
-    ]);
-    expect(resultados.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    expect(await db.historial_solicitud_arco.count()).toBe(1);
+    await asignar(solicitud_arco_id, ADMIN_B);
+    const e = await error(cambiarEstadoArco(db, solicitud_arco_id, "EN_PROCESO", null, ADMIN_A));
+    expect(e).toMatchObject({ codigo: "CONFLICTO", message: "Esta solicitud está asignada a otro responsable" });
+    expect((await db.solicitud_arco.findUniqueOrThrow({ where: { solicitud_arco_id } })).estado_arco_id).toBe("RECIBIDA");
   });
 
-  it("tomar de nuevo por quien ya la tiene es idempotente y no duplica el historial", async () => {
+  it("operativo asignado puede cambiar el estado", async () => {
     const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
-    await tomarSolicitud(db, solicitud_arco_id, ADMIN_A);
-    await tomarSolicitud(db, solicitud_arco_id, ADMIN_A);
-    expect(await db.historial_solicitud_arco.count()).toBe(1);
+    await asignar(solicitud_arco_id, ADMIN_A);
+    expect((await cambiarEstadoArco(db, solicitud_arco_id, "EN_PROCESO", null, ADMIN_A)).estado_arco_id).toBe("EN_PROCESO");
   });
 
-  it("sólo quien la tomó puede liberarla; después otro puede tomarla", async () => {
+  it("al reasignar, el operativo anterior deja de poder cambiar el estado", async () => {
     const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
-    await tomarSolicitud(db, solicitud_arco_id, ADMIN_A);
-
-    const e = await error(liberarSolicitud(db, solicitud_arco_id, ADMIN_B));
-    expect(e.codigo).toBe("CONFLICTO");
-
-    expect(await liberarSolicitud(db, solicitud_arco_id, ADMIN_A)).toEqual({ solicitud_arco_id, activo: false });
-    const fila = await db.solicitud_arco.findUniqueOrThrow({ where: { solicitud_arco_id } });
-    expect(fila.activo).toBe(false);
-    expect(fila.usuario_activo_id).toBeNull();
-
-    expect((await tomarSolicitud(db, solicitud_arco_id, ADMIN_B)).usuario_activo_id).toBe(ADMIN_B);
+    await asignar(solicitud_arco_id, ADMIN_A);
+    await asignar(solicitud_arco_id, ADMIN_B);
+    expect((await error(cambiarEstadoArco(db, solicitud_arco_id, "EN_PROCESO", null, ADMIN_A))).codigo).toBe("CONFLICTO");
   });
 
-  it("liberar una solicitud no tomada es conflicto; una inexistente, no encontrada", async () => {
+  it("DPO puede cambiar el estado sin responsable asignado", async () => {
     const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
-    expect((await error(liberarSolicitud(db, solicitud_arco_id, ADMIN_A))).codigo).toBe("CONFLICTO");
-    expect((await error(tomarSolicitud(db, "NO-EXISTE", ADMIN_A))).codigo).toBe("NO_ENCONTRADO");
-  });
-
-  it("la BD rechaza activo = true sin administrador asignado", async () => {
-    const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
-    await expect(
-      db.solicitud_arco.update({ where: { solicitud_arco_id }, data: { activo: true } }),
-    ).rejects.toThrow();
-  });
-
-  it("toda toma y liberación queda en auditoría", async () => {
-    const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
-    await tomarSolicitud(db, solicitud_arco_id, ADMIN_A);
-    await liberarSolicitud(db, solicitud_arco_id, ADMIN_A);
-    const acciones = (await db.auditoria.findMany({ orderBy: { fecha_hora: "asc" } })).map((a) => a.accion);
-    expect(acciones).toEqual([`TOMAR ${solicitud_arco_id}`, `LIBERAR ${solicitud_arco_id}`]);
+    expect((await cambiarEstadoArco(db, solicitud_arco_id, "EN_PROCESO", null, DPO)).estado_arco_id).toBe("EN_PROCESO");
   });
 });
 
 describe("solicitud ARCO: cambio de estado sobre una vista desactualizada", () => {
   it("rechaza (409) si la solicitud ya no está en el estado que se veía en pantalla, sin cambiarla", async () => {
     const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
-    await tomarSolicitud(db, solicitud_arco_id, ADMIN_A);
+    await asignar(solicitud_arco_id, ADMIN_A);
     // Pestaña 1 la pasa a revisión; la pestaña 2 todavía la veía "Recibida" e intenta rechazarla.
     await cambiarEstadoArco(db, solicitud_arco_id, "EN_PROCESO", null, ADMIN_A, "RECIBIDA");
     const e = await error(cambiarEstadoArco(db, solicitud_arco_id, "RECHAZADA", "No procede", ADMIN_A, "RECIBIDA"));
     expect(e.codigo).toBe("CONFLICTO");
     const s = await db.solicitud_arco.findUniqueOrThrow({ where: { solicitud_arco_id } });
     expect(s.estado_arco_id).toBe("EN_PROCESO");
-    expect(s.activo).toBe(true);
   });
 
   it("acepta el cambio cuando el estado visto coincide con el actual", async () => {
     const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
-    await tomarSolicitud(db, solicitud_arco_id, ADMIN_A);
+    await asignar(solicitud_arco_id, ADMIN_A);
     const s = await cambiarEstadoArco(db, solicitud_arco_id, "EN_PROCESO", null, ADMIN_A, "RECIBIDA");
     expect(s.estado_arco_id).toBe("EN_PROCESO");
   });
 
   it("dos rechazos/aceptaciones simultáneos desde la misma vista: solo uno se aplica", async () => {
     const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
-    await tomarSolicitud(db, solicitud_arco_id, ADMIN_A);
+    await asignar(solicitud_arco_id, ADMIN_A);
     await cambiarEstadoArco(db, solicitud_arco_id, "EN_PROCESO", null, ADMIN_A);
     const resultados = await Promise.allSettled([
       cambiarEstadoArco(db, solicitud_arco_id, "RESPONDIDA", "Se entregan los datos", ADMIN_A, "EN_PROCESO"),
@@ -210,19 +186,19 @@ describe("solicitud ARCO: cambio de estado sobre una vista desactualizada", () =
 });
 
 describe("solicitud ARCO: cambio de estado", () => {
-  it("quien la tiene tomada avanza el estado y deja auditoría e historial", async () => {
+  it("el responsable asignado avanza el estado y deja auditoría e historial", async () => {
     const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
-    await tomarSolicitud(db, solicitud_arco_id, ADMIN_A);
+    await asignar(solicitud_arco_id, ADMIN_A);
     const s = await cambiarEstadoArco(db, solicitud_arco_id, "EN_PROCESO", null, ADMIN_A);
     expect(s.estado_arco_id).toBe("EN_PROCESO");
-    expect(await db.historial_solicitud_arco.count({ where: { solicitud_arco_id } })).toBe(2);
+    expect(await db.historial_solicitud_arco.count({ where: { solicitud_arco_id } })).toBe(1);
     const acciones = (await db.auditoria.findMany({ orderBy: { fecha_hora: "asc" } })).map((a) => a.accion);
     expect(acciones).toContain(`ESTADO ${solicitud_arco_id} RECIBIDA -> EN_PROCESO`);
   });
 
   it("la auditoría del cambio de estado incluye el motivo, recortado a 500 caracteres con \"…\"", async () => {
     const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
-    await tomarSolicitud(db, solicitud_arco_id, ADMIN_A);
+    await asignar(solicitud_arco_id, ADMIN_A);
     await cambiarEstadoArco(db, solicitud_arco_id, "EN_PROCESO", null, ADMIN_A);
     await cambiarEstadoArco(db, solicitud_arco_id, "RESPONDIDA", "Rectificación realizada", ADMIN_A);
     await cambiarEstadoArco(db, solicitud_arco_id, "CERRADA", "x".repeat(600), ADMIN_A);
@@ -233,7 +209,7 @@ describe("solicitud ARCO: cambio de estado", () => {
 
   it("el justificativo no puede superar 5000 caracteres (422) y no cambia el estado", async () => {
     const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
-    await tomarSolicitud(db, solicitud_arco_id, ADMIN_A);
+    await asignar(solicitud_arco_id, ADMIN_A);
     await cambiarEstadoArco(db, solicitud_arco_id, "EN_PROCESO", null, ADMIN_A);
     const e = await error(cambiarEstadoArco(db, solicitud_arco_id, "RESPONDIDA", "a".repeat(5001), ADMIN_A));
     expect(e.codigo).toBe("VALIDACION");
@@ -242,24 +218,16 @@ describe("solicitud ARCO: cambio de estado", () => {
     await cambiarEstadoArco(db, solicitud_arco_id, "RESPONDIDA", "a".repeat(5000), ADMIN_A);
   });
 
-  it("sin tomarla, o tomada por otro, no se puede cambiar el estado", async () => {
-    const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
-    expect((await error(cambiarEstadoArco(db, solicitud_arco_id, "EN_PROCESO", null, ADMIN_A))).codigo).toBe("CONFLICTO");
-    await tomarSolicitud(db, solicitud_arco_id, ADMIN_A);
-    expect((await error(cambiarEstadoArco(db, solicitud_arco_id, "EN_PROCESO", null, ADMIN_B))).codigo).toBe("CONFLICTO");
-    expect((await db.solicitud_arco.findUniqueOrThrow({ where: { solicitud_arco_id } })).estado_arco_id).toBe("RECIBIDA");
-  });
-
   it("rechaza transiciones no permitidas", async () => {
     const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
-    await tomarSolicitud(db, solicitud_arco_id, ADMIN_A);
+    await asignar(solicitud_arco_id, ADMIN_A);
     const e = await error(cambiarEstadoArco(db, solicitud_arco_id, "CERRADA", "Motivo", ADMIN_A));
     expect(e.codigo).toBe("CONFLICTO");
   });
 
   it("Rechazada y Cerrada exigen justificativo", async () => {
     const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
-    await tomarSolicitud(db, solicitud_arco_id, ADMIN_A);
+    await asignar(solicitud_arco_id, ADMIN_A);
     const e = await error(cambiarEstadoArco(db, solicitud_arco_id, "RECHAZADA", "   ", ADMIN_A));
     expect(e.errores).toHaveProperty("justificativo");
     expect((await error(cambiarEstadoArco(db, solicitud_arco_id, "RECHAZADA", null, ADMIN_A))).codigo).toBe("VALIDACION");
@@ -267,69 +235,29 @@ describe("solicitud ARCO: cambio de estado", () => {
     expect(ok.justificativo).toBe("Fuera de alcance de la ley");
   });
 
-  it("al llegar a Cerrada la solicitud se libera y ya no se puede tomar", async () => {
+  it("al llegar a Cerrada no admite más cambios de estado", async () => {
     const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
-    await tomarSolicitud(db, solicitud_arco_id, ADMIN_A);
+    await asignar(solicitud_arco_id, ADMIN_A);
     await cambiarEstadoArco(db, solicitud_arco_id, "EN_PROCESO", null, ADMIN_A);
     await cambiarEstadoArco(db, solicitud_arco_id, "RESPONDIDA", "Rectificación realizada", ADMIN_A);
     await cambiarEstadoArco(db, solicitud_arco_id, "CERRADA", "Caso resuelto", ADMIN_A);
-    const fila = await db.solicitud_arco.findUniqueOrThrow({ where: { solicitud_arco_id } });
-    expect(fila.activo).toBe(false);
-    expect(fila.usuario_activo_id).toBeNull();
-    expect((await error(tomarSolicitud(db, solicitud_arco_id, ADMIN_B))).codigo).toBe("CONFLICTO");
-  });
-});
-
-describe("solicitud ARCO: relevo por inactividad", () => {
-  // Deja la última actividad de la toma en `minutos` atrás.
-  async function envejecer(solicitudId: string, minutos: number) {
-    const hace = new Date(Date.now() - minutos * 60_000);
-    await db.historial_solicitud_arco.updateMany({ where: { solicitud_arco_id: solicitudId }, data: { fecha_hora: hace } });
-  }
-
-  it("otro administrador no puede tomar una solicitud con actividad reciente", async () => {
-    const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
-    await tomarSolicitud(db, solicitud_arco_id, ADMIN_A);
-    await envejecer(solicitud_arco_id, 10);
-    expect((await error(tomarSolicitud(db, solicitud_arco_id, ADMIN_B))).codigo).toBe("CONFLICTO");
-  });
-
-  it("tras 30 minutos sin actividad, otro administrador la toma y queda auditado", async () => {
-    const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
-    await tomarSolicitud(db, solicitud_arco_id, ADMIN_A);
-    await envejecer(solicitud_arco_id, 31);
-    const s = await tomarSolicitud(db, solicitud_arco_id, ADMIN_B);
-    expect(s.usuario_activo_id).toBe(ADMIN_B);
-    const acciones = (await db.auditoria.findMany({ orderBy: { fecha_hora: "asc" } })).map((a) => a.accion);
-    expect(acciones).toContain(`TOMAR ${solicitud_arco_id} (relevo por inactividad de ${ADMIN_A})`);
-    // El titular anterior ya no puede actuar sobre la solicitud.
-    expect((await error(cambiarEstadoArco(db, solicitud_arco_id, "EN_PROCESO", null, ADMIN_A))).codigo).toBe("CONFLICTO");
-  });
-
-  it("dos administradores compitiendo por una toma inactiva: sólo uno se queda con ella", async () => {
-    const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
-    await tomarSolicitud(db, solicitud_arco_id, ADMIN_A);
-    await envejecer(solicitud_arco_id, 60);
-    const resultados = await Promise.allSettled([
-      tomarSolicitud(db, solicitud_arco_id, ADMIN_B),
-      tomarSolicitud(db, solicitud_arco_id, "USR-ARCO-C"),
-    ]);
-    expect(resultados.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect((await error(cambiarEstadoArco(db, solicitud_arco_id, "RECHAZADA", "Otro motivo", ADMIN_A))).codigo).toBe("CONFLICTO");
+    expect((await db.solicitud_arco.findUniqueOrThrow({ where: { solicitud_arco_id } })).estado_arco_id).toBe("CERRADA");
   });
 });
 
 // HU-34: la auditoría ARCO+ guarda entidad "arco", el id de la solicitud y el estado antes/después.
-// Sin depender del orden por fecha_hora: ESTADO terminal y LIBERAR van en la misma tx y pueden empatar.
+// Sin depender del orden por fecha_hora.
 describe("solicitud ARCO: auditoría estructurada", () => {
-  it("tomar, cambiar estado y liberar dejan entidad arco y entidad_id; el estado va en valor_anterior/valor_nuevo", async () => {
+  it("asignar responsable y cambiar estado dejan entidad arco y entidad_id; el estado va en valor_anterior/valor_nuevo", async () => {
     const { solicitud_arco_id } = await crearSolicitudArco(db, entrada());
-    await tomarSolicitud(db, solicitud_arco_id, ADMIN_A);
+    await asignar(solicitud_arco_id, ADMIN_A);
     await cambiarEstadoArco(db, solicitud_arco_id, "EN_PROCESO", null, ADMIN_A);
     await cambiarEstadoArco(db, solicitud_arco_id, "RECHAZADA", "No procede", ADMIN_A);
-    await cambiarEstadoArco(db, solicitud_arco_id, "CERRADA", "Cierre", ADMIN_A); // terminal: también LIBERAR
+    await cambiarEstadoArco(db, solicitud_arco_id, "CERRADA", "Cierre", ADMIN_A);
 
     const logs = await db.auditoria.findMany();
-    expect(logs.map((l) => l.accion.split(" ")[0]).sort()).toEqual(["ESTADO", "ESTADO", "ESTADO", "LIBERAR", "TOMAR"]);
+    expect(logs.map((l) => l.accion.split(" ")[0]).sort()).toEqual(["ASIGNAR_RESPONSABLE", "ESTADO", "ESTADO", "ESTADO"]);
     expect(logs.every((l) => l.entidad === "arco" && l.entidad_id === solicitud_arco_id)).toBe(true);
     const estado = (de: string, a: string) => logs.find((l) => l.accion.startsWith(`ESTADO ${solicitud_arco_id} ${de} -> ${a}`))!;
     const enProceso = estado("RECIBIDA", "EN_PROCESO");
@@ -340,6 +268,6 @@ describe("solicitud ARCO: auditoría estructurada", () => {
     expect(JSON.parse(rechazada.valor_nuevo!)).toEqual({ estado_arco_id: "RECHAZADA", justificativo: "No procede" });
 
     const res = await listarAuditoria(db, { page: 1, pageSize: 20, modulo: "arco" });
-    expect(res.total).toBe(5);
+    expect(res.total).toBe(4);
   });
 });

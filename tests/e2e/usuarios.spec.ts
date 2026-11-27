@@ -2,7 +2,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { correo, cookieSesion, crearCuentaDesechable, fijarActivaCuenta, llamarApi, loginUI, password } from "./helpers";
 
-const BASE = "http://localhost:3100";
+const BASE = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 
 // Fila cuyo nombre (celda exacta) coincide; evita confundir "Auditor E2E" con "Api Auditor E2E".
 async function fila(page: Page, nombre: string) {

@@ -16,6 +16,11 @@ describe("describirAccion", () => {
     expect(describirAccion("IMPORT_RAT RAT-005 (hoja RAT) -> Borrador").detalle).toBe("RAT-005 (hoja RAT) → Borrador");
   });
 
+  it("asignación y quitado de responsable ARCO+", () => {
+    expect(describirAccion("ASIGNAR_RESPONSABLE ARCO-1")).toEqual({ codigo: "ASIGNAR_RESPONSABLE", nombre: "Responsable ARCO+ asignado", detalle: "ARCO-1" });
+    expect(describirAccion("QUITAR_RESPONSABLE ARCO-1").nombre).toBe("Responsable ARCO+ quitado");
+  });
+
   it("acceso denegado en lenguaje simple", () => {
     expect(describirAccion("ACCESO_DENEGADO consultar")).toEqual({ codigo: "ACCESO_DENEGADO", nombre: "Acceso denegado", detalle: "al consultar" });
   });

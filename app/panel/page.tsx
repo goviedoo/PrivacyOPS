@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { sesionActual } from "@/lib/auth";
 import { paginaDenegada, puede } from "@/modules/usuarios/permisos";
 import { dashboardParaRol, obtenerDashboard } from "@/modules/dashboard/indicadores";
+import { soloAsignadasA } from "@/modules/arco/busqueda";
 import { umbralesArco, umbralesRat } from "@/lib/alertas-config";
 import { Icono } from "../_components/iconos";
 import { AccesoDenegado } from "./_components/acceso-denegado";
@@ -20,12 +21,12 @@ const RUTA_ALERTA: Record<string, string> = {
   ACCION_VENCIDA: "/panel/riesgos",
 };
 
-// HU-33: dashboard general para todos los roles con dashboard · consultar (Superadministrador, Auditor y Operativo).
+// HU-33: dashboard general para todos los roles con dashboard · consultar (Superadministrador, DPO, Auditor y Operativo).
 export default async function Inicio() {
   const sesion = await sesionActual();
   if (!sesion || (await paginaDenegada(sesion, "dashboard", "consultar"))) return <AccesoDenegado />;
 
-  // H1: los indicadores RAT solo llegan a quien puede consultar RAT (matriz). Auditor y Superadministrador sí; Operativo no.
+  // H1: los indicadores RAT solo llegan a quien puede consultar RAT (matriz). Superadministrador, DPO y Auditor sí; Operativo no.
   const puedeVerRat = puede(sesion.rol, "rat", "consultar");
   const puedeVerIncidentes = puede(sesion.rol, "incidentes", "consultar");
   const puedeVerRiesgos = puede(sesion.rol, "riesgos", "consultar");
@@ -33,7 +34,7 @@ export default async function Inicio() {
   // HU-20 criterio 2: ventana de aviso del RAT (umbral más amplio) y umbral más estricto (escalado).
   const ventanaRat = Math.max(...umbralesRat());
   const umbralUrgenteRat = Math.min(...umbralesRat());
-  const d = dashboardParaRol(await obtenerDashboard(prisma, new Date(), undefined, puedeVerRiesgos), sesion.rol, puedeVerRat);
+  const d = dashboardParaRol(await obtenerDashboard(prisma, new Date(), undefined, puedeVerRiesgos, soloAsignadasA(sesion)), sesion.rol, puedeVerRat);
   const { rat } = d;
   const puedeNuevoRat = puede(sesion.rol, "rat", "gestionar");
   const puedeCrearUsuario = puede(sesion.rol, "cuentas", "gestionar");

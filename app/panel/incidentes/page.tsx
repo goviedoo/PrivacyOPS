@@ -17,7 +17,7 @@ import { EstadoIncidenteBadge, NivelBadge } from "./_components/insignias";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-// HU-26: historial de incidentes. Solo Auditor y Superadministrador. Filtros en la URL (datos de sistema, no personales).
+// HU-26: historial de incidentes. Auditor, DPO y Superadministrador (matriz.ts). Filtros en la URL (datos de sistema, no personales).
 export default async function ListaIncidentes({ searchParams }: Props) {
   const sesion = await sesionActual();
   if (!sesion || (await paginaDenegada(sesion, "incidentes", "consultar"))) return <AccesoDenegado />;

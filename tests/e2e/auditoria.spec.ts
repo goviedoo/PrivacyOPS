@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 import { cookieSesion, crearCuentaDesechable, desbloquearCuentas, IDS_COMPARTIDOS, llamarApi, loginUI, password, type CuentaDesechable } from "./helpers";
 
-const BASE = "http://localhost:3100";
+const BASE = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 
 test.afterAll(async () => {
   await desbloquearCuentas(IDS_COMPARTIDOS);
@@ -31,7 +31,7 @@ test.describe("HU-34 · auditoría", () => {
     await loginUI(page, "AUDITOR");
     await page.getByRole("link", { name: "Auditoría" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Auditoría" })).toBeVisible();
-    for (const h of ["Fecha y hora", "Usuario", "Acción", "Entidad", "Resultado", "Origen"]) {
+    for (const h of ["Fecha y hora", "Usuario", "Acción", "Módulo", "Resultado"]) {
       await expect(page.getByRole("columnheader", { name: h, exact: true })).toBeVisible();
     }
   });
@@ -56,7 +56,7 @@ test.describe("HU-34 · auditoría", () => {
     await page.goto(`/panel/auditoria?usuario_id=${encodeURIComponent(cuentaFallo.id)}`);
     const fila = page.getByRole("row").filter({ has: page.getByRole("cell", { name: /LOGIN_FALLIDO/ }) });
     await expect(fila.getByRole("cell", { name: cuentaFallo.nombre, exact: true })).toBeVisible();
-    await expect(fila.getByRole("cell", { name: "Fallido", exact: true })).toBeVisible();
+    await expect(fila.locator('td[data-label="Resultado"]')).toContainText("Fallido");
   });
 
   test("filtro por módulo y por rango de fechas", async ({ page }) => {
@@ -65,7 +65,7 @@ test.describe("HU-34 · auditoría", () => {
     // El filtro usa módulos de la matriz; "cuentas" consulta la entidad "usuario" (entidadDeModulo).
     await page.getByLabel("Módulo").selectOption("cuentas");
     await page.getByRole("button", { name: /Filtrar|Aplicar/ }).click();
-    await expect(page.getByRole("cell", { name: "Cuentas y roles" }).first()).toBeVisible();
+    await expect(page.locator('tbody td[data-label="Módulo"]').filter({ hasText: "Cuentas" }).first()).toBeVisible();
 
     // Rango en el futuro: sin resultados.
     await page.goto("/panel/auditoria?desde=2099-01-01");

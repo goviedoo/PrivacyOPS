@@ -22,6 +22,8 @@ const NOMBRES_POR_MODULO = {
   arco: {
     TOMAR: "Solicitud ARCO+ tomada",
     LIBERAR: "Solicitud ARCO+ liberada",
+    ASIGNAR_RESPONSABLE: "Responsable ARCO+ asignado",
+    QUITAR_RESPONSABLE: "Responsable ARCO+ quitado",
     ESTADO: "Cambio de estado ARCO+",
   },
   rat: {

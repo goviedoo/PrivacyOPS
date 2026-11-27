@@ -6,16 +6,16 @@ import { expect, type APIRequestContext, type Browser, type BrowserContext, type
 import { jwtVerify, SignJWT } from "jose";
 import mysql from "mysql2/promise";
 
-export type Rol = "SUPERADMIN" | "AUDITOR" | "OPERATIVO";
-export type Clave = "SUPERADMIN" | "AUDITOR" | "OPERATIVO" | "GESTIONADO" | "REVOCABLE" | "CAMBIOROL";
+export type Rol = "SUPERADMIN" | "DPO" | "AUDITOR" | "OPERATIVO";
+export type Clave = "SUPERADMIN" | "DPO" | "AUDITOR" | "OPERATIVO" | "OPERATIVO2" | "GESTIONADO" | "REVOCABLE" | "CAMBIOROL";
 
 // Cuentas compartidas de prepare-db.ts. Ningún test debe fallar la contraseña en ellas: el límite de
 // intentos (3 fallos -> bloqueo 15 min) las dejaría bloqueadas para el resto de la suite.
-export const IDS_COMPARTIDOS = ["USR-E2E-SUP", "USR-E2E-AUD", "USR-E2E-OPE", "USR-E2E-GES", "USR-E2E-REV", "USR-E2E-CRL"] as const;
+export const IDS_COMPARTIDOS = ["USR-E2E-SUP", "USR-E2E-DPO", "USR-E2E-OP2", "USR-E2E-AUD", "USR-E2E-OPE", "USR-E2E-GES", "USR-E2E-REV", "USR-E2E-CRL"] as const;
 
 // Lee tests/e2e/.env.e2e en cada llamada (lo escribe prepare-db en globalSetup).
 export function e2eEnv(): Record<string, string> {
-  const txt = readFileSync(join(__dirname, ".env.e2e"), "utf8");
+  const txt = readFileSync(process.env.E2E_ENV_FILE ?? join(__dirname, ".env.e2e"), "utf8");
   const out: Record<string, string> = {};
   for (const l of txt.split("\n")) {
     const i = l.indexOf("=");
@@ -92,7 +92,8 @@ async function conexionE2E() {
 
 export type CuentaDesechable = { id: string; correo: string; nombre: string };
 
-export async function crearCuentaDesechable(rol: Rol = "OPERATIVO", etiqueta = "desechable"): Promise<CuentaDesechable> {
+// coste: rondas bcrypt del hash. 4 (rápido) salvo tests de tiempo de login, que necesitan 12 como en producción.
+export async function crearCuentaDesechable(rol: Rol = "OPERATIVO", etiqueta = "desechable", coste = 4): Promise<CuentaDesechable> {
   const token = randomBytes(5).toString("hex");
   const cuenta: CuentaDesechable = {
     id: `USR-DSC-${token}`,
@@ -103,7 +104,7 @@ export async function crearCuentaDesechable(rol: Rol = "OPERATIVO", etiqueta = "
   try {
     await conn.query(
       "INSERT INTO usuario_administrador (usuario_id, tipo_rol, correo_electronico, password_hash, nombre, activo, version_sesion) VALUES (?, ?, ?, ?, ?, TRUE, 0)",
-      [cuenta.id, rol, cuenta.correo, await hash(password(), 4), cuenta.nombre],
+      [cuenta.id, rol, cuenta.correo, await hash(password(), coste), cuenta.nombre],
     );
   } finally {
     await conn.end();

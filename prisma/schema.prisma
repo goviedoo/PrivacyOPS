@@ -329,13 +329,16 @@ model solicitud_arco {
   justificativo            String?                    @db.Text
   activo                   Boolean                    @default(false)
   usuario_activo_id        String?                    @db.VarChar(30)
+  responsable_id           String?                    @db.VarChar(30)
   historial_solicitud_arco historial_solicitud_arco[]
   estados_solicitud_arco   estados_solicitud_arco     @relation(fields: [estado_arco_id], references: [estado_arco_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_solicitud_estado")
   titulares                titulares                  @relation(fields: [titulares_id], references: [titulares_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_solicitud_titular")
-  usuario_activo           usuario_administrador?     @relation(fields: [usuario_activo_id], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_solicitud_usuario_activo")
+  usuario_activo           usuario_administrador?     @relation("solicitud_arco_usuario_activo", fields: [usuario_activo_id], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_solicitud_usuario_activo")
+  responsable              usuario_administrador?     @relation("solicitud_arco_responsable", fields: [responsable_id], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_solicitud_responsable")
 
   @@index([estado_arco_id], map: "fk_solicitud_estado")
   @@index([fecha_hora_limite], map: "idx_solicitud_limite")
+  @@index([responsable_id], map: "idx_solicitud_responsable")
   @@index([titulares_id], map: "fk_solicitud_titular")
   @@index([usuario_activo_id], map: "fk_solicitud_usuario_activo")
 }
@@ -466,7 +469,8 @@ model usuario_administrador {
   version_sesion             Int                          @default(0)
   intentos_fallidos          Int                          @default(0)
   bloqueado_hasta            DateTime?
-  solicitud_arco_activas     solicitud_arco[]
+  solicitud_arco_activas     solicitud_arco[]           @relation("solicitud_arco_usuario_activo")
+  solicitud_arco_responsable solicitud_arco[]           @relation("solicitud_arco_responsable")
   auditoria                  auditoria[]
   historial_rol              historial_rol[]
   historial_solicitud_arco   historial_solicitud_arco[]

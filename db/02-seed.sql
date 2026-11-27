@@ -1,7 +1,7 @@
 -- 02-seed.sql · Catálogos semilla (MySQL 8.4).
 -- Traducción de modelado-bd/sql/02-seed-catalogos.sql. Requiere 01-schema.sql.
 -- Valores jurídicos referenciales: validar con el texto vigente de la Ley 21.719.
--- Roles del login (extensión): SUPERADMIN, AUDITOR y OPERATIVO (matriz en src/modules/usuarios/permisos.ts, HU-05).
+-- Roles del login (extensión): SUPERADMIN, DPO, AUDITOR y OPERATIVO (matriz en src/modules/usuarios/permisos.ts, HU-05).
 -- El usuario administrador (SUPERADMIN) lo crea scripts/seed-admin.ts.
 -- 02-seed-catalogos.sql · Valores semilla tomados de RAT_Actualizado_Ley_21719_2026-10-19.xlsx
 --   cat_base_licitud     <- Listas!C (12 valores)
@@ -129,6 +129,7 @@ INSERT INTO cat_categoria_titular (cat_categoria_titular_id, nombre, es_vulnerab
 -- ------------------------------------------------------------
 INSERT INTO rol (rol_id, nombre_rol) VALUES
  ('SUPERADMIN', 'Superadministrador'),
+ ('DPO', 'Delegado de Protección de Datos'),
  ('AUDITOR', 'Auditor'),
  ('OPERATIVO', 'Operativo');
 

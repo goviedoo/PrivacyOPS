@@ -100,7 +100,8 @@ test.describe("1. AUTENTICACIÓN", () => {
     const malPass = "ClaveErronea-2026";
     const inexistente = `nadie.${ufecha}@test.local`;
     // Cuenta desechable para los fallos de contraseña; se desbloquea antes de cada fallo para no llegar al límite.
-    const cuentaMala = await crearCuentaDesechable("OPERATIVO", "a1-clave");
+    // Coste 12 como las cuentas reales y el hash ficticio de auth.ts: con coste 4 el camino de cuenta existente es ~250 ms más rápido.
+    const cuentaMala = await crearCuentaDesechable("OPERATIVO", "a1-clave", 12);
     const tiempos = { inexistente: [] as number[], passMala: [] as number[] };
     const rInex = await login(inexistente, malPass);
     const rMala = await login(cuentaMala.correo, malPass);
@@ -262,8 +263,7 @@ const RUTAS_PROTEGIDAS: Caso[] = [
   { nombre: "rat/[id]/estado PATCH", m: "PATCH", p: `/api/v1/rat/${NO_EXISTE_RAT}/estado`, body: { a: 1 } },
   { nombre: "rat/[id]/base-licitud POST", m: "POST", p: `/api/v1/rat/${NO_EXISTE_RAT}/base-licitud`, body: {} },
   { nombre: "rat/[id]/base-licitud DELETE", m: "DELETE", p: `/api/v1/rat/${NO_EXISTE_RAT}/base-licitud` },
-  { nombre: "arco/[id]/activo POST", m: "POST", p: `/api/v1/arco/${NO_EXISTE_ARCO}/activo` },
-  { nombre: "arco/[id]/activo DELETE", m: "DELETE", p: `/api/v1/arco/${NO_EXISTE_ARCO}/activo` },
+  { nombre: "arco/[id]/activo GET", m: "GET", p: `/api/v1/arco/${NO_EXISTE_ARCO}/activo` },
   { nombre: "arco/[id]/estado PATCH", m: "PATCH", p: `/api/v1/arco/${NO_EXISTE_ARCO}/estado`, body: { a: 1 } },
   { nombre: "catalogos GET", m: "GET", p: "/api/v1/catalogos" },
 ];
@@ -271,7 +271,7 @@ const RUTAS_PROTEGIDAS: Caso[] = [
 // Matriz HU-05 (src/modules/usuarios/matriz.ts). Para evitar mutaciones, los casos permitidos usan ids inexistentes
 // (esperamos 404/422, nunca 401/403).
 const DENEGADO_OPERATIVO = ["usuarios", "auditoria", "rat"];
-const DENEGADO_AUDITOR = ["usuarios", "arco/[id]/activo", "arco/[id]/estado"];
+const DENEGADO_AUDITOR = ["usuarios", "arco/[id]/estado"];
 const esDe = (nombre: string, grupos: string[]) => grupos.some((g) => nombre.startsWith(g));
 
 test.describe("2. CONTROL DE ACCESO", () => {
@@ -449,7 +449,7 @@ test.describe("3. INYECCIÓN", () => {
       `/api/v1/arco/${encodeURIComponent("x' OR 1=1 --")}/activo`,
     ];
     for (const ruta of rutas) {
-      const m = ruta.endsWith("/estado") ? "PATCH" : ruta.includes("/activo") ? "POST" : "GET";
+      const m = ruta.endsWith("/estado") ? "PATCH" : "GET";
       const r = await req(m, ruta, { cookie, body: m === "PATCH" ? { a: 1 } : undefined });
       expect(r.status, ruta).toBeLessThan(500);
       expect(r.status, ruta).not.toBe(200);
@@ -537,12 +537,11 @@ test.describe("3. INYECCIÓN", () => {
   });
 
   test("I8 XSS en justificativo ARCO+: no ejecuta (requiere solicitud existente)", async ({ browser }) => {
-    const solicitud = "SOL-E2E-PROC-1"; // datos-arco.sql: en EN_PROCESO y libre
-    const op = await sesionDe("OPERATIVO");
-    expect((await req("POST", `/api/v1/arco/${solicitud}/activo`, { cookie: op })).status).toBe(200);
-    await req("PATCH", `/api/v1/arco/${solicitud}/estado`, { cookie: op, body: { a: "EN_PROCESO" } });
+    const solicitud = "SOL-E2E-PROC-1"; // datos-arco.sql: en EN_PROCESO
+    const sup = await sesionDe("SUPERADMIN"); // cambia el estado aunque no sea el responsable
+    await req("PATCH", `/api/v1/arco/${solicitud}/estado`, { cookie: sup, body: { a: "EN_PROCESO" } });
     const carga = `<img src=x onerror="window.__xss_arco=1">JUST-${ufecha}`;
-    const r = await req("PATCH", `/api/v1/arco/${solicitud}/estado`, { cookie: op, body: { a: "RESPONDIDA", justificativo: carga } });
+    const r = await req("PATCH", `/api/v1/arco/${solicitud}/estado`, { cookie: sup, body: { a: "RESPONDIDA", justificativo: carga } });
     expect(r.status, "justificativo con HTML").toBe(200);
     const ctx = await browser.newContext({ baseURL: BASE, locale: "es-CL" });
     const page = await ctx.newPage();
@@ -600,16 +599,16 @@ test.describe("4. CSRF", () => {
       const otro = await ctx.newPage();
       const consola: string[] = [];
       otro.on("console", (m) => consola.push(m.text()));
-      await otro.goto("http://127.0.0.1:3100/login");
+      await otro.goto(`${BASE.replace("localhost", "127.0.0.1")}/login`);
       const peticion = otro.waitForRequest((q) => q.url().includes("/api/v1/auth/logout"), { timeout: 3_000 }).catch(() => null);
       await otro
-        .evaluate(() => {
+        .evaluate((accion) => {
           const f = document.createElement("form");
           f.method = "POST";
-          f.action = "http://localhost:3100/api/v1/auth/logout";
+          f.action = accion;
           document.body.appendChild(f);
           f.submit();
-        })
+        }, `${BASE}/api/v1/auth/logout`)
         .catch(() => undefined); // si el envío se completa, la navegación destruye el contexto de evaluate
       const enviada = await peticion;
       await otro.waitForTimeout(500);
@@ -805,32 +804,35 @@ test.describe("8. LÓGICA DE NEGOCIO", () => {
     expect(r.status).not.toBe(200);
   });
 
-  test("L3 solicitud ARCO tomada por otro: un tercero no cambia su estado ni la libera", async () => {
-    const solicitud = "SOL-E2E-TOMADA"; // datos-arco.sql: RECIBIDA y libre al inicio
+  test("L3 solicitud ARCO con responsable: otro operativo no cambia su estado, el responsable sí", async () => {
+    const solicitud = "SOL-E2E-TOMADA"; // datos-arco.sql: RECIBIDA y sin responsable al inicio
+    const sup = await sesionDe("SUPERADMIN");
     const op = await sesionDe("OPERATIVO");
     const otro = await sesionDe("GESTIONADO");
-    await req("POST", `/api/v1/arco/${solicitud}/activo`, { cookie: op });
+    const asigna = await req("PATCH", `/api/v1/arco/${solicitud}/responsable`, { cookie: sup, body: { responsable_id: ID.OPERATIVO } });
+    expect(asigna.status, "asignar responsable").toBe(200);
     const cambio = await req("PATCH", `/api/v1/arco/${solicitud}/estado`, { cookie: otro, body: { a: "EN_PROCESO" } });
     expect(cambio.status, "cambio por tercero").toBe(409);
-    const libera = await req("DELETE", `/api/v1/arco/${solicitud}/activo`, { cookie: otro });
-    expect(libera.status, "liberar por tercero").not.toBe(200);
-    await req("DELETE", `/api/v1/arco/${solicitud}/activo`, { cookie: op });
+    const propio = await req("PATCH", `/api/v1/arco/${solicitud}/estado`, { cookie: op, body: { a: "EN_PROCESO" } });
+    expect(propio.status, "cambio por el responsable").toBe(200);
+    await req("PATCH", `/api/v1/arco/${solicitud}/responsable`, { cookie: sup, body: { responsable_id: null } });
   });
 
-  test("L4 cuenta desactivada: sus solicitudes ARCO quedan libres (regresión de H)", async () => {
-    const solicitud = "SOL-E2E-DESACT"; // datos-arco.sql: EN_PROCESO y libre al inicio
+  test("L4 cuenta desactivada del responsable: la solicitud queda sin responsable y el DPO puede reasignarla (regresión de H)", async () => {
+    const solicitud = "SOL-E2E-DESACT"; // datos-arco.sql: EN_PROCESO y sin responsable al inicio
     const sup = await sesionDe("SUPERADMIN");
     // Cuenta auxiliar propia: no se usa REVOCABLE, que permisos.spec desactiva.
     const titular = await crearCuentaDesechable("OPERATIVO", "l4-titular");
-    const rev = await sesionDeCorreo(titular.correo);
-    expect((await req("POST", `/api/v1/arco/${solicitud}/activo`, { cookie: rev })).status, "toma por titular auxiliar").toBe(200);
+    const asigna = await req("PATCH", `/api/v1/arco/${solicitud}/responsable`, { cookie: sup, body: { responsable_id: titular.id } });
+    expect(asigna.status, "asignar al titular auxiliar").toBe(200);
     const desactiva = await req("PATCH", `/api/v1/usuarios/${titular.id}`, { cookie: sup, body: { activo: false } });
     expect(desactiva.status, "desactivar titular auxiliar").toBe(200);
-    // Libre: otro administrador puede tomarla (la toma inactiva de REVOCABLE no bloquea porque se liberó).
-    const op = await sesionDe("OPERATIVO");
-    const toma = await req("POST", `/api/v1/arco/${solicitud}/activo`, { cookie: op });
-    expect(toma.status, "toma tras desactivar al titular anterior").toBe(200);
-    await req("DELETE", `/api/v1/arco/${solicitud}/activo`, { cookie: op });
+    // Al desactivarlo, la solicitud queda sin responsable y el DPO puede asignar a otro operativo.
+    const estado = await req("GET", `/api/v1/arco/${solicitud}/activo`, { cookie: sup });
+    expect(estado.json, "sin responsable tras desactivar").toMatchObject({ responsable_id: null });
+    const reasigna = await req("PATCH", `/api/v1/arco/${solicitud}/responsable`, { cookie: sup, body: { responsable_id: ID.OPERATIVO } });
+    expect(reasigna.status, "reasignar tras desactivar al anterior").toBe(200);
+    await req("PATCH", `/api/v1/arco/${solicitud}/responsable`, { cookie: sup, body: { responsable_id: null } });
   });
 });
 

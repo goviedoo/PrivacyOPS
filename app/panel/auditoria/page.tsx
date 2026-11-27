@@ -211,6 +211,8 @@ export default async function Auditoria({ searchParams }: Props) {
                             <td data-label="Usuario">{e.usuario_nombre ?? e.usuario_id}</td>
                             <td data-label="Acción" className="celda-principal">
                               <AccionLog a={a} conCodigo />
+                              {e.responsable_nuevo && <span className="accion-detalle">Operativo asignado: {e.responsable_nuevo}</span>}
+                              {e.responsable_anterior && <span className="accion-detalle">Operativo anterior: {e.responsable_anterior}</span>}
                             </td>
                             {/* Módulo como etiqueta de color, con el ID debajo (enlace a la ficha cuando existe). */}
                             <td data-label="Módulo">

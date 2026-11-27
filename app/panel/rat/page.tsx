@@ -42,7 +42,7 @@ const OPCIONES_VENCIMIENTO: [keyof typeof FILTRO_VENCIMIENTO | "", string][] = [
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-// HU-19: bandeja RAT. Solo Auditor y Superadministrador (matriz: rat · consultar). Filtros y orden viven en la URL.
+// HU-19: bandeja RAT. Auditor, DPO y Superadministrador (matriz: rat · consultar). Filtros y orden viven en la URL.
 export default async function ListaRat({ searchParams }: Props) {
   const sesion = await sesionActual();
   if (!sesion || (await paginaDenegada(sesion, "rat", "consultar"))) return <AccesoDenegado />;

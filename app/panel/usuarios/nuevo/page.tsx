@@ -14,7 +14,7 @@ export default async function NuevoUsuario() {
         <div>
           <span className="sobretitulo"><Link href="/panel/usuarios">← Usuarios y roles</Link></span>
           <h1>Nuevo usuario</h1>
-          <p className="muted">Crea una cuenta interna con rol Auditor (1) u Operativo (2). El Superadministrador no se crea desde aquí.</p>
+          <p className="muted">Crea una cuenta interna con rol DPO, Auditor (1) u Operativo (2). El Superadministrador no se crea desde aquí.</p>
         </div>
       </div>
       <section className="tarjeta">

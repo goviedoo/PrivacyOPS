@@ -2,7 +2,7 @@ import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { COOKIE, crearToken } from "../src/lib/auth";
 import { POST as crearRoute } from "../app/api/v1/arco/route";
-import { DELETE as liberarRoute, POST as tomarRoute } from "../app/api/v1/arco/[id]/activo/route";
+import { GET as activoRoute } from "../app/api/v1/arco/[id]/activo/route";
 import { vaciarAuditoriaDePrueba } from "./helpers/auditoria-prueba";
 
 // Handlers llamados directamente contra rat_test (reconstruida por global-setup.ts).
@@ -28,8 +28,8 @@ const conSesionDe = async (usuario: string) => {
   const token = await crearToken({ usuarioId: usuario, version: 0 });
   return { cookie: `${COOKIE}=${token}` };
 };
-const pedido = (cookie: string | undefined, method: string) =>
-  new Request("http://localhost/api/v1/arco/x/activo", { method, headers: cookie ? { cookie } : {} });
+const pedido = (cookie: string | undefined) =>
+  new Request("http://localhost/api/v1/arco/x/activo", { headers: cookie ? { cookie } : {} });
 
 beforeAll(async () => {
   await db.usuario_administrador.upsert({
@@ -90,41 +90,23 @@ describe("API ARCO", () => {
     expect(r.status).toBe(413);
   });
 
-  it("tomar y liberar exigen sesión (401)", async () => {
+  it("consultar el estado de gestión exige sesión (401)", async () => {
     const id = (await (await postPublico(body())).json()).solicitud_arco_id as string;
-    expect((await tomarRoute(pedido(undefined, "POST"), ctx(id))).status).toBe(401);
-    expect((await liberarRoute(pedido(undefined, "DELETE"), ctx(id))).status).toBe(401);
+    expect((await activoRoute(pedido(undefined), ctx(id))).status).toBe(401);
   });
 
-  it("tomar con sesión (200), segunda toma de otro administrador (409)", async () => {
+  it("GET de gestión devuelve solo el estado y el responsable de la solicitud (200)", async () => {
     const id = (await (await postPublico(body())).json()).solicitud_arco_id as string;
-    const otro = await conSesionDe("USR-OTRO");
-    await db.usuario_administrador.upsert({
-      where: { correo_electronico: "otro-api@rat.local" },
-      create: { usuario_id: "USR-OTRO", correo_electronico: "otro-api@rat.local", tipo_rol: "OPERATIVO", password_hash: "x" },
-      update: {},
-    });
-
-    expect((await tomarRoute(pedido((await conSesionDe(ADMIN)).cookie, "POST"), ctx(id))).status).toBe(200);
-    expect((await tomarRoute(pedido(otro.cookie, "POST"), ctx(id))).status).toBe(409);
-  });
-
-  it("AUDITOR puede consultar pero no tomar ni liberar (403)", async () => {
-    const id = (await (await postPublico(body())).json()).solicitud_arco_id as string;
-    await db.usuario_administrador.upsert({
-      where: { correo_electronico: "auditor-api@rat.local" },
-      create: { usuario_id: "USR-AUDITOR-API", correo_electronico: "auditor-api@rat.local", tipo_rol: "AUDITOR", password_hash: "x" },
-      update: {},
-    });
-    const token = await crearToken({ usuarioId: "USR-AUDITOR-API", version: 0 });
-    const c = `${COOKIE}=${token}`;
-    expect((await tomarRoute(pedido(c, "POST"), ctx(id))).status).toBe(403);
-    expect((await liberarRoute(pedido(c, "DELETE"), ctx(id))).status).toBe(403);
-    expect((await db.solicitud_arco.findUniqueOrThrow({ where: { solicitud_arco_id: id } })).activo).toBe(false);
+    // ADMIN es OPERATIVO: sin asignación la solicitud no existe para él (404); asignada, la ve.
+    expect((await activoRoute(pedido((await conSesionDe(ADMIN)).cookie), ctx(id))).status).toBe(404);
+    await db.solicitud_arco.update({ where: { solicitud_arco_id: id }, data: { responsable_id: ADMIN } });
+    const r = await activoRoute(pedido((await conSesionDe(ADMIN)).cookie), ctx(id));
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ estado_arco_id: "RECIBIDA", responsable_id: ADMIN });
   });
 
   it("solicitud inexistente: 404", async () => {
-    const r = await tomarRoute(pedido((await conSesionDe(ADMIN)).cookie, "POST"), ctx("NO-EXISTE"));
+    const r = await activoRoute(pedido((await conSesionDe(ADMIN)).cookie), ctx("NO-EXISTE"));
     expect(r.status).toBe(404);
   });
 });

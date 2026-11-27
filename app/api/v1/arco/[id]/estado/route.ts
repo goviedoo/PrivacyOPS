@@ -5,7 +5,7 @@ import { cambiarEstadoArco } from "@/modules/arco/service";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-// PATCH: cambia el estado. Exige gestionar ARCO (HU-05) y que la solicitud la tenga tomada quien llama.
+// PATCH: cambia el estado. Exige gestionar ARCO (HU-05); un operativo debe ser el responsable asignado (lo valida el servicio).
 export const PATCH = conPermiso<Ctx>("arco", "gestionar", async (req, sesion, { params }) => {
   const lectura = await leerBodyOError(req);
   if ("respuesta" in lectura) return lectura.respuesta;

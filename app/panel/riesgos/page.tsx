@@ -30,7 +30,7 @@ const TRAMO_ESTADO: Record<string, { etiqueta: string; clase: string }> = {
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-// HU-23: panel de KPIs y riesgo consolidado. Solo Auditor y Superadministrador (matriz: riesgos · consultar).
+// HU-23: panel de KPIs y riesgo consolidado. Superadministrador, DPO y Auditor (matriz: riesgos · consultar).
 // Datos agregados de tratamientos y acciones: sin datos de titulares ni responsables (criterio 6).
 export default async function RiesgosKpis({ searchParams }: Props) {
   const sesion = await sesionActual();
@@ -51,7 +51,7 @@ export default async function RiesgosKpis({ searchParams }: Props) {
       />
 
       <section className="tarjeta tarjeta-tabla">
-        <form className={`barra-filtros ${estilos.filtros}`} method="get" action="/panel/riesgos">
+        <form className="barra-filtros barra-filtros-suelta" method="get" action="/panel/riesgos" role="search">
           <div>
             <label htmlFor="area">Área</label>
             <select id="area" name="area" defaultValue={filtros.area ?? ""}>
@@ -93,7 +93,7 @@ export default async function RiesgosKpis({ searchParams }: Props) {
         <Indicador etiqueta="Acciones de mitigación vencidas" valor={p.acciones.vencidas} detalle={`${plural(p.acciones.pendientes, "acción", "acciones")} sin completar`} icono="alerta" tono={p.acciones.vencidas > 0 ? "peligro" : "info"} />
       </div>
 
-      <div className={estilos.dosColumnas}>
+      <div className="dos-columnas">
         <section className="tarjeta">
           <h2>RAT por estado</h2>
           <p className="muted">Todos los RAT que cumplen los filtros</p>
@@ -185,7 +185,7 @@ export default async function RiesgosKpis({ searchParams }: Props) {
         )}
       </section>
 
-      <div className={estilos.dosColumnas}>
+      <div className="dos-columnas">
         <section className="tarjeta">
           <h2>Vencimientos próximos</h2>
           <p className="muted">RAT vigentes por vencer o vencidos según su última revisión</p>
