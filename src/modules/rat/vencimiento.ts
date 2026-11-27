@@ -1,6 +1,7 @@
 // HU-20: vencimiento derivado del RAT. "Por vencer" y "Vencido" son etiquetas calculadas a partir de las fechas:
 // NO son estados, no se guardan en la BD y no cambian el estado del RAT (criterios 4 y 6). Solo funciones puras.
 import { enVentanaDeAviso } from "../../lib/alertas-config";
+import { diaSantiago } from "../../lib/fecha";
 import { vencimientoPorRevision, VIGENCIA_MESES } from "./vigencia";
 
 export type EstadoVencimiento = "VIGENTE" | "POR_VENCER" | "VENCIDO" | "SIN_FECHA";
@@ -34,9 +35,9 @@ export function vencimientoRat(
   return new Date(Math.min(...candidatos));
 }
 
-// Días de calendario desde hoy hasta el vencimiento: 0 si vence hoy, negativo si ya venció.
+// Días de calendario desde hoy (día de Santiago) hasta el vencimiento: 0 si vence hoy, negativo si ya venció.
 export function diasHastaVencimiento(vence: Date, hoy: Date): number {
-  return Math.round((diaUtc(vence) - diaUtc(hoy)) / DIA_MS);
+  return Math.round((diaUtc(vence) - diaSantiago(hoy).getTime()) / DIA_MS);
 }
 
 // VENCIDO si el último día ya pasó; POR_VENCER si quedan días dentro de la ventana de alerta (umbrales de

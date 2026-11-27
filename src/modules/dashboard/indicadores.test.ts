@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { construirAlertas, dashboardParaRol, MAX_ALERTAS, ratDesdeGrupos, type Dashboard, type SolicitudParaIndicadores } from "./indicadores";
+import { condicionAccionVencida, construirAlertas, dashboardParaRol, MAX_ALERTAS, ratDesdeGrupos, type Dashboard, type SolicitudParaIndicadores } from "./indicadores";
 
 // HU-33: indicadores. Las cuentas (COUNT) se calculan en SQL; aquí se prueban las funciones puras.
 const AHORA = new Date("2026-11-23T12:00:00.000Z");
@@ -11,6 +11,15 @@ const sol = (estado: string, limite: Date | null, tipo = "Acceso"): SolicitudPar
   n += 1;
   return { solicitud_arco_id: `SOL-${n}`, numero_caso: `ARCO-${n}`, soli_tipo: tipo, estado_arco_id: estado, fecha_hora_limite: limite };
 };
+
+describe("condicionAccionVencida (HU-22 criterio 3, en SQL)", () => {
+  it("fija el día de Chile: 26 nov 22:30 en Santiago no cuenta como vencida la acción del 26", () => {
+    expect(condicionAccionVencida(new Date("2026-11-27T01:30:00Z"))).toEqual({
+      estado: { not: "COMPLETADO" },
+      fecha_termino: { lt: new Date("2026-11-26T00:00:00Z") },
+    });
+  });
+});
 
 describe("construirAlertas (HU-33)", () => {
   it("alta antes que media y, dentro de cada criticidad, la fecha límite más cercana primero", () => {
@@ -94,6 +103,13 @@ describe("dashboardParaRol (HU-33, A)", () => {
   it("SUPERADMIN y AUDITOR ven el bloque RAT", () => {
     expect(dashboardParaRol(d, "SUPERADMIN", true).rat).toEqual(d.rat);
     expect(dashboardParaRol(d, "AUDITOR", true).rat).toEqual(d.rat);
+  });
+
+  it("DPO ve exactamente lo mismo que SUPERADMIN (RAT, incidentes, riesgos y alertas)", () => {
+    expect(dashboardParaRol(d, "DPO", true)).toEqual(dashboardParaRol(d, "SUPERADMIN", true));
+    expect(dashboardParaRol(d, "DPO", true).rat).toEqual(d.rat);
+    expect(dashboardParaRol(d, "DPO", true).riesgos).toEqual(d.riesgos);
+    expect(dashboardParaRol(d, "DPO", true).alertas).toEqual(d.alertas);
   });
 
   it("OPERATIVO no ve RAT, incidentes ni riesgos: van a cero, sin alertas de acciones; ARCO no cambia", () => {

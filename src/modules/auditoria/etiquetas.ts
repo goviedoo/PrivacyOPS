@@ -14,6 +14,8 @@ const NOMBRES: Record<string, string> = {
   DESACTIVAR_USUARIO: "Cuenta desactivada",
   TOMAR: "Solicitud ARCO+ tomada",
   LIBERAR: "Solicitud ARCO+ liberada",
+  ASIGNAR_RESPONSABLE: "Responsable ARCO+ asignado",
+  QUITAR_RESPONSABLE: "Responsable ARCO+ quitado",
   ESTADO: "Cambio de estado ARCO+",
   CREAR: "RAT creado",
   EDITAR: "RAT editado",

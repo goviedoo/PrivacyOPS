@@ -1,11 +1,12 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { umbralesArco, umbralesRat } from "../../lib/alertas-config";
+import { diaSantiago } from "../../lib/fecha";
 import { ESTADO } from "../rat/dominios";
 import { contarVencimientos, vencimientoRat } from "../rat/vencimiento";
 import { ESTADOS_PENDIENTES, ESTADOS_SIN_PLAZO } from "../arco/estados";
 import { finVentanaPorVencer } from "../arco/plazo";
 import { puede } from "../usuarios/matriz";
-import { evaluacionVigentePorRat, inicioDiaUtc } from "../kpis/panel";
+import { evaluacionVigentePorRat } from "../kpis/panel";
 
 // HU-33: indicadores agregados. No incluyen datos personales del titular (solo número de caso y tipo).
 export type Dashboard = {
@@ -45,7 +46,7 @@ export type AccionParaIndicadores = { accion_mitigacion_id: string; tratamiento_
 
 // Acción de mitigación vencida (HU-22 criterio 3), en SQL: equivalente a accionVencida (src/modules/riesgos/reglas.ts).
 export function condicionAccionVencida(ahora: Date): Prisma.accion_mitigacionWhereInput {
-  return { estado: { not: "COMPLETADO" }, fecha_termino: { lt: inicioDiaUtc(ahora) } };
+  return { estado: { not: "COMPLETADO" }, fecha_termino: { lt: diaSantiago(ahora) } };
 }
 
 // Alertas: alta antes que media; dentro de cada criticidad, la fecha límite más cercana primero. Máximo MAX_ALERTAS.

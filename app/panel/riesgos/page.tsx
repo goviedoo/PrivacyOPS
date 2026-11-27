@@ -5,7 +5,7 @@ import { paginaDenegada } from "@/modules/usuarios/permisos";
 import { areasParaFiltro } from "@/modules/rat/service";
 import { ESTADO, ESTADOS_REGISTRO } from "@/modules/rat/dominios";
 import { NIVELES_RIESGO } from "@/modules/rat/filtros";
-import { ETIQUETA_VENCIMIENTO } from "@/modules/rat/vencimiento";
+import { ETIQUETA_VENCIMIENTO, diasHastaVencimiento } from "@/modules/rat/vencimiento";
 import { leerFiltrosKpis } from "@/modules/kpis/panel";
 import { obtenerPanelKpis } from "@/modules/kpis/consultas";
 import { AccesoDenegado } from "../_components/acceso-denegado";
@@ -14,7 +14,6 @@ import { Indicador } from "../_components/indicador";
 import { EstadoAccionBadge, NivelRiesgoBadge, SEG_NIVEL } from "../_components/insignias";
 import { plural, textoTermino } from "../_components/texto";
 import { enUrlParams } from "../_components/params";
-import estilos from "./riesgos.module.css";
 
 const FECHA_DIA = new Intl.DateTimeFormat("es-CL", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
 const fechaDia = (d: Date | null) => (d ? FECHA_DIA.format(d) : "Sin fecha");
@@ -33,13 +32,10 @@ const CLASE_VENCIMIENTO: Record<string, string> = {
   VENCIDO: "badge badge-peligro",
   SIN_FECHA: "badge",
 };
-// Días de calendario desde hoy (Santiago) hasta una fecha DATE (medianoche UTC).
-const HOY_SANTIAGO = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" });
-const diasHasta = (d: Date, hoy: Date) => Math.round((Date.parse(d.toISOString().slice(0, 10)) - Date.parse(HOY_SANTIAGO.format(hoy))) / 86_400_000);
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-// HU-23: panel de KPIs y riesgo consolidado. Solo Auditor y Superadministrador (matriz: riesgos · consultar).
+// HU-23: panel de KPIs y riesgo consolidado. Superadministrador, DPO y Auditor (matriz: riesgos · consultar).
 // Datos agregados de tratamientos y acciones: sin datos de titulares ni responsables (criterio 6).
 export default async function RiesgosKpis({ searchParams }: Props) {
   const sesion = await sesionActual();
@@ -61,7 +57,7 @@ export default async function RiesgosKpis({ searchParams }: Props) {
       </div>
 
       <section className="tarjeta tarjeta-tabla">
-        <form className={`barra-filtros ${estilos.filtros}`} method="get" action="/panel/riesgos">
+        <form className="barra-filtros barra-filtros-suelta" method="get" action="/panel/riesgos" role="search">
           <div>
             <label htmlFor="area">Área</label>
             <select id="area" name="area" defaultValue={filtros.area ?? ""}>
@@ -103,7 +99,7 @@ export default async function RiesgosKpis({ searchParams }: Props) {
         <Indicador etiqueta="Acciones de mitigación vencidas" valor={p.acciones.vencidas} detalle={`${plural(p.acciones.pendientes, "acción", "acciones")} sin completar`} icono="alerta" tono={p.acciones.vencidas > 0 ? "peligro" : "info"} />
       </div>
 
-      <div className={estilos.dosColumnas}>
+      <div className="dos-columnas">
         <section className="tarjeta">
           <h2>RAT por estado</h2>
           <p className="muted">Todos los RAT que cumplen los filtros</p>
@@ -195,7 +191,7 @@ export default async function RiesgosKpis({ searchParams }: Props) {
         )}
       </section>
 
-      <div className={estilos.dosColumnas}>
+      <div className="dos-columnas">
         <section className="tarjeta">
           <h2>Vencimientos próximos</h2>
           <p className="muted">RAT vigentes por vencer o vencidos según su última revisión</p>
@@ -230,7 +226,7 @@ export default async function RiesgosKpis({ searchParams }: Props) {
                     <div>
                       <Link className="alerta-titulo" href={`/panel/rat/${a.tratamiento_id}`}>{a.accion_mitigacion_id} · {a.tratamiento_id}</Link>
                       <span className="alerta-detalle">
-                        Término: {fechaDia(a.fecha_termino)} · <span className={a.vencida ? "texto-peligro" : undefined}>{textoTermino(diasHasta(a.fecha_termino, hoy))}</span>
+                        Término: {fechaDia(a.fecha_termino)} · <span className={a.vencida ? "texto-peligro" : undefined}>{textoTermino(diasHastaVencimiento(a.fecha_termino, hoy))}</span>
                       </span>
                     </div>
                     <EstadoAccionBadge estado={a.estado} vencida={a.vencida} />

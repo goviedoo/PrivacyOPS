@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { esFechaIso, finDiaSantiago, inicioDiaSantiago } from "./fecha";
+import { diaSantiago, esFechaIso, finDiaSantiago, inicioDiaSantiago } from "./fecha";
 
 describe("esFechaIso", () => {
   it("acepta fechas existentes YYYY-MM-DD", () => {
@@ -46,5 +46,20 @@ describe("inicioDiaSantiago / finDiaSantiago", () => {
     expect(inicioDiaSantiago("2026-02-31")).toBeNull();
     expect(finDiaSantiago("2026-02-31")).toBeNull();
     expect(inicioDiaSantiago("no-es-fecha")).toBeNull();
+  });
+});
+
+describe("diaSantiago", () => {
+  it("de noche en Chile ya es mañana en UTC: 26 nov 22:30 en Santiago es el día 26", () => {
+    expect(diaSantiago(new Date("2026-11-27T01:30:00Z")).toISOString()).toBe("2026-11-26T00:00:00.000Z");
+  });
+
+  it("cambia de día a medianoche de Santiago (03:00 UTC en horario de verano)", () => {
+    expect(diaSantiago(new Date("2026-11-27T02:59:59.999Z")).toISOString()).toBe("2026-11-26T00:00:00.000Z");
+    expect(diaSantiago(new Date("2026-11-27T03:00:00Z")).toISOString()).toBe("2026-11-27T00:00:00.000Z");
+  });
+
+  it("en horario de invierno (UTC-4) el día sigue la hora de Santiago", () => {
+    expect(diaSantiago(new Date("2026-07-01T03:30:00Z")).toISOString()).toBe("2026-06-30T00:00:00.000Z");
   });
 });

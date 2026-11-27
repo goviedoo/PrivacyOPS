@@ -1,10 +1,10 @@
 import { MATRIZ, MODULOS, ROLES, type Accion, type Modulo, type Rol } from "@/modules/usuarios/permisos";
 import { NOMBRE_MODULO, rolEtiqueta } from "../../_components/etiquetas";
 
-// Texto de la celda según la matriz de permisos (permisos.ts es la fuente). "Total" es gestión del Superadministrador.
+// Texto de la celda según la matriz de permisos (permisos.ts es la fuente). "Total" es gestión del Superadministrador y del DPO.
 function celda(rol: Rol, modulo: Modulo): string {
   const acciones: readonly Accion[] = MATRIZ[rol][modulo];
-  if (acciones.includes("gestionar")) return rol === "SUPERADMIN" ? "Total" : "Gestión";
+  if (acciones.includes("gestionar")) return rol === "SUPERADMIN" || rol === "DPO" ? "Total" : "Gestión";
   if (acciones.includes("consultar")) return "Consulta";
   return "—";
 }

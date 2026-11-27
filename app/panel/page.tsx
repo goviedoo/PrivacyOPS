@@ -19,12 +19,12 @@ const RUTA_ALERTA: Record<string, string> = {
   ACCION_VENCIDA: "/panel/riesgos",
 };
 
-// HU-33: dashboard general para todos los roles con dashboard · consultar (Superadministrador, Auditor y Operativo).
+// HU-33: dashboard general para todos los roles con dashboard · consultar (Superadministrador, DPO, Auditor y Operativo).
 export default async function Inicio() {
   const sesion = await sesionActual();
   if (!sesion || (await paginaDenegada(sesion, "dashboard", "consultar"))) return <AccesoDenegado />;
 
-  // H1: los indicadores RAT solo llegan a quien puede consultar RAT (matriz). Auditor y Superadministrador sí; Operativo no.
+  // H1: los indicadores RAT solo llegan a quien puede consultar RAT (matriz). Superadministrador, DPO y Auditor sí; Operativo no.
   const puedeVerRat = puede(sesion.rol, "rat", "consultar");
   const puedeVerIncidentes = puede(sesion.rol, "incidentes", "consultar");
   const puedeVerRiesgos = puede(sesion.rol, "riesgos", "consultar");

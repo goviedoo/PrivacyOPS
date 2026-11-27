@@ -160,6 +160,8 @@ export default async function Auditoria({ searchParams }: Props) {
                           <span className="accion-log">
                             <strong>{a.nombre}</strong>
                             {a.detalle && <span className="accion-detalle">{a.detalle}</span>}
+                            {e.responsable_nuevo && <span className="accion-detalle">Operativo asignado: {e.responsable_nuevo}</span>}
+                            {e.responsable_anterior && <span className="accion-detalle">Operativo anterior: {e.responsable_anterior}</span>}
                             <code>{a.codigo}</code>
                           </span>
                         </td>

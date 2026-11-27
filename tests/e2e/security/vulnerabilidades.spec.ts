@@ -100,7 +100,8 @@ test.describe("1. AUTENTICACIÓN", () => {
     const malPass = "ClaveErronea-2026";
     const inexistente = `nadie.${ufecha}@test.local`;
     // Cuenta desechable para los fallos de contraseña; se desbloquea antes de cada fallo para no llegar al límite.
-    const cuentaMala = await crearCuentaDesechable("OPERATIVO", "a1-clave");
+    // Coste 12 como las cuentas reales y el hash ficticio de auth.ts: con coste 4 el camino de cuenta existente es ~250 ms más rápido.
+    const cuentaMala = await crearCuentaDesechable("OPERATIVO", "a1-clave", 12);
     const tiempos = { inexistente: [] as number[], passMala: [] as number[] };
     const rInex = await login(inexistente, malPass);
     const rMala = await login(cuentaMala.correo, malPass);
@@ -600,16 +601,16 @@ test.describe("4. CSRF", () => {
       const otro = await ctx.newPage();
       const consola: string[] = [];
       otro.on("console", (m) => consola.push(m.text()));
-      await otro.goto("http://127.0.0.1:3100/login");
+      await otro.goto(`${BASE.replace("localhost", "127.0.0.1")}/login`);
       const peticion = otro.waitForRequest((q) => q.url().includes("/api/v1/auth/logout"), { timeout: 3_000 }).catch(() => null);
       await otro
-        .evaluate(() => {
+        .evaluate((accion) => {
           const f = document.createElement("form");
           f.method = "POST";
-          f.action = "http://localhost:3100/api/v1/auth/logout";
+          f.action = accion;
           document.body.appendChild(f);
           f.submit();
-        })
+        }, `${BASE}/api/v1/auth/logout`)
         .catch(() => undefined); // si el envío se completa, la navegación destruye el contexto de evaluate
       const enviada = await peticion;
       await otro.waitForTimeout(500);

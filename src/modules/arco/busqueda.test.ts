@@ -191,6 +191,7 @@ describe("cuerpo de la búsqueda y filtros de la UI", () => {
             fecha_hora_creacion: creacion,
             fecha_hora_limite: limite,
             activo: false,
+            responsable: null,
             plazo_vencido: false,
             plazo_por_vencer: false,
           },

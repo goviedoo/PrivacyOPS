@@ -64,6 +64,7 @@ export type FilaBusquedaArco = {
   fecha_hora_creacion: Date;
   fecha_hora_limite: Date | null;
   activo: boolean;
+  responsable: { nombre: string } | null;
   plazo_vencido: boolean;
   plazo_por_vencer: boolean;
 };

@@ -1,5 +1,7 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
+import { registrar } from "../../lib/auditoria";
+import type { Sesion } from "../../lib/auth";
 import { registrarAuditoria } from "../rat/audit";
 import { ErrorDominio } from "../rat/errors";
 import { ESTADO_ARCO_INICIAL, INACTIVIDAD_TOMA_MIN } from "./dominios";
@@ -18,6 +20,7 @@ type Tx = Prisma.TransactionClient;
 const JUSTIFICATIVO_MAX_CARACTERES = 5000;
 
 const MENSAJE_EN_USO = "La solicitud está siendo manipulada por otro administrador";
+const MENSAJE_ASIGNADA_A_OTRO = "Esta solicitud está asignada a otro responsable";
 
 // HU-06 (acreditación implícita): el titular debe existir previamente en el sistema y el nombre y el correo
 // enviados deben coincidir con los registrados. Si no se cumple, la solicitud no se crea y el error es el mismo
@@ -81,6 +84,15 @@ export async function crearSolicitudArco(db: Db, entrada: EntradaSolicitud, ahor
   }
 }
 
+const rolDe = async (tx: Tx, usuarioId: string) =>
+  (await tx.usuario_administrador.findUnique({ where: { usuario_id: usuarioId }, select: { tipo_rol: true } }))?.tipo_rol;
+
+// Un operativo que no es el responsable asignado no puede tomar ni cambiar la solicitud. DPO y SUPERADMIN no están limitados.
+async function exigirSinResponsableAjeno(tx: Tx, s: { responsable_id: string | null }, usuarioId: string) {
+  if (!s.responsable_id || s.responsable_id === usuarioId) return;
+  if ((await rolDe(tx, usuarioId)) === "OPERATIVO") throw new ErrorDominio("CONFLICTO", MENSAJE_ASIGNADA_A_OTRO);
+}
+
 // Toma exclusiva de la solicitud (activo = false -> true). La condición va en el UPDATE para que dos
 // administradores no la tomen a la vez. Si ya la tiene el mismo usuario, la operación es idempotente.
 export async function tomarSolicitud(db: Db, solicitudId: string, usuarioId: string, ahora: Date = new Date()) {
@@ -90,6 +102,7 @@ export async function tomarSolicitud(db: Db, solicitudId: string, usuarioId: str
     if (siguientesEstados(previa.estado_arco_id).length === 0 && !previa.activo) {
       throw new ErrorDominio("CONFLICTO", `La solicitud está ${ESTADO_ARCO_TEXTO[previa.estado_arco_id] ?? previa.estado_arco_id.toLowerCase()} y no se puede tomar`);
     }
+    await exigirSinResponsableAjeno(tx, previa, usuarioId);
     let r = await tx.solicitud_arco.updateMany({
       where: { solicitud_arco_id: solicitudId, activo: false },
       data: { activo: true, usuario_activo_id: usuarioId },
@@ -126,6 +139,50 @@ export async function tomarSolicitud(db: Db, solicitudId: string, usuarioId: str
   });
 }
 
+// DPO (o SUPERADMIN): asigna un único operativo responsable de evaluar la solicitud; reasignar reemplaza al anterior y
+// null la quita. Si la toma la tenía un operativo que no es el nuevo responsable, se libera en la misma transacción.
+export async function asignarResponsable(db: Db, solicitudId: string, responsableId: string | null, actor: Sesion) {
+  if (actor.rol !== "DPO" && actor.rol !== "SUPERADMIN") {
+    throw new ErrorDominio("CONFLICTO", "Solo el DPO o un Superadministrador puede asignar responsables");
+  }
+  return db.$transaction(async (tx) => {
+    const previa = await tx.solicitud_arco.findUnique({ where: { solicitud_arco_id: solicitudId } });
+    if (!previa) throw new ErrorDominio("NO_ENCONTRADO", "Solicitud no encontrada");
+    if (siguientesEstados(previa.estado_arco_id).length === 0) {
+      throw new ErrorDominio("CONFLICTO", "La solicitud está cerrada y no admite cambios de responsable");
+    }
+    if (responsableId !== null) {
+      const nuevo = await tx.usuario_administrador.findUnique({ where: { usuario_id: responsableId }, select: { tipo_rol: true, activo: true } });
+      if (nuevo?.tipo_rol !== "OPERATIVO" || !nuevo.activo) {
+        throw new ErrorDominio("VALIDACION", "Datos no válidos", { responsable_id: "Debe ser un usuario operativo activo" });
+      }
+    }
+    const tomadaPor = previa.activo ? previa.usuario_activo_id : null;
+    const liberar = tomadaPor !== null && tomadaPor !== responsableId && (await rolDe(tx, tomadaPor)) === "OPERATIVO";
+    // CAS sobre el responsable anterior: si otra petición lo cambió entre la lectura y la escritura, no se aplica.
+    const r = await tx.solicitud_arco.updateMany({
+      where: { solicitud_arco_id: solicitudId, responsable_id: previa.responsable_id },
+      data: { responsable_id: responsableId, ...(liberar && { activo: false, usuario_activo_id: null }) },
+    });
+    if (r.count === 0) throw new ErrorDominio("CONFLICTO", "La solicitud cambió; recarga la página");
+    await registrar(
+      {
+        usuarioId: actor.usuarioId,
+        accion: `${responsableId ? "ASIGNAR" : "QUITAR"}_RESPONSABLE ${solicitudId}`,
+        entidad: "arco",
+        entidadId: solicitudId,
+        valorAnterior: previa.responsable_id,
+        valorNuevo: responsableId,
+      },
+      tx,
+    );
+    if (liberar) {
+      await registrar({ usuarioId: actor.usuarioId, accion: `LIBERAR ${solicitudId} (por asignación; la tenía ${tomadaPor})`, entidad: "arco", entidadId: solicitudId }, tx);
+    }
+    return { solicitud_arco_id: solicitudId, responsable_id: responsableId };
+  });
+}
+
 // Liberación (activo = true -> false): sólo quien la tomó puede liberarla.
 export async function liberarSolicitud(db: Db, solicitudId: string, usuarioId: string) {
   return db.$transaction(async (tx) => {
@@ -158,6 +215,7 @@ export async function cambiarEstadoArco(
   return db.$transaction(async (tx) => {
     const s = await tx.solicitud_arco.findUnique({ where: { solicitud_arco_id: solicitudId } });
     if (!s) throw new ErrorDominio("NO_ENCONTRADO", "Solicitud no encontrada");
+    await exigirSinResponsableAjeno(tx, s, usuarioId);
     if (!s.activo || s.usuario_activo_id !== usuarioId) {
       throw new ErrorDominio("CONFLICTO", "Debes tomar la solicitud antes de cambiar su estado");
     }

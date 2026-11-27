@@ -70,7 +70,7 @@ describe("listarAuditoria (HU-34)", () => {
     const r = await listarAuditoria(db, { ...base, usuario_id: U1 });
     expect(r.items[0]).toMatchObject({ usuario_id: U1, usuario_nombre: "Usuario Uno", resultado: "EXITO", origen: "WEB" });
     expect(Object.keys(r.items[0]).sort()).toEqual(
-      ["accion", "auditoria_id", "entidad", "entidad_id", "fecha_hora", "origen", "resultado", "usuario_id", "usuario_nombre"].sort(),
+      ["accion", "auditoria_id", "entidad", "entidad_id", "fecha_hora", "origen", "resultado", "responsable_anterior", "responsable_nuevo", "usuario_id", "usuario_nombre"].sort(),
     );
     expect((await listarAuditoria(db, { ...base, page: 9 })).items).toEqual([]);
   });

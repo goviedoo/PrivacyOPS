@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 import { contextoConRol, contextoConCorreo, crearCuentaDesechable, llamarApi, cookieSesion, loginUI } from "./helpers";
 
-const BASE = "http://localhost:3100";
+const BASE = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 
 test.describe("HU-05 · navegación por rol", () => {
   test("SUPERADMIN ve todos los módulos del MVP", async ({ page }) => {

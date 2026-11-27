@@ -3,11 +3,12 @@ import { ACCIONES, MATRIZ, MODULOS, puede, ROLES } from "./permisos";
 
 // HU-05 criterio 3: matriz del MVP. Cada celda dice qué acciones permite el rol sobre el módulo.
 describe("matriz de permisos (HU-05)", () => {
-  it("el Superadministrador tiene total sobre todos los módulos", () => {
-    for (const m of MODULOS) for (const a of ACCIONES) expect(puede("SUPERADMIN", m, a)).toBe(true);
+  it("el Superadministrador y el DPO tienen total sobre todos los módulos", () => {
+    for (const r of ["SUPERADMIN", "DPO"] as const) for (const m of MODULOS) for (const a of ACCIONES) expect(puede(r, m, a)).toBe(true);
   });
 
-  it("cuentas y roles: solo el Superadministrador", () => {
+  it("cuentas y roles: Superadministrador y DPO; Auditor y Operativo no", () => {
+    expect(puede("DPO", "cuentas", "gestionar")).toBe(true);
     expect(puede("AUDITOR", "cuentas", "consultar")).toBe(false);
     expect(puede("OPERATIVO", "cuentas", "consultar")).toBe(false);
   });

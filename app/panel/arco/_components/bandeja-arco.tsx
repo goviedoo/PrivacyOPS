@@ -188,6 +188,7 @@ export function BandejaArco({ inicial, filtrosIniciales }: Props) {
                 <tr>
                   <th scope="col">Caso</th>
                   <th scope="col">Derecho</th>
+                  <th scope="col">Responsable</th>
                   <th scope="col">Estado</th>
                   <th scope="col">Recibida</th>
                   <th scope="col">Plazo</th>
@@ -202,6 +203,7 @@ export function BandejaArco({ inicial, filtrosIniciales }: Props) {
                       <Link href={`/panel/arco/${s.solicitud_arco_id}`}>{s.numero_caso}</Link>
                     </td>
                     <td data-label="Derecho" className="actividad">{s.soli_tipo}</td>
+                    <td data-label="Responsable">{s.responsable?.nombre ?? "—"}</td>
                     <td data-label="Estado"><span className={TONO_ESTADO_ARCO[s.estado_arco_id] ?? "badge"}>{ESTADO_ARCO[s.estado_arco_id] ?? s.estado_arco_id}</span></td>
                     <td data-label="Recibida" className="numero">{fechaCorta(s.fecha_hora_creacion)}</td>
                     <td data-label="Plazo">

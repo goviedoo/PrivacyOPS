@@ -8,16 +8,17 @@ export type Modulo = (typeof MODULOS)[number];
 export const ACCIONES = ["consultar", "gestionar"] as const;
 export type Accion = (typeof ACCIONES)[number];
 
-export const ROLES = ["SUPERADMIN", "AUDITOR", "OPERATIVO"] as const;
+export const ROLES = ["SUPERADMIN", "DPO", "AUDITOR", "OPERATIVO"] as const;
 export type Rol = (typeof ROLES)[number];
 
 const GESTION: readonly Accion[] = ["consultar", "gestionar"]; // "Total" o "Gestión" de la matriz
 const CONSULTA: readonly Accion[] = ["consultar"];
 const NADA: readonly Accion[] = [];
 
-// Columna "Superadministrador" = Total; "Auditor" y "Operativo" según HU-05 criterio 3.
+// Columna "Superadministrador" = Total; "DPO" = Total igual que el Superadministrador; "Auditor" y "Operativo" según HU-05 criterio 3.
 export const MATRIZ: Record<Rol, Record<Modulo, readonly Accion[]>> = {
   SUPERADMIN: { cuentas: GESTION, arco: GESTION, rat: GESTION, riesgos: GESTION, incidentes: GESTION, reportes: GESTION, auditoria: GESTION, dashboard: GESTION },
+  DPO: { cuentas: GESTION, arco: GESTION, rat: GESTION, riesgos: GESTION, incidentes: GESTION, reportes: GESTION, auditoria: GESTION, dashboard: GESTION },
   AUDITOR: { cuentas: NADA, arco: CONSULTA, rat: GESTION, riesgos: GESTION, incidentes: GESTION, reportes: GESTION, auditoria: CONSULTA, dashboard: CONSULTA },
   OPERATIVO: { cuentas: NADA, arco: GESTION, rat: NADA, riesgos: NADA, incidentes: NADA, reportes: NADA, auditoria: NADA, dashboard: CONSULTA },
 };

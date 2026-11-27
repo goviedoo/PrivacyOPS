@@ -6,9 +6,10 @@ import { invalidarSesiones, type Sesion } from "../../lib/auth";
 import { ErrorDominio } from "../rat/errors";
 import { normalizarCorreo, validarCorreo } from "../../lib/validacion-comun";
 import { escaparLike } from "../../lib/query";
+import { ESTADOS_ARCO, siguientesEstados } from "../arco/estados";
 
 // HU-03 / HU-04: cuentas de usuario interno. Lo que llega de la API ya tiene el tipo; aquí se valida el contenido.
-export type FiltrosUsuarios = { q?: string; tipo_rol?: "SUPERADMIN" | "AUDITOR" | "OPERATIVO"; activo?: boolean };
+export type FiltrosUsuarios = { q?: string; tipo_rol?: "SUPERADMIN" | "DPO" | "AUDITOR" | "OPERATIVO"; activo?: boolean };
 
 export type UsuarioVista = {
   usuario_id: string;
@@ -21,7 +22,7 @@ export type UsuarioVista = {
 };
 
 // Roles que se asignan desde el formulario (HU-03 criterio 2). SUPERADMIN se aprovisiona aparte.
-export const ROLES_ASIGNABLES = ["AUDITOR", "OPERATIVO"] as const;
+export const ROLES_ASIGNABLES = ["DPO", "AUDITOR", "OPERATIVO"] as const;
 
 const NOMBRE_MAX = 120;
 const TELEFONO_MAX = 30;
@@ -96,7 +97,7 @@ function errorPassword(p: string): string | null {
   return null;
 }
 
-const errorRolAsignable = "Solo se asignan los roles Auditor u Operativo";
+const errorRolAsignable = "Solo se asignan los roles DPO, Auditor u Operativo";
 
 // Consulta de cuentas. q busca en nombre y correo; los filtros son igualdades parametrizadas.
 export async function listarUsuarios(db: Db, f: FiltrosUsuarios): Promise<UsuarioVista[]> {
@@ -186,12 +187,16 @@ export async function crearUsuario(db: Db, datos: DatosNuevoUsuario, actor: Sesi
   }
 }
 
-// HU-04: edición parcial. Reglas: rol solo entre AUDITOR y OPERATIVO; no puedes desactivarte; siempre debe quedar
+// HU-04: edición parcial. Reglas: rol solo entre los asignables (DPO, AUDITOR y OPERATIVO); no puedes desactivarte; siempre debe quedar
 // un SUPERADMIN activo. Desactivar o cambiar el rol invalida las sesiones del usuario.
 export async function actualizarUsuario(db: Db, id: string, cambios: CambiosUsuario, actor: Sesion): Promise<UsuarioVista> {
   return db.$transaction(async (tx) => {
     const actual = await tx.usuario_administrador.findUnique({ where: { usuario_id: id }, select: SELECCION });
     if (!actual) throw new ErrorDominio("NO_ENCONTRADO", "Usuario no encontrado");
+    // Solo un SUPERADMIN gestiona cuentas SUPERADMIN: el DPO tiene cuentas · gestionar, pero no sobre ellas.
+    if (actual.tipo_rol === "SUPERADMIN" && actor.rol !== "SUPERADMIN") {
+      throw new ErrorDominio("CONFLICTO", "Solo un Superadministrador puede modificar una cuenta Superadministrador");
+    }
 
     const errores: Record<string, string> = {};
     const nuevo: Prisma.usuario_administradorUncheckedUpdateInput = {};
@@ -254,6 +259,9 @@ export async function actualizarUsuario(db: Db, id: string, cambios: CambiosUsua
 
     const actualizado = await tx.usuario_administrador.update({ where: { usuario_id: id }, data: nuevo, select: SELECCION });
 
+    // Responsable ARCO+: solo un operativo puede serlo (asignarResponsable). Desactivar o cambiar a otro rol lo quita.
+    if (nuevo.activo === false || ("tipo_rol" in nuevo && nuevo.tipo_rol !== "OPERATIVO")) await quitarResponsableDe(tx, id, actor);
+
     // Auditoría: un registro por tipo de cambio, con valor anterior y nuevo (sin contraseñas ni tokens).
     const base = { usuarioId: actor.usuarioId, entidad: "usuario", entidadId: id };
     if ("tipo_rol" in nuevo) {
@@ -299,6 +307,27 @@ async function liberarSolicitudesDe(tx: Tx, usuarioId: string): Promise<string[]
     data: { activo: false, usuario_activo_id: null },
   });
   return tomadas.map((t) => t.solicitud_arco_id);
+}
+
+const ESTADOS_NO_TERMINALES = ESTADOS_ARCO.filter((e) => siguientesEstados(e).length > 0);
+
+// Quita (responsable_id = null) al usuario de sus solicitudes ARCO no terminales, dentro de la transacción de
+// actualizarUsuario. Cada una queda auditada como QUITAR_RESPONSABLE, igual que en asignarResponsable.
+async function quitarResponsableDe(tx: Tx, usuarioId: string, actor: Sesion): Promise<void> {
+  const asignadas = await tx.solicitud_arco.findMany({
+    where: { responsable_id: usuarioId, estado_arco_id: { in: ESTADOS_NO_TERMINALES } },
+    select: { solicitud_arco_id: true },
+  });
+  for (const { solicitud_arco_id: solicitudId } of asignadas) {
+    // CAS sobre el responsable: si otra petición lo cambió entre la lectura y la escritura, no se audita.
+    const r = await tx.solicitud_arco.updateMany({ where: { solicitud_arco_id: solicitudId, responsable_id: usuarioId }, data: { responsable_id: null } });
+    if (r.count === 1) {
+      await registrar(
+        { usuarioId: actor.usuarioId, accion: `QUITAR_RESPONSABLE ${solicitudId}`, entidad: "arco", entidadId: solicitudId, valorAnterior: usuarioId, valorNuevo: null },
+        tx,
+      );
+    }
+  }
 }
 
 // Cuántas cuentas SUPERADMIN activas hay aparte de `id`. Bloquea las filas SUPERADMIN (FOR UPDATE, en orden fijo)

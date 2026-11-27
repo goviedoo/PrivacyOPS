@@ -54,10 +54,6 @@ export function evaluacionVigentePorRat<T extends { tratamiento_id: string }>(ev
   return m;
 }
 
-export function inicioDiaUtc(d: Date): Date {
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-}
-
 export function filtrarFilasKpi(filas: readonly FilaKpi[], f: FiltrosKpis): FilaKpi[] {
   return filas.filter(
     (r) =>

@@ -10,7 +10,7 @@ import { guardarUsuario } from "../actions";
 import { DEMO, DEMO_USUARIO } from "@/lib/demo";
 
 // Roles asignables desde la UI (HU-03 criterio 2). Copia de ROLES_ASIGNABLES: el servicio no se importa en cliente.
-const ROLES_FORMULARIO = ["AUDITOR", "OPERATIVO"] as const;
+const ROLES_FORMULARIO = ["DPO", "AUDITOR", "OPERATIVO"] as const;
 
 type Errores = Record<string, string>;
 type Props = { modo: "alta" } | { modo: "edicion"; usuario: UsuarioVista };

@@ -19,7 +19,7 @@ function leerFecha(texto: string, esHasta: boolean): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-// HU-34: consulta de auditoría (auditoria · consultar: SUPERADMIN y AUDITOR). Parámetros con whitelist, sin SQL crudo.
+// HU-34: consulta de auditoría (auditoria · consultar: SUPERADMIN, DPO y AUDITOR). Parámetros con whitelist, sin SQL crudo.
 export const GET = conPermiso("auditoria", "consultar", async (req) => {
   const sp = new URL(req.url).searchParams;
   const errors: Record<string, string> = {};

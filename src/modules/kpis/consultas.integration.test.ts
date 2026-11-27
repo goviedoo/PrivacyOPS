@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { diaSantiago } from "../../lib/fecha";
 import { crearRat } from "../rat/service";
 import { obtenerPanelKpis } from "./consultas";
 
@@ -7,7 +8,8 @@ import { obtenerPanelKpis } from "./consultas";
 const db = new PrismaClient();
 const USUARIO = "USR-KPIS";
 const HOY = new Date();
-const enDias = (d: number) => new Date(Date.UTC(HOY.getUTCFullYear(), HOY.getUTCMonth(), HOY.getUTCDate() + d));
+// Días de calendario de Santiago (no UTC): "ayer" es el día anterior en Chile, también de noche.
+const enDias = (d: number) => new Date(diaSantiago(HOY).getTime() + d * 24 * 60 * 60 * 1000);
 
 const datosRat = (area: string) => ({
   proceso: "Proceso", actividad_tratamiento: "Actividad KPI", descripcion: "Descripción", area_propietaria: area,

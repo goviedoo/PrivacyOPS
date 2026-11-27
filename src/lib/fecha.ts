@@ -17,6 +17,8 @@ const PARTES = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
 });
 
+const DIA_SANTIAGO = new Intl.DateTimeFormat("en-CA", { timeZone: ZONA_NEGOCIO, year: "numeric", month: "2-digit", day: "2-digit" });
+
 // true si es texto YYYY-MM-DD que existe en el calendario (ida y vuelta: 2026-02-31 no existe).
 export function esFechaIso(s: unknown): s is string {
   if (typeof s !== "string") return false;
@@ -56,4 +58,11 @@ export function finDiaSantiago(s: string): Date | null {
   const m = FECHA_SOLA.exec(s)!;
   const siguiente = instanteDePared(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) + DIA_MS);
   return new Date(siguiente.getTime() - 1);
+}
+
+// Día de calendario de Santiago en que cae un instante, como medianoche UTC (la forma de un DATE de la BD).
+// Para comparar con fechas DATE: "hoy" es este día, no el día UTC (de 21:00 a 24:00 en Chile ya es mañana en UTC).
+export function diaSantiago(instante: Date): Date {
+  const [anio, mes, dia] = DIA_SANTIAGO.format(instante).split("-").map(Number);
+  return new Date(Date.UTC(anio, mes - 1, dia));
 }

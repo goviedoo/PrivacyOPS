@@ -69,6 +69,11 @@ describe("diasHastaVencimiento", () => {
     expect(diasHastaVencimiento(dia("2026-11-23"), hoy)).toBe(0);
     expect(diasHastaVencimiento(dia("2026-11-22"), hoy)).toBe(-1);
   });
+  it("el día es el de Chile: 26 nov 22:30 en Santiago vence hoy el 26, y el 25 ya venció", () => {
+    const noche = new Date("2026-11-27T01:30:00Z");
+    expect(diasHastaVencimiento(dia("2026-11-26"), noche)).toBe(0);
+    expect(diasHastaVencimiento(dia("2026-11-25"), noche)).toBe(-1);
+  });
 });
 
 describe("estadoVencimiento (HU-20: Por vencer / Vencido)", () => {
@@ -128,7 +133,7 @@ describe("etiquetas derivadas no son estados del RAT", () => {
     const fecha = "2025-11-23"; // vence 2026-11-23: hoy todavía es vigente, mañana no
     expect(estadoRevision(fecha, hoy)).toBe("VIGENTE");
     expect(estadoVencimiento(vencimientoRat({ fechaUltimaRevision: fecha }), hoy, umbrales)).toBe("POR_VENCER");
-    expect(estadoRevision(fecha, new Date("2026-11-24T00:00:00Z"))).toBe("VENCIDA");
-    expect(estadoVencimiento(vencimientoRat({ fechaUltimaRevision: fecha }), new Date("2026-11-24T00:00:00Z"), umbrales)).toBe("VENCIDO");
+    expect(estadoRevision(fecha, new Date("2026-11-24T12:00:00Z"))).toBe("VENCIDA");
+    expect(estadoVencimiento(vencimientoRat({ fechaUltimaRevision: fecha }), new Date("2026-11-24T12:00:00Z"), umbrales)).toBe("VENCIDO");
   });
 });

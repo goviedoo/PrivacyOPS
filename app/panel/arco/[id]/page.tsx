@@ -4,10 +4,11 @@ import { prisma } from "@/lib/prisma";
 import { sesionActual } from "@/lib/auth";
 import { paginaDenegada, puede } from "@/modules/usuarios/permisos";
 import { AccesoDenegado } from "../../_components/acceso-denegado";
-import { obtenerSolicitudArco } from "@/modules/arco/consultas";
+import { listarOperativosAsignables, obtenerSolicitudArco } from "@/modules/arco/consultas";
 import { correPlazo, siguientesEstados } from "@/modules/arco/estados";
 import { AccionActivo } from "../_components/accion-activo";
 import { ActualizarDetalle } from "../_components/actualizar-detalle";
+import { AsignarResponsable } from "../_components/asignar-responsable";
 import { CambiarEstado } from "../_components/cambiar-estado";
 import { ESTADO_ARCO, TONO_ESTADO_ARCO, formatoRut } from "../_components/formato";
 import { fechaCorta } from "../../_components/fecha";
@@ -52,11 +53,15 @@ export default async function DetalleArco({ params }: { params: Promise<{ id: st
   const puedeGestionar = puede(sesion?.rol ?? "", "arco", "gestionar");
   const tomadaPorMi = s.activo && s.usuario_activo_id === sesion?.usuarioId;
   const etiquetaEstado = ESTADO_ARCO[s.estado_arco_id] ?? s.estado_arco_id;
+  const terminada = siguientes.length === 0;
+  const puedeAsignar = (sesion?.rol === "DPO" || sesion?.rol === "SUPERADMIN") && !terminada;
+  const operativos = puedeAsignar ? await listarOperativosAsignables(prisma) : [];
+  const asignadaA = sesion?.rol === "OPERATIVO" && s.responsable && s.responsable.usuario_id !== sesion.usuarioId ? s.responsable.nombre : null;
 
   return (
     <>
       <h1>{s.numero_caso} · {s.titulares.nombre_completo}</h1>
-      <ActualizarDetalle solicitudId={s.solicitud_arco_id} activo={s.activo} tomadaPorMi={tomadaPorMi} estado={s.estado_arco_id} />
+      <ActualizarDetalle solicitudId={s.solicitud_arco_id} activo={s.activo} tomadaPorMi={tomadaPorMi} estado={s.estado_arco_id} responsableId={s.responsable?.usuario_id ?? null} />
       <div className="encabezado-arco">
         <Link className="btn btn-pill" href="/panel/arco">← Volver</Link>
         <span className="badge badge-info">{s.soli_tipo}</span>
@@ -109,13 +114,18 @@ export default async function DetalleArco({ params }: { params: Promise<{ id: st
 
           <div className="bloque-estado">
             <h3 className="subtitulo">Gestión</h3>
+            <p>
+              {s.responsable ? <>Responsable asignado: <strong>{s.responsable.nombre}</strong></> : <span className="muted">Sin responsable asignado</span>}
+            </p>
+            {puedeAsignar && <AsignarResponsable solicitudId={s.solicitud_arco_id} responsable={s.responsable} operativos={operativos} />}
             <AccionActivo
               solicitudId={s.solicitud_arco_id}
               activo={s.activo}
               tomadaPorMi={tomadaPorMi}
               puedeGestionar={puedeGestionar}
-              terminada={siguientes.length === 0}
+              terminada={terminada}
               etiquetaEstado={etiquetaEstado}
+              asignadaA={asignadaA}
             />
             {tomadaPorMi && puedeGestionar && siguientes.length > 0 && (
               <>

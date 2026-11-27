@@ -11,10 +11,12 @@ type Props = {
   puedeGestionar: boolean;
   terminada: boolean;
   etiquetaEstado: string;
+  // Nombre del responsable cuando el usuario es OPERATIVO y no es él: la API le daría 409 al tomarla.
+  asignadaA: string | null;
 };
 
 // Único componente cliente de la vista: toma y libera la solicitud (activo) y refresca los datos del servidor.
-export function AccionActivo({ solicitudId, activo, tomadaPorMi, puedeGestionar, terminada, etiquetaEstado }: Props) {
+export function AccionActivo({ solicitudId, activo, tomadaPorMi, puedeGestionar, terminada, etiquetaEstado, asignadaA }: Props) {
   const router = useRouter();
   const contenedor = useRef<HTMLDivElement>(null);
   const [enviando, setEnviando] = useState(false);
@@ -41,6 +43,7 @@ export function AccionActivo({ solicitudId, activo, tomadaPorMi, puedeGestionar,
     }
   }
 
+  // Quien tiene la toma la libera; si no, el aviso de asignada gana a "Otro administrador". Terminadas: sin cambio.
   let contenido;
   if (activo && tomadaPorMi) {
     contenido = (
@@ -51,6 +54,8 @@ export function AccionActivo({ solicitudId, activo, tomadaPorMi, puedeGestionar,
         </button>
       </>
     );
+  } else if (asignadaA && !terminada) {
+    contenido = <p className="muted" role="status">Asignada a {asignadaA}. Solo su responsable puede tomarla.</p>;
   } else if (activo) {
     contenido = (
       <p className="muted" role="status">Otro administrador está gestionando esta solicitud. Podrás tomarla si no tiene actividad durante 30 minutos.</p>

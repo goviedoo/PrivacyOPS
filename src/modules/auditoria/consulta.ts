@@ -19,6 +19,10 @@ export type FiltrosAuditoria = {
   orden?: "asc" | "desc";
 };
 
+// Acciones de asignación de responsable ARCO+ (valor_anterior/valor_nuevo = usuario_id del operativo).
+const PREFIJOS_RESPONSABLE = ["ASIGNAR_RESPONSABLE ", "QUITAR_RESPONSABLE "] as const;
+const esAccionResponsable = (accion: string) => PREFIJOS_RESPONSABLE.some((p) => accion.startsWith(p));
+
 export type EntradaAuditoriaVista = {
   auditoria_id: string;
   fecha_hora: string;
@@ -29,6 +33,9 @@ export type EntradaAuditoriaVista = {
   entidad_id: string | null;
   resultado: string;
   origen: string;
+  // Solo en ASIGNAR/QUITAR_RESPONSABLE: nombre del operativo anterior y del nuevo (el id si ya no existe).
+  responsable_anterior: string | null;
+  responsable_nuevo: string | null;
 };
 
 // DEPRECADO (solo para que la página de auditoría compile hasta que la UI use ENTIDADES_AUDITADAS de
@@ -44,7 +51,16 @@ export async function listarAuditoria(db: PrismaClient, f: FiltrosAuditoria) {
   if (f.desde || f.hasta) {
     where.fecha_hora = { ...(f.desde && { gte: f.desde }), ...(f.hasta && { lte: f.hasta }) };
   }
-  if (f.usuario_id) where.usuario_id = f.usuario_id;
+  // Un usuario también encuentra las asignaciones/quitados en que fue el operativo (valor_nuevo o valor_anterior).
+  if (f.usuario_id) {
+    where.OR = [
+      { usuario_id: f.usuario_id },
+      {
+        OR: [{ valor_nuevo: f.usuario_id }, { valor_anterior: f.usuario_id }],
+        AND: [{ OR: PREFIJOS_RESPONSABLE.map((p) => ({ accion: { startsWith: escaparLike(p) } })) }],
+      },
+    ];
+  }
   if (f.modulo) where.entidad = entidadDeModulo(f.modulo);
   // Prefijo literal: el texto del usuario no puede cambiar la búsqueda (comodines de LIKE escapados).
   if (f.accion) where.accion = { startsWith: escaparLike(f.accion) };
@@ -65,10 +81,26 @@ export async function listarAuditoria(db: PrismaClient, f: FiltrosAuditoria) {
         entidad_id: true,
         resultado: true,
         origen: true,
+        valor_anterior: true,
+        valor_nuevo: true,
         usuario_administrador: { select: { nombre: true } },
       },
     }),
   ]);
+
+  // Nombres de los operativos de las asignaciones de la página: una sola consulta, sin N+1.
+  const idsResponsable = [...new Set(filas.filter((a) => esAccionResponsable(a.accion)).flatMap((a) => [a.valor_anterior, a.valor_nuevo]))].filter(
+    (id): id is string => id !== null,
+  );
+  const nombres = new Map(
+    idsResponsable.length
+      ? (await db.usuario_administrador.findMany({ where: { usuario_id: { in: idsResponsable } }, select: { usuario_id: true, nombre: true } })).map(
+          (u) => [u.usuario_id, u.nombre],
+        )
+      : [],
+  );
+  const nombreResponsable = (a: { accion: string }, id: string | null) =>
+    esAccionResponsable(a.accion) && id !== null ? (nombres.get(id) ?? id) : null;
 
   const items: EntradaAuditoriaVista[] = filas.map((a) => ({
     auditoria_id: a.auditoria_id,
@@ -80,6 +112,8 @@ export async function listarAuditoria(db: PrismaClient, f: FiltrosAuditoria) {
     entidad_id: a.entidad_id,
     resultado: a.resultado,
     origen: a.origen,
+    responsable_anterior: nombreResponsable(a, a.valor_anterior),
+    responsable_nuevo: nombreResponsable(a, a.valor_nuevo),
   }));
   return { items, total, page, pageSize, ...rangoPagina({ total, page, pageSize }) };
 }

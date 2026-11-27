@@ -1,3 +1,4 @@
+import { diaSantiago } from "../../lib/fecha";
 import { REQUERIDOS_APROBADO, REQUERIDOS_BORRADOR, REQUERIDOS_EN_REVISION } from "./requeridos";
 import { parseFecha, vacio } from "./validation";
 
@@ -23,7 +24,7 @@ export function vencimientoPorRevision(fecha: unknown, meses = VIGENCIA_MESES): 
 export function estadoRevision(fecha: unknown, hoy: Date, meses = VIGENCIA_MESES): EstadoRevision {
   const vence = vencimientoPorRevision(fecha, meses);
   if (!vence) return "SIN_FECHA";
-  const hoyDia = Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth(), hoy.getUTCDate());
+  const hoyDia = diaSantiago(hoy).getTime();
   return hoyDia <= vence.getTime() ? "VIGENTE" : "VENCIDA";
 }
 

@@ -185,10 +185,13 @@ CREATE TABLE solicitud_arco (
     justificativo        text,
     activo               boolean      NOT NULL DEFAULT false,         -- true mientras un administrador la está manipulando
     usuario_activo_id    varchar(30)  NULL,                           -- administrador que la tiene tomada (null si activo = false)
+    responsable_id       varchar(30)  NULL,                           -- operativo asignado por el DPO para evaluarla (único; null = sin asignar)
     INDEX idx_solicitud_limite (fecha_hora_limite),                  -- bandeja e inicio: vencidas, por vencer y orden por plazo
+    INDEX idx_solicitud_responsable (responsable_id),
     CONSTRAINT fk_solicitud_titular FOREIGN KEY (titulares_id) REFERENCES titulares(titulares_id),
     CONSTRAINT fk_solicitud_estado FOREIGN KEY (estado_arco_id) REFERENCES estados_solicitud_arco(estado_arco_id),
     CONSTRAINT fk_solicitud_usuario_activo FOREIGN KEY (usuario_activo_id) REFERENCES usuario_administrador(usuario_id),
+    CONSTRAINT fk_solicitud_responsable FOREIGN KEY (responsable_id) REFERENCES usuario_administrador(usuario_id),
     CONSTRAINT ck_solicitud_activo CHECK ((activo = false AND usuario_activo_id IS NULL) OR (activo = true AND usuario_activo_id IS NOT NULL))
 );
 

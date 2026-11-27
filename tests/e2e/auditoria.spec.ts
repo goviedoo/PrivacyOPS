@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 import { cookieSesion, crearCuentaDesechable, desbloquearCuentas, IDS_COMPARTIDOS, llamarApi, loginUI, password, type CuentaDesechable } from "./helpers";
 
-const BASE = "http://localhost:3100";
+const BASE = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 
 test.afterAll(async () => {
   await desbloquearCuentas(IDS_COMPARTIDOS);
