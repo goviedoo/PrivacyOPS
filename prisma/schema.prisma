@@ -138,9 +138,11 @@ model consentimiento {
   consentimiento_id      String      @id @db.VarChar(30)
   titulares_id           String      @db.VarChar(30)
   tratamiento_id         String      @db.VarChar(10)
+  fecha_solicitud        DateTime    @default(now())
   fecha_aceptado         DateTime?
+  fecha_rechazo          DateTime?
   termino_consentimiento String?     @db.Text
-  estado                 String?     @db.VarChar(40)
+  estado                 String      @default("PENDIENTE") @db.VarChar(40)
   version_termino        String?     @db.VarChar(60)
   canal_origen           String?     @db.VarChar(60)
   fecha_revocacion       DateTime?

@@ -16,6 +16,7 @@ export function CabeceraPublica() {
       <div className={s.derecha}>
         <nav className={s.nav} aria-label="Sitio público">
           <Link href="/ejercer-derechos">Tus derechos</Link>
+          <Link href="/consentimiento">Tus consentimientos</Link>
           <Link href="/politica-privacidad">Política de privacidad</Link>
         </nav>
         <Link href="/login" className="btn btn-pill">Acceso administrador</Link>

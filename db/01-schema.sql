@@ -482,9 +482,12 @@ CREATE TABLE consentimiento (
     consentimiento_id      varchar(30)  NOT NULL PRIMARY KEY,
     titulares_id           varchar(30)  NOT NULL,
     tratamiento_id         varchar(10)  NOT NULL,
+    fecha_solicitud        datetime(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),  -- invitación creada por un administrador
     fecha_aceptado         datetime(3),
+    fecha_rechazo          datetime(3),
     termino_consentimiento text,
-    estado                 varchar(40)  CHECK (estado IN ('OTORGADO', 'REVOCADO')),
+    -- PENDIENTE -> OTORGADO | RECHAZADO; OTORGADO -> REVOCADO. RECHAZADO y REVOCADO son finales.
+    estado                 varchar(40)  NOT NULL DEFAULT 'PENDIENTE' CHECK (estado IN ('PENDIENTE', 'OTORGADO', 'RECHAZADO', 'REVOCADO')),
     version_termino        varchar(60),
     canal_origen           varchar(60),
     fecha_revocacion       datetime(3),

@@ -15,6 +15,9 @@ import { EvaluacionRiesgo } from "../_components/evaluacion-riesgo";
 import { PlanMitigacion } from "../_components/plan-mitigacion";
 import { HistorialRat } from "../_components/historial-rat";
 import { historialRat, LIMITE_HISTORIAL } from "@/modules/auditoria/historial";
+import { BASES_CON_CONSENTIMIENTO, listarConsentimientosRat } from "@/modules/consentimiento/service";
+import { ESTADO } from "@/modules/rat/dominios";
+import { ConsentimientosRat } from "../_components/consentimientos-rat";
 
 export default async function DetalleRat({ params }: { params: Promise<{ id: string }> }) {
   const sesion = await sesionActual();
@@ -26,16 +29,19 @@ export default async function DetalleRat({ params }: { params: Promise<{ id: str
   const conHistorial = puede(sesion!.rol, "auditoria", "consultar");
   // Todo en paralelo; los nombres del historial reutilizan los catálogos del formulario (solo leen áreas y bases).
   const pCatalogos = cargarCatalogos(prisma);
-  const [rat, catalogos, evaluaciones, acciones, historial, nombresRat] = await Promise.all([
+  const [rat, catalogos, evaluaciones, acciones, historial, nombresRat, consentimientos] = await Promise.all([
     obtenerRat(prisma, id),
     pCatalogos,
     conRiesgos ? listarEvaluaciones(prisma, id) : [],
     conRiesgos ? listarAcciones(prisma, id) : [],
     conHistorial ? historialRat(prisma, id, { limite: LIMITE_HISTORIAL }) : [],
     conHistorial ? nombresCatalogosRat(prisma, pCatalogos) : {},
+    listarConsentimientosRat(prisma, id),
   ]);
   if (!rat) notFound();
   const hoy = new Date();
+  // Consentimientos: se muestran si la base es el consentimiento o si ya hay filas (de una base anterior, solo lectura).
+  const conBaseConsentimiento = BASES_CON_CONSENTIMIENTO.includes(rat.cat_base_licitud_id);
   return (
     <>
       <div className="cabecera-pagina">
@@ -45,6 +51,19 @@ export default async function DetalleRat({ params }: { params: Promise<{ id: str
         </div>
       </div>
       <FormularioRat catalogos={catalogos} rat={ratParaCliente(rat, nombresCampos(catalogos))} />
+      {(conBaseConsentimiento || consentimientos.length > 0) && (
+        <ConsentimientosRat
+          ratId={id}
+          habilitado={conBaseConsentimiento && rat.estado_registro !== ESTADO.DADO_DE_BAJA}
+          consentimientos={consentimientos.map((c) => ({
+            ...c,
+            fechaSolicitud: c.fechaSolicitud.toISOString(),
+            fechaAceptado: c.fechaAceptado?.toISOString() ?? null,
+            fechaRechazo: c.fechaRechazo?.toISOString() ?? null,
+            fechaRevocacion: c.fechaRevocacion?.toISOString() ?? null,
+          }))}
+        />
+      )}
       {conRiesgos && (
         <>
           <EvaluacionRiesgo
