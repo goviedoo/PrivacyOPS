@@ -49,4 +49,14 @@ Sin una sesión activa, la ruta raíz redirige a la pantalla de inicio de sesió
 
 El administrador inicial corresponde a las credenciales definidas en `.env` (`ADMIN_EMAIL` y `ADMIN_PASSWORD`).
 
-Las pruebas automatizadas se ejecutan con `npm test`.
+### Actualización de una base de datos existente
+
+Si la base de datos se creó antes de incorporar el módulo de consentimientos, se debe ejecutar **una sola vez**:
+
+```bash
+npx prisma generate
+npm run db:consentimiento
+```
+
+Una base creada con `npm run db:setup` ya incluye estos cambios y no requiere este paso.
+El script no es repetible: si ya se aplicó, devuelve un error.
