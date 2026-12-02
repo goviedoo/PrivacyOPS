@@ -87,79 +87,173 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 /* Contenido de cada pantalla: aparece rápido (≤ 320 ms), solo para marcar el cambio de vista. */
 @keyframes entrada-contenido { from { opacity: 0; transform: translateY(0.375rem); } }
 
-/* Login */
-/* Posición del mouse sobre el panel de marca (la escribe useFondoInteractivo). Registradas para que la luz la siga con transición. */
-@property --mx { syntax: "<percentage>"; inherits: true; initial-value: 78%; }
-@property --my { syntax: "<percentage>"; inherits: true; initial-value: 18%; }
+/* Login: la red de puntos cubre toda la pantalla y el formulario queda al centro como "zona protegida"
+   (RedNeuronal no deja que los puntos la crucen y la ancla con hilos celestes). */
+/* Posición del mouse sobre el fondo (la escribe useFondoInteractivo). Registradas para que la luz la siga con transición. */
+@property --mx { syntax: "<percentage>"; inherits: true; initial-value: 50%; }
+@property --my { syntax: "<percentage>"; inherits: true; initial-value: 30%; }
 @property --px { syntax: "<number>"; inherits: true; initial-value: 0; }
 @property --py { syntax: "<number>"; inherits: true; initial-value: 0; }
-.login { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); background: var(--superficie); }
-.login-marca {
-  position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 2rem;
-  padding: 3rem 3.5rem; color: var(--azul-900); border-right: 1px solid var(--celeste-borde);
-  /* Panel celeste claro: el isotipo (azul #0637C2 + celeste) está pensado para fondo claro y aquí contrasta sin alterarse. */
+.login {
+  position: relative; isolation: isolate; overflow: hidden; min-height: 100vh; min-height: 100dvh;
+  display: grid; place-items: center; padding: 2.5rem 1.25rem 4rem; color: var(--azul-900);
+  /* Fondo celeste claro: el isotipo (azul #0637C2 + celeste) está pensado para fondo claro y aquí contrasta sin alterarse. */
   background:
-    radial-gradient(30rem circle at var(--mx) var(--my), rgba(18, 181, 245, 0.26), rgba(18, 181, 245, 0.07) 48%, transparent 72%),
-    radial-gradient(4var(--alto-topbar) 31.25rem at -20% 120%, rgba(18, 181, 245, 0.22), transparent 60%),
-    linear-gradient(160deg, #f4fbff, #dcf1fc);
+    radial-gradient(36rem circle at var(--mx) var(--my), rgba(18, 181, 245, 0.2), rgba(18, 181, 245, 0.06) 48%, transparent 72%),
+    radial-gradient(70rem 36rem at 50% 118%, rgba(18, 181, 245, 0.22), transparent 62%),
+    linear-gradient(165deg, #f6fcff, #dcf1fc);
   transition: --mx 700ms cubic-bezier(0.16, 1, 0.3, 1), --my 700ms cubic-bezier(0.16, 1, 0.3, 1),
     --px 900ms cubic-bezier(0.16, 1, 0.3, 1), --py 900ms cubic-bezier(0.16, 1, 0.3, 1);
 }
-/* Luz de marca: se desplaza lentamente sobre el panel. */
-.login-marca::before {
-  content: ""; position: absolute; z-index: -1; width: 62rem; height: 62rem; top: -34rem; right: -30rem; pointer-events: none;
-  background: radial-gradient(closest-side, rgba(18, 181, 245, 0.32), rgba(18, 181, 245, 0.08) 55%, transparent);
+/* Luz de marca: se desplaza lentamente detrás de todo. */
+.login::before {
+  content: ""; position: absolute; z-index: -2; width: 62rem; height: 62rem; top: -36rem; right: -26rem; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(18, 181, 245, 0.3), rgba(18, 181, 245, 0.08) 55%, transparent);
   animation: login-luz 18s ease-in-out infinite alternate;
   translate: calc(var(--px) * 2.5rem) calc(var(--py) * 2.5rem);
 }
-/* Red de puntos unidos (RedNeuronal, canvas): aparece con un fundido al abrir la página. */
-.login-red { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; pointer-events: none; animation: login-aparecer 1600ms 200ms ease-out both; }
-.login-marca .marca { animation: login-subir 700ms 120ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-.login-marca .marca-sub { color: var(--azul-accion); }
-/* Login: isotipo grande, sin placa ni efectos; sus colores no se alteran. */
-.login-marca .marca { gap: 1rem; }
+/* Parte inferior oscura y difuminada: azul profundo que sube desde el borde y se desvanece hacia la mitad.
+   Va detrás de la red: los puntos celestes resaltan sobre lo oscuro y las líneas azules se apagan. */
+.login::after {
+  content: ""; position: absolute; z-index: -2; inset: auto 0 0 0; height: 58%; pointer-events: none;
+  background: linear-gradient(to top, rgba(7, 27, 47, 0.94), rgba(11, 42, 69, 0.66) 28%, rgba(18, 63, 99, 0.22) 62%, rgba(18, 63, 99, 0));
+  animation: login-aparecer 1200ms ease-out both;
+}
+/* Red de puntos (RedNeuronal, canvas): aparece con un fundido al abrir la página. */
+.login-red { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; pointer-events: none; animation: login-aparecer 1600ms 150ms ease-out both; }
+.login-centro { width: 100%; max-width: 45rem; display: flex; flex-direction: column; align-items: center; gap: 1.75rem; }
+/* Marca sobre la tarjeta: isotipo sin placa ni efectos; sus colores no se alteran. */
+.login-marca { gap: 0.875rem; animation: login-subir 700ms 80ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .login-marca .marca-logo { width: auto; height: auto; flex: none; border-radius: 0; background: none; box-shadow: none; }
-.login-marca .marca-logo img { width: 4.5rem; height: 4.5rem; }
-.login-marca .marca-nombre { font-size: 1.5rem; }
-.login-marca .marca-sub { font-size: 0.875rem; }
-.login-hero { max-width: 34rem; }
-.login-hero h2 { font-size: clamp(2rem, 2.6vw, 2.875rem); line-height: 1.08; letter-spacing: -0.035em; text-wrap: balance; margin: 0 0 1.125rem; animation: login-revelar 900ms 260ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-.login-hero p { color: var(--texto-banda); font-size: 1rem; line-height: 1.6; max-width: 28rem; margin: 0; animation: login-subir 700ms 520ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-.login-puntos { list-style: none; margin: 2.25rem 0 0; padding: 0; display: grid; gap: 0.25rem; max-width: 28rem; }
-.login-puntos li { display: flex; align-items: center; gap: 0.875rem; padding: 0.625rem 0; color: #183a57; font-weight: 500; border-top: 1px solid rgba(11, 42, 69, 0.1); animation: login-subir 600ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-.login-puntos li:nth-child(1) { animation-delay: 680ms; }
-.login-puntos li:nth-child(2) { animation-delay: 760ms; }
-.login-puntos li:nth-child(3) { animation-delay: 840ms; }
-.login-puntos .icono { display: block; box-sizing: content-box; padding: 0.4375rem; border-radius: 0.625rem; background: rgba(18, 181, 245, 0.14); color: #0a5f93; }
-.login-copia { margin: 0; font-size: 0.75rem; color: #4b6378; animation: login-aparecer 600ms 900ms ease-out both; }
-.login-form { display: flex; align-items: center; justify-content: center; padding: 3rem 2rem; background: var(--superficie); }
-.login-tarjeta { width: 100%; max-width: 24rem; animation: login-subir 800ms 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-.login-tarjeta h1 { margin: 0 0 0.5rem; font-size: 2rem; letter-spacing: -0.03em; }
-.login-tarjeta > .muted { font-size: 0.9375rem; }
-.login-tarjeta form { margin-top: 2.25rem; }
+.login-marca .marca-logo img { width: 3.25rem; height: 3.25rem; }
+.login-marca .marca-nombre { font-size: 1.375rem; }
+.login-marca .marca-sub { font-size: 0.8125rem; color: var(--azul-accion); }
+/* Libro abierto: a la izquierda el formulario, a la derecha la página lateral (HojaLibro), unidas por el lomo.
+   El libro entra desde desenfocado a nítido y luego la página lateral se abre girando sobre el lomo. */
+.login-libro { display: flex; width: 100%; perspective: 2200px; animation: login-enfocar 950ms 220ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.login-tarjeta, .login-hoja {
+  border: 1px solid var(--celeste-borde);
+  box-shadow: 0 1px 2px rgba(15, 42, 69, 0.04), 0 1.75rem 3.5rem -1rem rgba(15, 63, 99, 0.28);
+  transition: border-color 400ms ease, box-shadow 400ms ease;
+}
+.login-tarjeta { position: relative; z-index: 1; flex: 1 1 26rem; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 2.5rem 2.25rem 2.25rem; background: var(--superficie); border-radius: 1.25rem 0 0 1.25rem; }
+/* Al enviar, los bordes toman el celeste de los anclajes de la red. */
+.login[data-estado="enviando"] :is(.login-tarjeta, .login-hoja) { border-color: rgba(18, 181, 245, 0.6); box-shadow: 0 1px 2px rgba(15, 42, 69, 0.04), 0 1.75rem 3.5rem -1rem rgba(18, 120, 190, 0.38); }
+/* Página lateral: el degradado del borde izquierdo es el pliegue del lomo. */
+.login-hoja {
+  flex: 0 0 19rem; display: flex; flex-direction: column; padding: 2.5rem 1.75rem 1.75rem;
+  border-left-color: var(--celeste-linea); border-radius: 0 1.25rem 1.25rem 0;
+  background: linear-gradient(90deg, rgba(15, 63, 99, 0.08), rgba(15, 63, 99, 0) 1.5rem), linear-gradient(170deg, #f3fbff, #e2f2fc);
+  transform-origin: left center; backface-visibility: hidden;
+  animation: login-abrir 1100ms 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.login-hoja-texto { margin: 1.5rem 0 0; font-size: 0.875rem; line-height: 1.55; color: var(--texto-banda); text-wrap: pretty; }
+.login-hoja-pie { margin-top: auto; padding-top: 1.5rem; font-size: 0.75rem; line-height: 1.5; color: var(--texto-2); }
+.login-hoja-pie p { margin: 0.375rem 0 0; }
+.login-hoja-pie .icono { display: inline-block; width: 0.8125rem; height: 0.8125rem; margin-right: 0.25rem; vertical-align: -0.125em; }
+.login-pie-movil { display: none; }
+/* Ficha del titular: cada dato se enmascara con un barrido (fila tras fila) y aparece el sello; ciclo de 9 s.
+   --i (0, 1, 2) escalona las filas; el primer ciclo parte cuando la página lateral ya se abrió. */
+.login-ficha { --ciclo: 9s; --inicio: 1.6s; padding: 1rem 1.125rem 1.125rem; background: var(--superficie); border: 1px solid var(--celeste-borde); border-radius: 0.875rem; box-shadow: var(--sombra); }
+.login-ficha-cabecera { display: flex; align-items: center; gap: 0.5rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--celeste-linea); font-size: 0.75rem; font-weight: 600; color: var(--azul-rotulo); }
+.login-ficha-cabecera .icono { width: 1rem; height: 1rem; flex-basis: 1rem; color: var(--marca-celeste); }
+.login-ficha-datos { display: grid; gap: 0.625rem; margin: 0.875rem 0 0; }
+.login-ficha-fila dt { font-size: 0.6875rem; font-weight: 600; color: var(--texto-3); }
+/* inline-grid: el dd mide lo mismo que su texto, así la línea de barrido (left en %) va pegada al corte del clip-path. */
+.login-ficha-fila dd { position: relative; display: inline-grid; margin: 0.125rem 0 0; font-size: 0.875rem; font-weight: 500; color: var(--texto); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.login-ficha-real, .login-ficha-oculto { grid-area: 1 / 1; }
+.login-ficha-oculto { color: var(--azul-accion); letter-spacing: 0.02em; }
+.login-ficha-real { animation: ficha-ocultar var(--ciclo) calc(var(--inicio) + var(--i) * 600ms) linear infinite both; }
+.login-ficha-oculto { animation: ficha-mostrar var(--ciclo) calc(var(--inicio) + var(--i) * 600ms) linear infinite both; }
+/* Línea de barrido que pasa sobre el dato mientras se enmascara. */
+.login-ficha-fila dd::after {
+  content: ""; position: absolute; top: -0.125rem; bottom: -0.125rem; left: 0; width: 2px; border-radius: 1px; opacity: 0;
+  background: var(--marca-celeste); box-shadow: 0 0 0.5rem 0.0625rem rgba(18, 181, 245, 0.6);
+  animation: ficha-barrido var(--ciclo) calc(var(--inicio) + var(--i) * 600ms) linear infinite both;
+}
+.login-ficha-sello {
+  display: inline-flex; align-items: center; gap: 0.375rem; margin-top: 1rem; padding: 0.3125rem 0.75rem 0.3125rem 0.5rem; border-radius: 999px;
+  background: rgba(18, 181, 245, 0.12); color: #0a5f93; font-size: 0.75rem; font-weight: 600;
+  animation: ficha-sello var(--ciclo) var(--inicio) cubic-bezier(0.16, 1, 0.3, 1) infinite both;
+}
+.login-ficha-sello .icono { width: 1rem; height: 1rem; flex-basis: 1rem; }
+@keyframes ficha-ocultar {
+  0%, 12% { clip-path: inset(0 0 0 0); opacity: 1; }
+  20% { clip-path: inset(0 0 0 100%); opacity: 1; }
+  /* Vuelta: el dato real reaparece recién cuando el enmascarado ya se fue (88 %), para que no se encimen. */
+  87% { clip-path: inset(0 0 0 100%); opacity: 0; }
+  88% { clip-path: inset(0 0 0 0); opacity: 0; }
+  95%, 100% { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+/* El final (100 %) y el inicio (0 %) son idénticos: al reiniciar el ciclo no cambia ninguna propiedad. Si opacidad y
+   recorte saltaran a la vez, el navegador puede aplicar uno un fotograma antes y mostrar un destello del texto enmascarado.
+   Por eso la opacidad sube recién en 11-12 %, con el recorte ya en 100 %, y el recorte se cierra en 87-88 %, con opacidad 0. */
+@keyframes ficha-mostrar {
+  0%, 11% { clip-path: inset(0 100% 0 0); opacity: 0; }
+  12% { clip-path: inset(0 100% 0 0); opacity: 1; }
+  20%, 82% { clip-path: inset(0 0 0 0); opacity: 1; }
+  87% { clip-path: inset(0 0 0 0); opacity: 0; }
+  88%, 100% { clip-path: inset(0 100% 0 0); opacity: 0; }
+}
+@keyframes ficha-barrido {
+  0%, 11.5% { left: 0; opacity: 0; }
+  12% { left: 0; opacity: 1; }
+  20% { left: 100%; opacity: 1; }
+  21%, 100% { left: 100%; opacity: 0; }
+}
+@keyframes ficha-sello {
+  0%, 32% { opacity: 0; transform: scale(0.9); }
+  38%, 80% { opacity: 1; transform: none; }
+  88%, 100% { opacity: 0; transform: scale(0.96); }
+}
+@keyframes login-abrir { from { opacity: 0; transform: rotateY(-105deg); } 35% { opacity: 1; } }
+@media (max-width: 900px) {
+  /* Celular y tablet angosta: sin página lateral; el formulario queda solo y lleva los avisos. */
+  .login-centro { max-width: 26rem; }
+  .login-hoja { display: none; }
+  .login-tarjeta { border-radius: 1.25rem; padding: 2.25rem 2.25rem 1.75rem; }
+  .login-pie-movil { display: block; }
+}
+.login-tarjeta h1 { margin: 0 0 0.5rem; font-size: 1.75rem; letter-spacing: -0.03em; }
+.login-tarjeta > .muted { font-size: 0.9rem; line-height: 1.55; margin: 0; text-wrap: pretty; }
+.login-tarjeta .aviso { margin: 1.25rem 0 0; }
+.login-tarjeta form { margin-top: 1.75rem; }
 .login-tarjeta .campo { margin-bottom: 1.25rem; }
 .login-tarjeta input { padding: 0.8125rem 0.9375rem; background: var(--fondo-zona); box-shadow: none; }
 .login-tarjeta input:focus { background: var(--superficie); }
-.login-tarjeta .btn-bloque { margin-top: 0.75rem; padding: 0.875rem 1.125rem; font-size: 0.9375rem; }
+.login-tarjeta .btn-bloque { display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin-top: 0.75rem; padding: 0.875rem 1.125rem; font-size: 0.9375rem; }
 /* Color sólido (se anima) + brillo fijo encima. No usar el atajo `background` con degradado: deja el color base transparente
    y al pasar el mouse el botón pestañea en blanco mientras el color entra. */
 .login-tarjeta .btn-primario { background-color: var(--azul-accion); background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0)); }
 .login-tarjeta .btn-primario:hover:not(:disabled) { background-color: var(--azul-accion-hover); box-shadow: 0 0.5rem 1.25rem -0.5rem rgba(26, 85, 128, 0.55); }
-.login-separador { border-top: 1px solid var(--borde); margin: 1.75rem 0 1.125rem; }
-.login-pie { text-align: center; font-size: 0.8125rem; color: var(--texto-2); margin: 0; }
-@keyframes login-revelar { from { opacity: 0; transform: translateY(1.25rem); clip-path: inset(0 0 100% 0); } to { opacity: 1; transform: none; clip-path: inset(-0.5rem -0.5rem -0.5rem -0.5rem); } }
+.login-giro { width: 0.875rem; height: 0.875rem; flex: none; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.35); border-top-color: #fff; animation: login-girar 700ms linear infinite; }
+.login-separador { border-top: 1px solid var(--borde); margin: 1.5rem 0 1rem; }
+.login-pie { text-align: center; font-size: 0.8125rem; color: var(--texto-2); margin: 0.375rem 0 0; }
+/* Fijo al borde inferior, sobre la zona oscura. */
+.login-copia { position: absolute; left: 1rem; right: 1rem; bottom: 1.25rem; margin: 0; font-size: 0.75rem; color: rgba(214, 236, 250, 0.82); text-align: center; animation: login-aparecer 500ms 500ms ease-out both; }
+@keyframes login-enfocar { from { opacity: 0; transform: translateY(1.25rem) scale(0.98); filter: blur(12px); } }
 @keyframes login-subir { from { opacity: 0; transform: translateY(0.75rem); } }
 @keyframes login-aparecer { from { opacity: 0; } }
 @keyframes login-luz { from { transform: translate(0, 0) scale(1); } to { transform: translate(-9rem, 7rem) scale(1.12); } }
+@keyframes login-girar { to { rotate: 360deg; } }
 @media (prefers-reduced-motion: reduce) {
   /* Sin desplazamientos: los elementos solo aparecen con un fundido breve y la luz queda quieta. */
-  .login-marca::before { animation: none; }
-  .login-marca { transition: none; }
-  .login-marca .marca, .login-hero h2, .login-hero p, .login-puntos li, .login-tarjeta { animation-name: login-aparecer; animation-duration: 300ms; }
+  .login::before { animation: none; }
+  .login { transition: none; }
+  .login-marca, .login-libro, .login-hoja { animation-name: login-aparecer; animation-duration: 300ms; }
+  /* La ficha queda quieta, ya protegida. */
+  .login-ficha-real { animation: none; opacity: 0; }
+  .login-ficha-oculto, .login-ficha-sello { animation: none; }
+  .login-ficha-fila dd::after { display: none; }
+  .login-giro { animation-duration: 1.6s; }
   .cabecera-pagina { animation: none; }
 }
-.login-estado { margin-top: 1rem; display: flex; align-items: center; justify-content: center; gap: 0.375rem; }
-.login-estado .icono { width: 0.875rem; height: 0.875rem; flex-basis: 0.875rem; }
+@media (max-width: 480px) {
+  .login { padding: 1.5rem 1rem 4rem; }
+  .login-tarjeta { padding: 1.75rem 1.375rem 1.5rem; }
+}
+.login-estado { margin-top: 0; }
+.login-estado .icono { display: inline-block; width: 0.875rem; height: 0.875rem; margin-right: 0.375rem; vertical-align: -0.125em; }
 .etiqueta-pill { display: inline-flex; margin-top: 0.875rem; }
 .centrado { text-align: center; }
 .alerta-login { display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.625rem 0.75rem; margin: 0 0 0.875rem; border-radius: var(--radio-control); background: var(--peligro-bg); color: var(--peligro); font-size: 0.8125rem; font-weight: 500; }
@@ -469,10 +563,6 @@ label { display: block; margin-bottom: 0.375rem; font-size: 0.8125rem; font-weig
   .pasos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 900px) {
-  .login { grid-template-columns: 1fr; }
-  .login-marca { padding: 2rem 1.5rem; }
-  .login-hero h2 { font-size: 1.625rem; }
-  .login-puntos { display: none; }
   .sidebar { position: static; width: auto; }
   .nav-titulo, .nav .deshabilitado { display: none; }
   .panel { flex-direction: column; }

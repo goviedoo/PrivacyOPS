@@ -1,21 +1,28 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 
-// Red de puntos unidos que flota detrás del panel de marca del login. Los puntos derivan despacio; los cercanos se
-// unen con una línea que se desvanece con la distancia. El mouse actúa como un nodo más: se conecta con los puntos
-// de su alrededor y los atrae suavemente. Colores del isotipo (azul #0637C2 y celeste #12B5F5), en baja opacidad
-// para no competir con el texto.
+// Red de puntos unidos que cubre el fondo del login. Los puntos derivan despacio; los cercanos se unen con una línea
+// que se desvanece con la distancia. El mouse actúa como un nodo más: se conecta con los puntos de su alrededor y los
+// atrae suavemente. Colores del isotipo (azul #0637C2 y celeste #12B5F5), en baja opacidad para no competir con el texto.
+//
+// `zona` (la tarjeta del formulario) es una zona protegida: ningún punto la cruza. Al cargar, los puntos que caen
+// dentro salen empujados hacia afuera (la zona "se despeja"), y los que pasan cerca se anclan a su borde con un hilo
+// celeste. Mientras el formulario envía (data-estado="enviando" en el contenedor), los anclajes se intensifican.
+//
 // Rendimiento: un canvas, un solo rAF, pausa con la pestaña oculta. Con movimiento reducido se dibuja una vez, quieta.
 
 type Punto = { x: number; y: number; vx: number; vy: number; r: number; celeste: boolean };
+type Rect = { l: number; t: number; r: number; b: number };
 
 const DISTANCIA_ENLACE = 120; // px: hasta dónde se unen dos puntos
 const RADIO_MOUSE = 180; // px: alcance del mouse
-const DENSIDAD = 5500; // px² por punto
-const MAX_PUNTOS = 180;
+const DENSIDAD = 7000; // px² por punto
+const MAX_PUNTOS = 200;
+const MARGEN_ZONA = 14; // px: separación mínima entre los puntos y la tarjeta
+const ALCANCE_ANCLA = 105; // px: hasta dónde un punto se ancla al borde de la tarjeta
 
-export function RedNeuronal() {
+export function RedNeuronal({ zona }: { zona?: RefObject<HTMLElement | null> }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -30,6 +37,7 @@ export function RedNeuronal() {
     let puntos: Punto[] = [];
     const mouse = { x: 0, y: 0, activo: false };
     let frame = 0;
+    let intensidad = 0; // 0 en reposo, sube a 1 mientras se envía el formulario
 
     function crearPuntos() {
       const n = Math.min(MAX_PUNTOS, Math.round((ancho * alto) / DENSIDAD));
@@ -54,7 +62,16 @@ export function RedNeuronal() {
       crearPuntos();
     }
 
-    function dibujar() {
+    // Rectángulo de la zona protegida en coordenadas del canvas, ya con el margen.
+    function rectZona(): Rect | null {
+      const el = zona?.current;
+      if (!el) return null;
+      const p = panel!.getBoundingClientRect();
+      const z = el.getBoundingClientRect();
+      return { l: z.left - p.left - MARGEN_ZONA, t: z.top - p.top - MARGEN_ZONA, r: z.right - p.left + MARGEN_ZONA, b: z.bottom - p.top + MARGEN_ZONA };
+    }
+
+    function dibujar(z: Rect | null) {
       ctx!.clearRect(0, 0, ancho, alto);
 
       // Enlaces entre puntos cercanos.
@@ -73,6 +90,29 @@ export function RedNeuronal() {
           ctx!.moveTo(a.x, a.y);
           ctx!.lineTo(b.x, b.y);
           ctx!.stroke();
+        }
+      }
+
+      // Anclajes al borde de la zona protegida: cada punto cercano tira un hilo al punto más próximo del borde.
+      if (z) {
+        const alfaBase = 0.42 + intensidad * 0.45;
+        for (const p of puntos) {
+          const cx = Math.min(Math.max(p.x, z.l), z.r);
+          const cy = Math.min(Math.max(p.y, z.t), z.b);
+          const d = Math.hypot(p.x - cx, p.y - cy);
+          if (d > ALCANCE_ANCLA || d === 0) continue;
+          const t = 1 - d / ALCANCE_ANCLA;
+          ctx!.strokeStyle = `rgba(18, 160, 230, ${(t * alfaBase).toFixed(3)})`;
+          ctx!.lineWidth = 1.1 + intensidad * 0.5;
+          ctx!.beginPath();
+          ctx!.moveTo(p.x, p.y);
+          ctx!.lineTo(cx, cy);
+          ctx!.stroke();
+          // Nodo de anclaje sobre el borde.
+          ctx!.fillStyle = `rgba(18, 181, 245, ${(t * (0.55 + intensidad * 0.4)).toFixed(3)})`;
+          ctx!.beginPath();
+          ctx!.arc(cx, cy, 1.8 + intensidad, 0, Math.PI * 2);
+          ctx!.fill();
         }
       }
 
@@ -100,7 +140,34 @@ export function RedNeuronal() {
       }
     }
 
-    function mover() {
+    // Un punto dentro de la zona sale por el borde más cercano; uno que se acerca por fuera se desvía suavemente.
+    function respetarZona(p: Punto, z: Rect) {
+      const dentro = p.x > z.l && p.x < z.r && p.y > z.t && p.y < z.b;
+      if (dentro) {
+        const bordes: [number, number, number][] = [
+          [p.x - z.l, -1, 0],
+          [z.r - p.x, 1, 0],
+          [p.y - z.t, 0, -1],
+          [z.b - p.y, 0, 1],
+        ];
+        const [, nx, ny] = bordes.reduce((m, b) => (b[0] < m[0] ? b : m));
+        p.vx += nx * 0.09;
+        p.vy += ny * 0.09;
+        return;
+      }
+      const cx = Math.min(Math.max(p.x, z.l), z.r);
+      const cy = Math.min(Math.max(p.y, z.t), z.b);
+      const dx = p.x - cx;
+      const dy = p.y - cy;
+      const d = Math.hypot(dx, dy);
+      if (d > 0 && d < 24) {
+        const f = (1 - d / 24) * 0.05;
+        p.vx += (dx / d) * f;
+        p.vy += (dy / d) * f;
+      }
+    }
+
+    function mover(z: Rect | null) {
       for (const p of puntos) {
         if (mouse.activo) {
           const dx = mouse.x - p.x;
@@ -112,11 +179,12 @@ export function RedNeuronal() {
             p.vy += (dy / d) * f;
           }
         }
-        // Rozamiento suave hacia la deriva base, para que la atracción no acumule velocidad.
+        if (z) respetarZona(p, z);
+        // Rozamiento suave hacia la deriva base, para que la atracción y el empuje no acumulen velocidad.
         const v = Math.hypot(p.vx, p.vy);
-        if (v > 0.6) {
-          p.vx *= 0.96;
-          p.vy *= 0.96;
+        if (v > 0.4) {
+          p.vx *= 0.95;
+          p.vy *= 0.95;
         }
         p.x += p.vx;
         p.y += p.vy;
@@ -128,14 +196,24 @@ export function RedNeuronal() {
     }
 
     function bucle() {
-      mover();
-      dibujar();
+      const objetivo = panel!.dataset.estado === "enviando" ? 1 : 0;
+      intensidad += (objetivo - intensidad) * 0.08;
+      const z = rectZona();
+      mover(z);
+      dibujar(z);
       frame = requestAnimationFrame(bucle);
+    }
+
+    // Movimiento reducido: sin animación, así que los puntos que caen en la zona simplemente no se dibujan.
+    function dibujarQuieto() {
+      const z = rectZona();
+      if (z) puntos = puntos.filter((p) => !(p.x > z.l && p.x < z.r && p.y > z.t && p.y < z.b));
+      dibujar(z);
     }
 
     function iniciar() {
       cancelAnimationFrame(frame);
-      if (quieto) dibujar();
+      if (quieto) dibujarQuieto();
       else if (document.visibilityState === "visible") frame = requestAnimationFrame(bucle);
     }
 
@@ -157,7 +235,7 @@ export function RedNeuronal() {
     iniciar();
     const observador = new ResizeObserver(() => {
       medir();
-      if (quieto) dibujar();
+      if (quieto) dibujarQuieto();
     });
     observador.observe(panel);
     panel.addEventListener("pointermove", alMover);
@@ -171,7 +249,7 @@ export function RedNeuronal() {
       panel.removeEventListener("pointerleave", alSalir);
       document.removeEventListener("visibilitychange", alCambiarVisibilidad);
     };
-  }, []);
+  }, [zona]);
 
   return <canvas ref={ref} className="login-red" aria-hidden="true" />;
 }
