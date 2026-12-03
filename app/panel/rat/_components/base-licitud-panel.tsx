@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { BASE_INFO, CAMPOS_SUBTABLA, SUBTABLA_DE_BASE, type Base, type Subtabla } from "@/modules/rat/licitud-reglas";
 import { ESTADO } from "@/modules/rat/dominios";
 import { LONGITUD_SUBTABLA } from "@/modules/rat/longitudes";
@@ -13,7 +13,7 @@ import { isoDia } from "@/lib/fecha";
 // Etiquetas de la prueba que pide cada base (02-modelo-bd.md §2).
 const ETIQUETAS: Record<string, string> = {
   forma_obtencion: "¿Cómo se obtuvo el consentimiento?",
-  registro_evidencia_ref: "Id de la referencia de evidencia (debe estar registrada)",
+  registro_evidencia_ref: "Evidencia del consentimiento",
   fecha_obtencion: "Fecha de obtención",
   canal_revocacion: "Cómo puede revocarlo el titular",
   interes_invocado: "Interés que se invoca",
@@ -29,6 +29,23 @@ const ETIQUETAS: Record<string, string> = {
   verificacion_edad_metodo: "Cómo se verificó la edad",
   evidencia_ref: "Dónde está la evidencia (documento, versión, ubicación)",
 };
+// Consentimiento: hoy solo se obtiene y se revoca en la página de consentimientos del sistema (editables).
+const PREDETERMINADOS: Record<string, string> = {
+  forma_obtencion: "Aceptación del término en la página de consentimientos del sistema de la empresa (acto afirmativo)",
+  canal_revocacion: "Página de consentimientos del sistema de la empresa (mismo medio del otorgamiento, art. 12)",
+};
+// Debe coincidir con TERMINO_VIGENTE de modules/consentimiento/service (no se importa: ese módulo usa node:crypto).
+const TERMINO_VIGENTE = "TERMINO_VIGENTE";
+const CONTEO: [string, string, string][] = [
+  ["OTORGADO", "otorgado", "otorgados"], ["PENDIENTE", "pendiente", "pendientes"],
+  ["RECHAZADO", "rechazado", "rechazados"], ["REVOCADO", "revocado", "revocados"],
+];
+
+export type EvidenciasTermino = {
+  actual: { id: string; termino: string; registrado: boolean };
+  evidencias: { id: string; fecha: string; termino: string; alterada: boolean; conteo: Partial<Record<string, number>> }[];
+};
+
 const FECHAS = new Set(["fecha_obtencion", "fecha_ponderacion"]);
 const AREA = new Set([
   "forma_obtencion", "interes_invocado", "resultado_ponderacion", "mecanismo_oposicion", "verificacion_edad_metodo",
@@ -45,6 +62,7 @@ export type PanelLicitud = {
   candidatos: Base[];
   cambio: boolean;
   licitud: Record<string, unknown> | null;
+  evidencias: EvidenciasTermino | null;
 };
 
 // Valor inicial de un campo de la subtabla (fechas como YYYY-MM-DD, booleanos como Sí/No).
@@ -70,7 +88,16 @@ export function BaseLicitudPanel({ rat }: { rat: PanelLicitud }) {
   const sub: Subtabla | null = base ? SUBTABLA_DE_BASE[base] : null;
   const campos = sub ? [...CAMPOS_SUBTABLA[sub].requeridos, ...CAMPOS_SUBTABLA[sub].opcionales] : [];
   const requeridos = new Set(sub ? CAMPOS_SUBTABLA[sub].requeridos : []);
-  const valor = (c: string) => valores[c] ?? inicial(rat.estadoBaseLicitud === "revisado" && base === rat.baseLicitudConfirmada ? rat.licitud : null, c);
+  const esConsentimiento = sub === "licitud_consentimiento";
+  const ev = esConsentimiento ? rat.evidencias : null;
+  const valor = (c: string) => {
+    if (valores[c] !== undefined) return valores[c];
+    const guardado = inicial(rat.estadoBaseLicitud === "revisado" && base === rat.baseLicitudConfirmada ? rat.licitud : null, c);
+    if (guardado || !ev) return guardado;
+    // Sin valor guardado: la evidencia del término actual (o registrarla al confirmar) y los textos de este sistema.
+    if (c === "registro_evidencia_ref") return ev.actual.registrado ? ev.actual.id : TERMINO_VIGENTE;
+    return PREDETERMINADOS[c] ?? "";
+  };
   const pendiente = base ? BASE_INFO[base].pendiente : false;
   const maxLongitud = (c: string): number | undefined => {
     const limite = sub ? LONGITUD_SUBTABLA[sub][c] : undefined;
@@ -169,6 +196,12 @@ export function BaseLicitudPanel({ rat }: { rat: PanelLicitud }) {
                 </div>
               );
             }
+            if (c === "registro_evidencia_ref" && ev) {
+              return (
+                <SelectorEvidencia key={c} ev={ev} valor={valor(c)} error={errores[c]} disabled={bloqueado || enviando}
+                  onChange={(v) => setValores((p) => ({ ...p, [c]: v }))} />
+              );
+            }
             const control = AREA.has(c) ? (
               <textarea id={id} rows={2} maxLength={maxLongitud(c)} value={valor(c)} disabled={bloqueado || enviando} onChange={(e) => setValores((p) => ({ ...p, [c]: e.target.value }))} {...atributosCampo(id, undefined, errores[c])} />
             ) : (
@@ -205,5 +238,43 @@ export function BaseLicitudPanel({ rat }: { rat: PanelLicitud }) {
         </div>
       )}
     </div>
+  );
+}
+
+// Evidencia de la base de consentimiento: el término actual del RAT (se registra al confirmar) o una evidencia VIGENTE.
+function SelectorEvidencia({ ev, valor, error, disabled, onChange }: {
+  ev: EvidenciasTermino; valor: string; error?: string; disabled: boolean; onChange: (v: string) => void;
+}) {
+  const otra = ev.evidencias.length > 0 && !ev.actual.registrado;
+  const conteo = (c: Partial<Record<string, number>>) =>
+    CONTEO.filter(([k]) => c[k]).map(([k, uno, varios]) => `${c[k]} ${c[k] === 1 ? uno : varios}`).join(" · ") || "sin titulares invitados";
+  const opcion = (id: string, titulo: ReactNode, detalle: string, termino: string, alterada = false) => (
+    <label key={id} className={`opcion ${valor === id ? "opcion-activa" : ""}`}>
+      <input type="radio" name="registro_evidencia_ref" value={id} checked={valor === id} disabled={disabled || alterada} aria-invalid={error ? true : undefined} onChange={() => onChange(id)} />
+      <span>
+        <strong>{titulo}</strong>
+        <small>{detalle}</small>
+        <details>
+          <summary>Ver texto del término</summary>
+          <p style={{ whiteSpace: "pre-wrap" }}>{termino}</p>
+        </details>
+      </span>
+    </label>
+  );
+  return (
+    <fieldset className="campo campo-ancho" aria-describedby={error ? "lic-registro_evidencia_ref-error" : undefined}>
+      <legend>{ETIQUETAS.registro_evidencia_ref} *</legend>
+      <small className="muted">Término de consentimiento que leyó el titular (registrado por el sistema).</small>
+      <div className="opciones-base" role="radiogroup" aria-label={ETIQUETAS.registro_evidencia_ref}>
+        {!ev.actual.registrado &&
+          opcion(TERMINO_VIGENTE, <>Término actual del RAT{otra && " (cambió desde la última versión)"}</>,
+            "Se registrará como evidencia al confirmar.", ev.actual.termino)}
+        {ev.evidencias.map((e) =>
+          opcion(e.id, <>{e.id}{e.alterada && " · ⚠ alterada"}</>,
+            `vigente · ${fechaCorta(e.fecha)} · ${e.alterada ? "el texto no coincide con su hash: no se puede usar" : conteo(e.conteo)}`,
+            e.termino, e.alterada))}
+      </div>
+      {error && <span id="lic-registro_evidencia_ref-error" className="error-campo" role="alert">{error}</span>}
+    </fieldset>
   );
 }

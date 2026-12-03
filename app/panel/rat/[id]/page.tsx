@@ -15,7 +15,7 @@ import { EvaluacionRiesgo } from "../_components/evaluacion-riesgo";
 import { PlanMitigacion } from "../_components/plan-mitigacion";
 import { HistorialRat } from "../_components/historial-rat";
 import { historialRat, LIMITE_HISTORIAL } from "@/modules/auditoria/historial";
-import { BASES_CON_CONSENTIMIENTO, listarConsentimientosRat } from "@/modules/consentimiento/service";
+import { BASES_CON_CONSENTIMIENTO, listarConsentimientosRat, listarEvidenciasTermino } from "@/modules/consentimiento/service";
 import { ESTADO } from "@/modules/rat/dominios";
 import { ConsentimientosRat } from "../_components/consentimientos-rat";
 
@@ -29,7 +29,7 @@ export default async function DetalleRat({ params }: { params: Promise<{ id: str
   const conHistorial = puede(sesion!.rol, "auditoria", "consultar");
   // Todo en paralelo; los nombres del historial reutilizan los catálogos del formulario (solo leen áreas y bases).
   const pCatalogos = cargarCatalogos(prisma);
-  const [rat, catalogos, evaluaciones, acciones, historial, nombresRat, consentimientos] = await Promise.all([
+  const [rat, catalogos, evaluaciones, acciones, historial, nombresRat, consentimientos, evidencias] = await Promise.all([
     obtenerRat(prisma, id),
     pCatalogos,
     conRiesgos ? listarEvaluaciones(prisma, id) : [],
@@ -37,6 +37,7 @@ export default async function DetalleRat({ params }: { params: Promise<{ id: str
     conHistorial ? historialRat(prisma, id, { limite: LIMITE_HISTORIAL }) : [],
     conHistorial ? nombresCatalogosRat(prisma, pCatalogos) : {},
     listarConsentimientosRat(prisma, id),
+    listarEvidenciasTermino(prisma, id),
   ]);
   if (!rat) notFound();
   const hoy = new Date();
@@ -50,11 +51,16 @@ export default async function DetalleRat({ params }: { params: Promise<{ id: str
           <h1>{rat.actividad_tratamiento}</h1>
         </div>
       </div>
-      <FormularioRat catalogos={catalogos} rat={ratParaCliente(rat, nombresCampos(catalogos))} />
+      <FormularioRat
+        catalogos={catalogos}
+        rat={ratParaCliente(rat, nombresCampos(catalogos))}
+        evidencias={evidencias && { ...evidencias, evidencias: evidencias.evidencias.map((e) => ({ ...e, fecha: e.fecha.toISOString() })) }}
+      />
       {(conBaseConsentimiento || consentimientos.length > 0) && (
         <ConsentimientosRat
           ratId={id}
           habilitado={conBaseConsentimiento && rat.estado_registro !== ESTADO.DADO_DE_BAJA}
+          terminoActual={evidencias?.actual.id ?? null}
           consentimientos={consentimientos.map((c) => ({
             ...c,
             fechaSolicitud: c.fechaSolicitud.toISOString(),

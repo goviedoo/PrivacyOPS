@@ -50,7 +50,10 @@ function eventos(c: ConsentimientoCliente): [string, string][] {
 
 // Consentimientos de los titulares para un RAT con base de consentimiento: invitar y seguir sus respuestas.
 // `habilitado` = la base actual es el consentimiento y el RAT no está dado de baja; si no, solo lectura.
-export function ConsentimientosRat({ ratId, consentimientos, habilitado }: { ratId: string; consentimientos: ConsentimientoCliente[]; habilitado: boolean }) {
+// `terminoActual`: id de la evidencia del término que se generaría hoy; las pendientes con otra versión se avisan.
+export function ConsentimientosRat({ ratId, consentimientos, habilitado, terminoActual }: {
+  ratId: string; consentimientos: ConsentimientoCliente[]; habilitado: boolean; terminoActual: string | null;
+}) {
   const router = useRouter();
   const [filtro, setFiltro] = useState<EstadoConsentimiento | "TODOS">("TODOS");
   const [abiertos, setAbiertos] = useState<Set<string>>(new Set());
@@ -63,6 +66,10 @@ export function ConsentimientosRat({ ratId, consentimientos, habilitado }: { rat
 
   const visibles = filtro === "TODOS" ? consentimientos : consentimientos.filter((c) => c.estado === filtro);
   const cuenta = (e: EstadoConsentimiento) => consentimientos.filter((c) => c.estado === e).length;
+  // shortcut: el aviso solo informa; con una invitación PENDIENTE no se puede reinvitar ni anular, así que no hay forma
+  // de enviarle al titular el término nuevo. Agregar "Anular invitación" (estado final auditado) si se necesita.
+  const anterior = (c: ConsentimientoCliente) => terminoActual !== null && c.estado === "PENDIENTE" && c.versionTermino !== terminoActual;
+  const pendientesAnteriores = consentimientos.filter(anterior).length;
 
   function alternar(id: string) {
     setAbiertos((a) => {
@@ -135,6 +142,13 @@ export function ConsentimientosRat({ ratId, consentimientos, habilitado }: { rat
         </p>
       )}
 
+      {pendientesAnteriores > 0 && (
+        <p className="aviso aviso-alerta" role="status" style={{ margin: "0 1.5rem 1rem" }}>
+          {pendientesAnteriores === 1 ? "1 titular pendiente recibió" : `${pendientesAnteriores} titulares pendientes recibieron`} una versión anterior del
+          término: el RAT cambió después de la invitación. Si acepta, queda registrado el texto que se le envió, no el actual.
+        </p>
+      )}
+
       {habilitado && invitando && (
         <form id="form-invitar" className={s.invitar} ref={formulario} onSubmit={invitar} noValidate>
           <h3>Nueva invitación</h3>
@@ -183,7 +197,7 @@ export function ConsentimientosRat({ ratId, consentimientos, habilitado }: { rat
                     <tr>
                       <td className={s.titular}>{nombreCorto(c.nombre)}</td>
                       <td className={s.rut}>{rutConPuntos(c.rut)}</td>
-                      <td><span className={INFO[c.estado].clase}>{INFO[c.estado].texto}</span></td>
+                      <td><span className={INFO[c.estado].clase}>{INFO[c.estado].texto}</span>{anterior(c) && <small className="muted"> · versión anterior</small>}</td>
                       <td className="numero">{fechaCorta(lista[lista.length - 1][0])}</td>
                       <td className="chevron">
                         <button type="button" className={s.expandir} aria-expanded={abierto} aria-controls={`det-${c.id}`} aria-label={`Ver detalle de ${nombreCorto(c.nombre)}`} onClick={() => alternar(c.id)}>
@@ -197,7 +211,7 @@ export function ConsentimientosRat({ ratId, consentimientos, habilitado }: { rat
                           <dl>
                             <dt>Nombre</dt><dd>{c.nombre}</dd>
                             <dt>Correo</dt><dd>{c.correo}</dd>
-                            <dt>Término</dt><dd>{c.versionTermino ?? "—"}</dd>
+                            <dt>Término</dt><dd>{c.versionTermino ?? "—"}{anterior(c) && " · versión anterior"}</dd>
                             {c.motivoRevocacion && <><dt>Motivo</dt><dd>«{c.motivoRevocacion}»</dd></>}
                           </dl>
                           <ol className={s.lineaTiempo}>

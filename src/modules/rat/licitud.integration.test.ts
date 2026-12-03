@@ -51,13 +51,22 @@ beforeAll(async () => {
   });
 });
 
+// Orden por claves foráneas: la subtabla apunta a la evidencia y la evidencia al RAT.
+async function limpiar() {
+  await db.licitud_consentimiento.deleteMany();
+  await db.referencia_evidencia.deleteMany();
+  await db.tratamiento.deleteMany();
+}
+
 beforeEach(async () => {
   await vaciarAuditoriaDePrueba();
-  await db.tratamiento.deleteMany();
-  await db.referencia_evidencia.deleteMany();
+  await limpiar();
 });
 
-afterAll(() => db.$disconnect());
+afterAll(async () => {
+  await limpiar();
+  await db.$disconnect();
+});
 
 describe("base de licitud", () => {
   it("la sugerencia es la primera base de la finalidad y no cambia con la confirmación", async () => {
@@ -82,15 +91,47 @@ describe("base de licitud", () => {
     expect(e.errores?.cat_base_licitud_id).toMatch(/no corresponde/);
   });
 
-  it("consentimiento exige una referencia de evidencia existente (clave foránea)", async () => {
+  it("consentimiento con TERMINO_VIGENTE registra la evidencia del término actual y la enlaza (art. 12)", async () => {
     const r = await crearRat(db, base("F09"), USUARIO); // F09 Marketing: sugiere CONSENTIMIENTO
-    const sin = await error(confirmarBase(db, r.tratamiento_id, { base: "CONSENTIMIENTO", licitud: { forma_obtencion: "Web", registro_evidencia_ref: "EV-NO" } }, USUARIO));
-    expect(sin.errores?.registro_evidencia_ref).toMatch(/No existe/);
+    const ok = await confirmarBase(db, r.tratamiento_id, { base: "CONSENTIMIENTO", licitud: { forma_obtencion: "Web", registro_evidencia_ref: "TERMINO_VIGENTE" } }, USUARIO);
+    expect(ok.estado_base_licitud).toBe("revisado");
 
-    await db.referencia_evidencia.create({ data: { evidencia_id: "EV-001", descripcion: "Registro de consentimiento" } });
-    const ok = await confirmarBase(db, r.tratamiento_id, { base: "CONSENTIMIENTO", licitud: { forma_obtencion: "Web", registro_evidencia_ref: "EV-001" } }, USUARIO);
-    expect(ok.cat_base_licitud_id).toBe("CONSENTIMIENTO");
-    expect(await db.licitud_consentimiento.findUnique({ where: { tratamiento_id: r.tratamiento_id } })).not.toBeNull();
+    const sub = await db.licitud_consentimiento.findUniqueOrThrow({ where: { tratamiento_id: r.tratamiento_id } });
+    const ev = await db.referencia_evidencia.findUniqueOrThrow({ where: { evidencia_id: sub.registro_evidencia_ref! } });
+    expect(ev).toMatchObject({ tratamiento_id: r.tratamiento_id, tipo_documento: "TERMINO_CONSENTIMIENTO", estado: "VIGENTE" });
+    expect(ev.descripcion).toContain("Finalidad específica");
+    expect(await db.auditoria.count({ where: { accion: { startsWith: "REGISTRAR_EVIDENCIA" } } })).toBe(1);
+  });
+
+  it("consentimiento solo acepta el término vigente del mismo RAT; reabrir la base conserva la evidencia", async () => {
+    const r = await crearRat(db, base("F09"), USUARIO);
+    const otro = await crearRat(db, base("F09"), USUARIO);
+    const confirmar = (ref: string) =>
+      confirmarBase(db, r.tratamiento_id, { base: "CONSENTIMIENTO", licitud: { forma_obtencion: "Web", registro_evidencia_ref: ref } }, USUARIO);
+    const motivo = async (ref: string) => (await error(confirmar(ref))).errores?.registro_evidencia_ref;
+
+    await db.referencia_evidencia.createMany({
+      data: [
+        { evidencia_id: "EV-OTRO", tratamiento_id: otro.tratamiento_id, tipo_documento: "TERMINO_CONSENTIMIENTO", estado: "VIGENTE" },
+        { evidencia_id: "EV-SUELTA", descripcion: "Sin RAT" },
+        { evidencia_id: "EV-DOC", tratamiento_id: r.tratamiento_id, tipo_documento: "CONTRATO", estado: "VIGENTE" },
+        { evidencia_id: "EV-VIEJA", tratamiento_id: r.tratamiento_id, tipo_documento: "TERMINO_CONSENTIMIENTO", estado: "REEMPLAZADA" },
+      ],
+    });
+    expect(await motivo("EV-NO")).toMatch(/No existe/);
+    expect(await motivo("EV-OTRO")).toMatch(/otro RAT/);
+    expect(await motivo("EV-SUELTA")).toMatch(/otro RAT/);
+    expect(await motivo("EV-DOC")).toMatch(/no es un término/);
+    expect(await motivo("EV-VIEJA")).toMatch(/reemplazada/);
+    expect(await db.licitud_consentimiento.count()).toBe(0);
+
+    const primera = await confirmar("TERMINO_VIGENTE");
+    const { registro_evidencia_ref } = await db.licitud_consentimiento.findUniqueOrThrow({ where: { tratamiento_id: primera.tratamiento_id } });
+    await reabrirBase(db, r.tratamiento_id, USUARIO);
+    expect(await db.referencia_evidencia.findUnique({ where: { evidencia_id: registro_evidencia_ref! } })).not.toBeNull();
+
+    const segunda = await confirmar(registro_evidencia_ref!);
+    expect(segunda.estado_base_licitud).toBe("revisado");
   });
 
   it("solo queda una subtabla: confirmar otra base borra la anterior", async () => {

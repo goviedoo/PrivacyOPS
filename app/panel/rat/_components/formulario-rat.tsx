@@ -10,7 +10,7 @@ import { campoOculto, esTipoSensible, limpiezaCondicional, motivosEipd, type Con
 import { COLUMNAS_NO_NULAS } from "@/modules/rat/requeridos";
 import { validarRat } from "@/modules/rat/validation";
 import { estadoAlEditar } from "@/modules/rat/state-machine";
-import { BaseLicitudPanel, type PanelLicitud } from "./base-licitud-panel";
+import { BaseLicitudPanel, type EvidenciasTermino, type PanelLicitud } from "./base-licitud-panel";
 import { ETIQUETA_ENTRADA, completitudPaso, marca, pasos, reglasCondicionales, type CampoDef, type CompletitudPaso } from "./pasos-rat";
 import { AYUDA_CAMPOS } from "./ayuda-campos";
 import { InfoCampo } from "../../_components/info-campo";
@@ -179,7 +179,7 @@ function BarraPaso({ avance, paso }: { avance: CompletitudPaso; paso: number }) 
   );
 }
 
-export function FormularioRat({ catalogos, rat }: { catalogos: Catalogos; rat?: RatCliente }) {
+export function FormularioRat({ catalogos, rat, evidencias = null }: { catalogos: Catalogos; rat?: RatCliente; evidencias?: EvidenciasTermino | null }) {
   const router = useRouter();
   const lista = useMemo(() => pasos(catalogos), [catalogos]);
   const campos = useMemo(() => lista.flatMap((p) => p.campos), [lista]);
@@ -421,9 +421,10 @@ export function FormularioRat({ catalogos, rat }: { catalogos: Catalogos; rat?: 
             candidatos: rat.sugerenciaBase.candidatos,
             cambio: rat.sugerenciaBase.cambio,
             licitud: rat.licitud,
+            evidencias,
           }
         : null,
-    [rat],
+    [rat, evidencias],
   );
 
   return (

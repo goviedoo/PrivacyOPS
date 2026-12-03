@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import type { PrismaClient } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 import { registrar, valorAuditoria } from "../../lib/auditoria";
 import { normalizarCorreo, validarCorreo } from "../../lib/validacion-comun";
 import { normalizarRut, rutValido } from "../arco/rut";
@@ -7,6 +7,7 @@ import { ESTADO } from "../rat/dominios";
 import { ErrorDominio } from "../rat/errors";
 
 type Db = PrismaClient;
+type Tx = Prisma.TransactionClient;
 
 // Consentimiento de un titular para un RAT cuya base de licitud es el consentimiento.
 // PENDIENTE -> OTORGADO | RECHAZADO (respuesta única); OTORGADO -> REVOCADO. RECHAZADO y REVOCADO son finales:
@@ -41,6 +42,104 @@ function terminoDe(rat: { actividad_tratamiento: string; finalidad_especifica: s
   return `Autorizo el tratamiento de mis datos personales para «${rat.actividad_tratamiento}»: ${finalidad}.${lista}${detalle} Puedo retirar esta autorización en cualquier momento, sin costo.`;
 }
 const hash = (s: string) => createHash("sha256").update(s, "utf8").digest("hex");
+
+// Evidencia del consentimiento (Ley 21.719 art. 12: el responsable prueba que contó con él): una fila de
+// referencia_evidencia por versión del término de cada RAT. Solo la más reciente queda VIGENTE.
+export const TIPO_TERMINO = "TERMINO_CONSENTIMIENTO";
+export const ESTADO_EVIDENCIA = { VIGENTE: "VIGENTE", REEMPLAZADA: "REEMPLAZADA" } as const;
+// Determinista: la misma versión da el mismo id. Máx. 4 + 10 (tratamiento_id) + 1 + 12 = 27 <= varchar(30).
+export const idEvidenciaTermino = (ratId: string, huella: string) => `EVI-${ratId}-${huella.slice(0, 12)}`;
+
+// Registra (o reutiliza) la evidencia de esta versión del término, la deja VIGENTE y reemplaza las demás del RAT.
+// Va dentro de la transacción de quien llama. Nunca borra evidencias (art. 40: prescripción de 4 años).
+export async function asegurarEvidenciaTermino(tx: Tx, ratId: string, termino: string, huella: string, usuarioId: string) {
+  const evidencia_id = idEvidenciaTermino(ratId, huella);
+  let ev = await tx.referencia_evidencia.findUnique({ where: { evidencia_id } });
+  if (!ev) {
+    try {
+      ev = await tx.referencia_evidencia.create({
+        data: {
+          evidencia_id,
+          tratamiento_id: ratId,
+          tipo_documento: TIPO_TERMINO,
+          descripcion: termino,
+          hash_integridad: huella,
+          responsable: usuarioId,
+          estado: ESTADO_EVIDENCIA.VIGENTE,
+        },
+      });
+      await registrar({
+        usuarioId,
+        accion: `REGISTRAR_EVIDENCIA ${ratId}: ${evidencia_id}`,
+        entidad: ENTIDAD,
+        entidadId: ratId,
+        valorNuevo: valorAuditoria({ evidencia_id, tipo_documento: TIPO_TERMINO, hash_integridad: huella }),
+      }, tx);
+    } catch (e) {
+      // Otra invitación simultánea la creó primero: se usa esa.
+      if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
+      ev = await tx.referencia_evidencia.findUniqueOrThrow({ where: { evidencia_id } });
+    }
+  }
+  // Si el RAT volvió a un texto anterior, esa versión vuelve a ser la vigente.
+  if (ev.estado !== ESTADO_EVIDENCIA.VIGENTE) {
+    ev = await tx.referencia_evidencia.update({ where: { evidencia_id }, data: { estado: ESTADO_EVIDENCIA.VIGENTE } });
+  }
+  await tx.referencia_evidencia.updateMany({
+    where: { tratamiento_id: ratId, tipo_documento: TIPO_TERMINO, estado: ESTADO_EVIDENCIA.VIGENTE, NOT: { evidencia_id } },
+    data: { estado: ESTADO_EVIDENCIA.REEMPLAZADA },
+  });
+  return ev;
+}
+
+// Valor reservado de registro_evidencia_ref al confirmar la base: registrar la evidencia del término actual del RAT
+// (permite confirmar antes de invitar al primer titular).
+export const TERMINO_VIGENTE = "TERMINO_VIGENTE";
+
+export async function evidenciaTerminoVigente(tx: Tx, ratId: string, usuarioId: string) {
+  const rat = await tx.tratamiento.findUniqueOrThrow({ where: { tratamiento_id: ratId }, include: RELACIONES_DATOS });
+  const termino = terminoDe(rat, datosDe(rat));
+  return asegurarEvidenciaTermino(tx, ratId, termino, hash(termino), usuarioId);
+}
+
+// La evidencia que respalda la base de consentimiento debe ser el término vigente de este mismo RAT.
+// Devuelve el motivo del rechazo, o null si sirve.
+export async function errorEvidenciaTermino(tx: Tx, ratId: string, ref: string): Promise<string | null> {
+  const ev = await tx.referencia_evidencia.findUnique({ where: { evidencia_id: ref } });
+  if (!ev) return "No existe una referencia de evidencia con ese id";
+  if (ev.tratamiento_id !== ratId) return "La evidencia pertenece a otro RAT";
+  if (ev.tipo_documento !== TIPO_TERMINO) return "La evidencia no es un término de consentimiento";
+  if (ev.estado !== ESTADO_EVIDENCIA.VIGENTE) return "La evidencia fue reemplazada por una versión más reciente del término";
+  return null;
+}
+
+// Panel (base de licitud): evidencias VIGENTE del término y el término que se generaría hoy, para elegir con cuál
+// confirmar. `alterada`: el texto guardado ya no cuadra con su hash. `conteo`: consentimientos por estado de esa versión.
+export async function listarEvidenciasTermino(db: Db, ratId: string) {
+  const rat = await db.tratamiento.findUnique({ where: { tratamiento_id: ratId }, include: RELACIONES_DATOS });
+  if (!rat) return null;
+  const termino = terminoDe(rat, datosDe(rat));
+  const [filas, grupos] = await Promise.all([
+    db.referencia_evidencia.findMany({
+      where: { tratamiento_id: ratId, tipo_documento: TIPO_TERMINO, estado: ESTADO_EVIDENCIA.VIGENTE },
+      orderBy: { fecha_registro: "desc" },
+    }),
+    db.consentimiento.groupBy({ by: ["hash_integridad", "estado"], where: { tratamiento_id: ratId }, _count: { _all: true } }),
+  ]);
+  const actualId = idEvidenciaTermino(ratId, hash(termino));
+  return {
+    actual: { id: actualId, termino, registrado: filas.some((f) => f.evidencia_id === actualId) },
+    evidencias: filas.map((f) => ({
+      id: f.evidencia_id,
+      fecha: f.fecha_registro,
+      termino: f.descripcion ?? "",
+      alterada: !f.descripcion || !f.hash_integridad || hash(f.descripcion) !== f.hash_integridad,
+      conteo: Object.fromEntries(
+        grupos.filter((g) => g.hash_integridad === f.hash_integridad).map((g) => [g.estado, g._count._all]),
+      ) as Partial<Record<EstadoConsentimiento, number>>,
+    })),
+  };
+}
 
 // Datos del RAT que se muestran al titular. El formulario del RAT guarda el dato más sensible (categoria_dato_max_id,
 // obligatorio) y un detalle en texto; tratamiento_categoria_dato hoy no lo llena el RAT, pero si tiene filas se suman.
@@ -103,6 +202,7 @@ export async function invitarTitular(db: Db, ratId: string, entrada: Record<stri
     });
     if (vigente) throw new ErrorDominio("CONFLICTO", "Este titular ya tiene una solicitud pendiente u otorgada para este RAT");
     const huella = hash(termino);
+    await asegurarEvidenciaTermino(tx, ratId, termino, huella, usuarioId);
     const c = await tx.consentimiento.create({
       data: {
         consentimiento_id: `CON-${randomUUID().replace(/-/g, "").slice(0, 24)}`, // varchar(30)
@@ -143,7 +243,8 @@ export async function listarConsentimientosRat(db: Db, ratId: string) {
     fechaRechazo: c.fecha_rechazo,
     fechaRevocacion: c.fecha_revocacion,
     motivoRevocacion: c.motivo_revocacion,
-    versionTermino: c.version_termino,
+    // Id de la evidencia de su versión del término, el mismo que se ve en la base de licitud.
+    versionTermino: c.version_termino ? idEvidenciaTermino(ratId, c.version_termino) : null,
   }));
 }
 

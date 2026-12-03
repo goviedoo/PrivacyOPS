@@ -10,6 +10,8 @@ const db = new PrismaClient();
 const DIA = 24 * 60 * 60 * 1000;
 
 beforeEach(async () => {
+  // Las alertas también cuentan acciones de mitigación vencidas: otros tests (riesgos) las dejan al terminar.
+  await db.accion_mitigacion.deleteMany();
   await db.historial_solicitud_arco.deleteMany();
   await db.solicitud_arco.deleteMany();
   await db.titulares.deleteMany();

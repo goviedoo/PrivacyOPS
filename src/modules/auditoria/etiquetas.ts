@@ -33,6 +33,7 @@ const NOMBRES_POR_MODULO = {
     CONFIRMAR_BASE: "Base de licitud confirmada",
     REABRIR_BASE: "Base de licitud reabierta",
     IMPORT_RAT: "RAT importado",
+    REGISTRAR_EVIDENCIA: "Evidencia de consentimiento registrada",
   },
 } satisfies Record<string, Record<string, string>>;
 

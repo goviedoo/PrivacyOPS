@@ -22,6 +22,8 @@ const yo = { rut: "12345678-5", correo: "maria@correo.cl" };
 
 async function limpiar() {
   await db.consentimiento.deleteMany();
+  await db.referencia_evidencia.deleteMany();
+  await db.historial_solicitud_arco.deleteMany();
   await db.solicitud_arco.deleteMany();
   await db.titulares.deleteMany();
   await db.tratamiento.deleteMany();

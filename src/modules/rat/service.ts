@@ -15,6 +15,7 @@ import { isoDia } from "../../lib/fecha";
 import { paginarRat, filtrarRat, nivelRiesgoDe, ordenarRat, type FilaRat } from "./bandeja";
 import type { FiltrosRat } from "./filtros";
 import { avisadorVencimiento, avisoVencimiento, vencimientoRat } from "./vencimiento";
+import { TERMINO_VIGENTE, errorEvidenciaTermino, evidenciaTerminoVigente } from "../consentimiento/service";
 
 // Entidad con la que el RAT se guarda en auditoria.entidad: el filtro por módulo la usa (HU-34).
 const ENTIDAD_RAT = ENTIDAD_POR_MODULO.rat;
@@ -391,15 +392,6 @@ export async function confirmarBase(db: Db, id: string, { base, licitud }: { bas
   const datos = datosSubtabla(b, licitud);
 
   const sub = SUBTABLA_DE_BASE[b] as Subtabla;
-  // registro_evidencia_ref es clave foránea: la evidencia debe existir antes.
-  if (sub === "licitud_consentimiento") {
-    const ref = licitud.registro_evidencia_ref as string;
-    if (!(await db.referencia_evidencia.findUnique({ where: { evidencia_id: ref } }))) {
-      throw new ErrorDominio("VALIDACION", "Datos de licitud incompletos", {
-        registro_evidencia_ref: "No existe una referencia de evidencia con ese id",
-      });
-    }
-  }
   const usuario = await db.usuario_administrador.findUnique({ where: { usuario_id: usuarioId }, select: { correo_electronico: true } });
   // base_revisada_por es VARCHAR(120): si el correo no cabe, se guarda el id de usuario (VARCHAR(30)).
   const correo = usuario?.correo_electronico;
@@ -408,6 +400,16 @@ export async function confirmarBase(db: Db, id: string, { base, licitud }: { bas
   try {
     return await db.$transaction(async (tx) => {
       const antes = (await leerParaAuditar(tx, id)) ?? actual;
+      // Ley 21.719 art. 12: la prueba del consentimiento es el término vigente de este RAT. TERMINO_VIGENTE lo
+      // registra ahora (confirmar antes de invitar). registro_evidencia_ref es clave foránea a referencia_evidencia.
+      if (sub === "licitud_consentimiento") {
+        if (datos.registro_evidencia_ref === TERMINO_VIGENTE) {
+          datos.registro_evidencia_ref = (await evidenciaTerminoVigente(tx, id, usuarioId)).evidencia_id;
+        } else {
+          const motivo = await errorEvidenciaTermino(tx, id, datos.registro_evidencia_ref as string);
+          if (motivo) throw new ErrorDominio("VALIDACION", "Datos de licitud incompletos", { registro_evidencia_ref: motivo });
+        }
+      }
       // Primero la subtabla: el trigger del RAT exige que ya exista la de la base revisada (R2).
       await borrarSubtablasSalvo(tx, id, sub);
       await delegado(tx, sub).upsert({ where: { tratamiento_id: id }, create: { tratamiento_id: id, ...datos }, update: datos });

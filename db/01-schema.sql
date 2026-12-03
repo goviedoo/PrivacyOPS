@@ -506,7 +506,8 @@ CREATE TABLE referencia_evidencia (
     responsable     varchar(120),
     fecha_registro  datetime(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     hash_integridad varchar(128),
-    estado          varchar(40)  CHECK (estado IN ('VIGENTE', 'ELIMINADA')),
+    estado          varchar(40),                       -- REEMPLAZADA: versión anterior del término; se conserva como prueba
+    CONSTRAINT chk_evidencia_estado CHECK (estado IN ('VIGENTE', 'REEMPLAZADA', 'ELIMINADA')),
     CONSTRAINT fk_evidencia_tratamiento FOREIGN KEY (tratamiento_id) REFERENCES tratamiento(tratamiento_id)
 );
 

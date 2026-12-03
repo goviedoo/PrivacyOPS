@@ -60,3 +60,20 @@ npm run db:consentimiento
 
 Una base creada con `npm run db:setup` ya incluye estos cambios y no requiere este paso.
 El script no es repetible: si ya se aplicó, devuelve un error.
+
+Si la base de datos se creó antes de incorporar el rol DPO y el responsable de las solicitudes ARCO+, se debe ejecutar:
+
+```bash
+npm run db:responsable-arco
+```
+
+Este script sí es repetible: si los cambios ya existen, no hace nada.
+
+Si la base de datos se creó antes de la evidencia automática del término de consentimiento, se debe ejecutar:
+
+```bash
+npm run db:evidencia-terminos
+```
+
+Permite el estado `REEMPLAZADA` en `referencia_evidencia` y registra como evidencia cada versión del término que ya se
+envió a titulares (responsable `migracion`; la más reciente de cada RAT queda `VIGENTE`). También es repetible.

@@ -1,9 +1,12 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { PrismaClient } from "@prisma/client";
+import mysql from "mysql2/promise";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { crearRat } from "../rat/service";
 import { ErrorDominio } from "../rat/errors";
 import { vaciarAuditoriaDePrueba } from "../../../tests/helpers/auditoria-prueba";
-import { buscarConsentimientos, invitarTitular, listarConsentimientosRat, responderConsentimiento, revocarConsentimiento } from "./service";
+import { buscarConsentimientos, invitarTitular, listarConsentimientosRat, listarEvidenciasTermino, responderConsentimiento, revocarConsentimiento } from "./service";
 
 // Contra MySQL real (rat_test). Limpia consentimientos, titulares y RAT; al final no deja filas que bloqueen
 // el deleteMany de titulares o tratamiento de otros tests (las FK de consentimiento no tienen cascada).
@@ -50,6 +53,8 @@ async function error(p: Promise<unknown>): Promise<ErrorDominio> {
 
 async function limpiar() {
   await db.consentimiento.deleteMany();
+  await db.referencia_evidencia.deleteMany();
+  await db.historial_solicitud_arco.deleteMany();
   await db.solicitud_arco.deleteMany();
   await db.titulares.deleteMany();
   await db.tratamiento.deleteMany();
@@ -117,6 +122,139 @@ describe("invitación (administrador)", () => {
     await responderConsentimiento(db, c.consentimiento_id, { ...yo, decision: "RECHAZAR" });
     await invitarTitular(db, rat, titular, USUARIO);
     expect((await listarConsentimientosRat(db, rat)).map((x) => x.estado).sort()).toEqual(["PENDIENTE", "RECHAZADO"]);
+  });
+});
+
+describe("evidencia del término (art. 12)", () => {
+  const otro = { rut: "11.111.111-1", nombre_completo: "Pedro Soto", correo_titular: "pedro@correo.cl" };
+  const tercero = { rut: "22.222.222-2", nombre_completo: "Ana Rojas", correo_titular: "ana@correo.cl" };
+  const evidencias = (rat: string) =>
+    db.referencia_evidencia.findMany({ where: { tratamiento_id: rat }, orderBy: { fecha_registro: "asc" } });
+
+  it("la primera invitación registra la evidencia del término; las siguientes con el mismo texto la reutilizan", async () => {
+    const rat = await ratConsentimiento();
+    const c1 = await invitarTitular(db, rat, titular, USUARIO);
+    await invitarTitular(db, rat, otro, USUARIO);
+
+    const [ev, ...resto] = await evidencias(rat);
+    expect(resto).toHaveLength(0);
+    const fila = await db.consentimiento.findUniqueOrThrow({ where: { consentimiento_id: c1.consentimiento_id } });
+    expect(ev.evidencia_id).toBe(`EVI-${rat}-${fila.hash_integridad!.slice(0, 12)}`);
+    expect(ev.evidencia_id.length).toBeLessThanOrEqual(30);
+    expect(ev).toMatchObject({
+      tipo_documento: "TERMINO_CONSENTIMIENTO",
+      descripcion: fila.termino_consentimiento,
+      hash_integridad: fila.hash_integridad,
+      responsable: USUARIO,
+      estado: "VIGENTE",
+    });
+    expect(await db.auditoria.count({ where: { accion: { startsWith: "REGISTRAR_EVIDENCIA" } } })).toBe(1);
+  });
+
+  it("si el RAT cambia, la nueva versión queda vigente y la anterior reemplazada; volver al texto anterior la reactiva", async () => {
+    const rat = await ratConsentimiento();
+    await invitarTitular(db, rat, titular, USUARIO);
+    await db.tratamiento.update({ where: { tratamiento_id: rat }, data: { finalidad_especifica: "Enviar ofertas personalizadas" } });
+    await invitarTitular(db, rat, otro, USUARIO);
+
+    const [v1, v2] = await evidencias(rat);
+    expect([v1.estado, v2.estado]).toEqual(["REEMPLAZADA", "VIGENTE"]);
+    expect(v2.descripcion).toContain("Enviar ofertas personalizadas");
+
+    await db.tratamiento.update({ where: { tratamiento_id: rat }, data: { finalidad_especifica: "Enviar el boletín informativo mensual" } });
+    await invitarTitular(db, rat, tercero, USUARIO);
+    const despues = await evidencias(rat);
+    expect(despues).toHaveLength(2);
+    expect(despues.find((e) => e.evidencia_id === v1.evidencia_id)?.estado).toBe("VIGENTE");
+    expect(despues.find((e) => e.evidencia_id === v2.evidencia_id)?.estado).toBe("REEMPLAZADA");
+  });
+
+  it("una invitación rechazada por validación no deja evidencia", async () => {
+    const rat = await ratConsentimiento();
+    await error(invitarTitular(db, rat, { ...titular, rut: "12.345.678-9" }, USUARIO));
+    expect(await evidencias(rat)).toHaveLength(0);
+  });
+});
+
+describe("listarEvidenciasTermino (panel)", () => {
+  const otro = { rut: "11.111.111-1", nombre_completo: "Pedro Soto", correo_titular: "pedro@correo.cl" };
+
+  it("sin invitaciones ofrece el término actual sin registrar; luego cuenta por estado y detecta alteraciones", async () => {
+    const rat = await ratConsentimiento();
+    const vacio = await listarEvidenciasTermino(db, rat);
+    expect(vacio?.actual.registrado).toBe(false);
+    expect(vacio?.evidencias).toEqual([]);
+
+    const c1 = await invitarTitular(db, rat, titular, USUARIO);
+    await invitarTitular(db, rat, otro, USUARIO);
+    await responderConsentimiento(db, c1.consentimiento_id, { ...yo, decision: "ACEPTAR" });
+    const l = await listarEvidenciasTermino(db, rat);
+    expect(l?.actual.registrado).toBe(true);
+    expect(l?.evidencias).toHaveLength(1);
+    expect(l?.evidencias[0]).toMatchObject({ id: l?.actual.id, alterada: false, conteo: { OTORGADO: 1, PENDIENTE: 1 } });
+    expect((await listarConsentimientosRat(db, rat)).map((c) => c.versionTermino)).toEqual([l?.actual.id, l?.actual.id]);
+
+    await db.referencia_evidencia.update({ where: { evidencia_id: l!.actual.id }, data: { descripcion: "texto cambiado" } });
+    expect((await listarEvidenciasTermino(db, rat))?.evidencias[0].alterada).toBe(true);
+  });
+});
+
+describe("db/06-evidencia-terminos.sql (relleno de consentimientos anteriores)", () => {
+  const otro = { rut: "11.111.111-1", nombre_completo: "Pedro Soto", correo_titular: "pedro@correo.cl" };
+  const aplicar = async () => {
+    const conn = await mysql.createConnection({ uri: process.env.DATABASE_URL!, multipleStatements: true });
+    try {
+      await conn.query(readFileSync("db/06-evidencia-terminos.sql", "utf8"));
+    } finally {
+      await conn.end();
+    }
+  };
+  const evidencias = (rat: string) => db.referencia_evidencia.findMany({ where: { tratamiento_id: rat }, orderBy: { fecha_registro: "asc" } });
+
+  it("registra cada versión ya enviada; la más reciente queda VIGENTE; es repetible", async () => {
+    const rat = await ratConsentimiento();
+    const c1 = await invitarTitular(db, rat, titular, USUARIO);
+    await db.tratamiento.update({ where: { tratamiento_id: rat }, data: { finalidad_especifica: "Enviar ofertas personalizadas" } });
+    const c2 = await invitarTitular(db, rat, otro, USUARIO);
+    await db.consentimiento.update({ where: { consentimiento_id: c1.consentimiento_id }, data: { fecha_solicitud: new Date("2026-01-01T10:00:00Z") } });
+    await db.consentimiento.update({ where: { consentimiento_id: c2.consentimiento_id }, data: { fecha_solicitud: new Date("2026-02-01T10:00:00Z") } });
+    await db.referencia_evidencia.deleteMany({ where: { tratamiento_id: rat } }); // como una BD anterior al paso 1
+
+    await aplicar();
+    await aplicar();
+    const [v1, v2, ...resto] = await evidencias(rat);
+    expect(resto).toHaveLength(0);
+    const [f1, f2] = await Promise.all([c1, c2].map((c) => db.consentimiento.findUniqueOrThrow({ where: { consentimiento_id: c.consentimiento_id } })));
+    expect(v1).toMatchObject({
+      evidencia_id: `EVI-${rat}-${f1.hash_integridad!.slice(0, 12)}`, descripcion: f1.termino_consentimiento, hash_integridad: f1.hash_integridad,
+      tipo_documento: "TERMINO_CONSENTIMIENTO", responsable: "migracion", estado: "REEMPLAZADA", fecha_registro: new Date("2026-01-01T10:00:00Z"),
+    });
+    expect(v2).toMatchObject({ evidencia_id: `EVI-${rat}-${f2.hash_integridad!.slice(0, 12)}`, estado: "VIGENTE" });
+    // El panel las reconoce: el término actual ya tiene evidencia y no aparece "alterada".
+    const l = await listarEvidenciasTermino(db, rat);
+    expect(l?.actual.registrado).toBe(true);
+    expect(l?.evidencias.map((e) => e.alterada)).toEqual([false]);
+  });
+
+  it("no cambia la evidencia VIGENTE que ya registró la aplicación", async () => {
+    const rat = await ratConsentimiento();
+    await invitarTitular(db, rat, titular, USUARIO);
+    const [app] = await evidencias(rat);
+    const viejo = "Texto antiguo del término";
+    const huella = createHash("sha256").update(viejo, "utf8").digest("hex");
+    const { titulares_id } = await db.titulares.findUniqueOrThrow({ where: { rut: "12345678-5" } });
+    await db.consentimiento.create({
+      data: { consentimiento_id: "CON-RELLENO", titulares_id, tratamiento_id: rat, estado: "RECHAZADO", termino_consentimiento: viejo,
+        version_termino: huella.slice(0, 12), hash_integridad: huella, fecha_solicitud: new Date(Date.now() + 60_000) },
+    });
+
+    await aplicar();
+    const todas = await evidencias(rat);
+    expect(todas.map((e) => [e.evidencia_id, e.estado])).toEqual(expect.arrayContaining([
+      [app.evidencia_id, "VIGENTE"],
+      [`EVI-${rat}-${huella.slice(0, 12)}`, "REEMPLAZADA"],
+    ]));
+    expect(todas).toHaveLength(2);
   });
 });
 

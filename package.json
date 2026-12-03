@@ -13,7 +13,9 @@
     "titulares:cargar": "tsx --env-file=.env scripts/cargar-titulares.ts",
     "db:setup": "npm run db:schema && npm run db:triggers && npm run db:seed && tsx --env-file=.env scripts/import-rat.ts",
     "db:indices": "tsx --env-file=.env scripts/apply-sql.ts db/03-indices-rendimiento.sql",
-    "db:consentimiento": "tsx --env-file=.env scripts/apply-sql.ts db/04-consentimiento.sql"
+    "db:consentimiento": "tsx --env-file=.env scripts/apply-sql.ts db/04-consentimiento.sql",
+    "db:responsable-arco": "tsx --env-file=.env scripts/apply-sql.ts db/05-responsable-arco.sql",
+    "db:evidencia-terminos": "tsx --env-file=.env scripts/apply-sql.ts db/06-evidencia-terminos.sql"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",
