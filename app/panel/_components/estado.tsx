@@ -1,10 +1,7 @@
-import { Icono, type NombreIcono } from "../../_components/iconos";
-
 // Estados de las listas: vacío, cargando y error. Se usan desde server components y desde error.tsx (cliente).
-export function EstadoVacio({ children, icono = "documento" }: { children: React.ReactNode; icono?: NombreIcono }) {
+export function EstadoVacio({ children }: { children: React.ReactNode }) {
   return (
     <div className="vacio">
-      <Icono nombre={icono} />
       <p>{children}</p>
     </div>
   );

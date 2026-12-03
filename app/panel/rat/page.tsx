@@ -70,10 +70,9 @@ export default async function ListaRat({ searchParams }: Props) {
   return (
     <>
       <CabeceraSeccion
-        icono="documento"
         titulo="Registro de tratamientos (RAT)"
         descripcion="Inventario de las actividades de tratamiento de datos personales de la organización."
-        acciones={puedeGestionar && <Link className="btn btn-primario" href="/panel/rat/nuevo"><Icono nombre="mas" /> Nuevo RAT</Link>}
+        acciones={puedeGestionar && <Link className="btn btn-primario" href="/panel/rat/nuevo">Nuevo RAT</Link>}
       />
 
       <section className="tarjeta tarjeta-tabla">
@@ -123,7 +122,7 @@ export default async function ListaRat({ searchParams }: Props) {
         </form>
 
         {total === 0 ? (
-          <EstadoVacio icono="documento">
+          <EstadoVacio>
             {hayFiltros ? "No hay RAT que coincidan con los filtros." : "Aún no hay tratamientos registrados."}
             {!hayFiltros && puedeGestionar && <> Crea el primero con «Nuevo RAT».</>}
           </EstadoVacio>

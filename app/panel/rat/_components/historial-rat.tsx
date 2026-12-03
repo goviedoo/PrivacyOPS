@@ -22,7 +22,7 @@ export function HistorialRat({ entradas, limite, nombres }: { entradas: EntradaH
         </div>
       </div>
       {entradas.length === 0 ? (
-        <EstadoVacio icono="historial">Aún no hay cambios registrados para este RAT.</EstadoVacio>
+        <EstadoVacio>Aún no hay cambios registrados para este RAT.</EstadoVacio>
       ) : (
         <ol className="linea-tiempo">
           {entradas.map((e) => {

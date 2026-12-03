@@ -6,16 +6,16 @@ import s from "./publico.module.css";
 export function CabeceraPublica() {
   return (
     <header className={s.cabecera}>
-      <div className="marca">
+      <Link href="/" className="marca" aria-label="DataLexIA Privacy OPS, inicio" style={{ color: "inherit", textDecoration: "none" }}>
         <Logo />
         <div>
           <div className="marca-nombre">DataLexIA</div>
           <div className="marca-sub">Privacy OPS</div>
         </div>
-      </div>
+      </Link>
       <div className={s.derecha}>
         <nav className={s.nav} aria-label="Sitio público">
-          <Link href="/ejercer-derechos">Tus derechos</Link>
+          <Link href="/">Tus derechos</Link>
           <Link href="/consentimiento">Tus consentimientos</Link>
           <Link href="/politica-privacidad">Política de privacidad</Link>
         </nav>

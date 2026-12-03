@@ -4,7 +4,6 @@ import { prisma } from "@/lib/prisma";
 import { sesionActual } from "@/lib/auth";
 import { paginaDenegada, puede, ROLES } from "@/modules/usuarios/permisos";
 import { listarUsuarios, type FiltrosUsuarios } from "@/modules/usuarios/servicio";
-import { Icono } from "../../_components/iconos";
 import { AccesoDenegado } from "../_components/acceso-denegado";
 import { EstadoCuentaBadge, RolBadge } from "../_components/insignias";
 import { EstadoVacio } from "../_components/estado";
@@ -48,7 +47,7 @@ export default async function Usuarios({ searchParams }: Props) {
 
   return (
     <>
-      <CabeceraSeccion icono="usuarios" titulo="Usuarios y roles" descripcion="Cuentas internas de la plataforma y su rol de acceso." />
+      <CabeceraSeccion titulo="Usuarios y roles" descripcion="Cuentas internas de la plataforma y su rol de acceso." />
 
       {aviso && <p className="aviso aviso-ok" role="status" aria-live="polite">{aviso}</p>}
 
@@ -59,7 +58,7 @@ export default async function Usuarios({ searchParams }: Props) {
             <p className="muted">Mostrando {usuarios.length} cuentas · {activas} activas · Roles Auditor (1) y Operativo (2)</p>
           </div>
           {puedeGestionar && (
-            <Link className="btn btn-primario" href="/panel/usuarios/nuevo"><Icono nombre="mas" /> Nuevo usuario</Link>
+            <Link className="btn btn-primario" href="/panel/usuarios/nuevo">Nuevo usuario</Link>
           )}
         </div>
 
@@ -90,7 +89,7 @@ export default async function Usuarios({ searchParams }: Props) {
         </form>
 
         {usuarios.length === 0 ? (
-          <EstadoVacio icono="usuarios">
+          <EstadoVacio>
             {hayFiltros ? "Ninguna cuenta coincide con los filtros." : "Aún no hay cuentas internas."}
           </EstadoVacio>
         ) : (

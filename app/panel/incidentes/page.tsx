@@ -38,10 +38,9 @@ export default async function ListaIncidentes({ searchParams }: Props) {
   return (
     <>
       <CabeceraSeccion
-        icono="alerta"
         titulo="Incidentes"
         descripcion="Incidentes y ataques registrados a nivel de sistema."
-        acciones={puedeGestionar && <Link className="btn btn-primario" href="/panel/incidentes/nuevo"><Icono nombre="mas" /> Nuevo incidente</Link>}
+        acciones={puedeGestionar && <Link className="btn btn-primario" href="/panel/incidentes/nuevo">Nuevo incidente</Link>}
       />
 
       <section className="tarjeta tarjeta-tabla">
@@ -117,7 +116,7 @@ export default async function ListaIncidentes({ searchParams }: Props) {
         </form>
 
         {total === 0 ? (
-          <EstadoVacio icono="alerta">
+          <EstadoVacio>
             {hayFiltros ? "No hay incidentes que coincidan con los filtros." : "Aún no hay incidentes registrados."}
           </EstadoVacio>
         ) : (

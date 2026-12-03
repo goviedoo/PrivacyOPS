@@ -1,10 +1,8 @@
 import Link from "next/link";
-import { Icono, type NombreIcono } from "../../_components/iconos";
 
-// Tarjeta de indicador (cifra + etiqueta). Con href navega al módulo; pronto: módulo sin cifras en el MVP (HU-33 criterio 1).
+// Tarjeta de indicador (cifra + etiqueta; el tono se ve como franja de color a la izquierda). Con href navega al módulo; pronto: módulo sin cifras en el MVP (HU-33 criterio 1).
 type Props = {
   etiqueta: string;
-  icono: NombreIcono;
   valor?: number;
   detalle?: string;
   tono?: "" | "info" | "exito" | "peligro";
@@ -12,10 +10,9 @@ type Props = {
   pronto?: boolean;
 };
 
-export function Indicador({ etiqueta, icono, valor, detalle, tono = "", href, pronto = false }: Props) {
+export function Indicador({ etiqueta, valor, detalle, tono = "", href, pronto = false }: Props) {
   const contenido = (
     <>
-      <div className={`indicador-icono ${tono}`}><Icono nombre={icono} /></div>
       <div>
         <div className="indicador-valor">{pronto ? "—" : valor}</div>
         <div className="indicador-etiqueta">{etiqueta}</div>
@@ -24,6 +21,7 @@ export function Indicador({ etiqueta, icono, valor, detalle, tono = "", href, pr
       </div>
     </>
   );
-  if (href) return <Link className="indicador" href={href}>{contenido}</Link>;
-  return <div className={pronto ? "indicador indicador-pronto" : "indicador"}>{contenido}</div>;
+  const clase = `indicador${tono ? ` tono-${tono}` : ""}${pronto ? " indicador-pronto" : ""}`;
+  if (href) return <Link className={clase} href={href}>{contenido}</Link>;
+  return <div className={clase}>{contenido}</div>;
 }

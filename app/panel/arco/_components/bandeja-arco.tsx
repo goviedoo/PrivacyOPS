@@ -168,7 +168,7 @@ export function BandejaArco({ inicial, filtrosIniciales }: Props) {
       {error && <p className="aviso aviso-error" role="alert">{error}{erroresTexto.length > 0 && ` ${erroresTexto.join(" · ")}`}</p>}
 
       {resultado.total === 0 ? (
-        <EstadoVacio icono="bandeja">
+        <EstadoVacio>
           {hayFiltros ? "Ninguna solicitud coincide con los filtros." : "No hay solicitudes ARCO registradas."}
           {hayFiltros && (
             <>

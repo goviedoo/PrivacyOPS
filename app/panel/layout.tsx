@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { cerrarSesionDe, COOKIE, sesionActual } from "@/lib/auth";
 import { MODULOS, puede } from "@/modules/usuarios/permisos";
-import { Icono, Logo } from "../_components/iconos";
+import { Logo } from "../_components/iconos";
 import { MigasSeccion, NavPanel } from "./_components/navegacion";
 import { ROL_TEXTO } from "./_components/etiquetas";
 import { Avatar } from "./_components/avatar";
@@ -46,7 +46,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
             </div>
           </div>
           <form action={cerrarSesion}>
-            <button><Icono nombre="salir" /> Cerrar sesión</button>
+            <button>Cerrar sesión</button>
           </form>
         </div>
       </aside>

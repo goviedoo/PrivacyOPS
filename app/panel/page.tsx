@@ -6,7 +6,6 @@ import { paginaDenegada, puede } from "@/modules/usuarios/permisos";
 import { dashboardParaRol, obtenerDashboard } from "@/modules/dashboard/indicadores";
 import { soloAsignadasA } from "@/modules/arco/busqueda";
 import { umbralesArco, umbralesRat } from "@/lib/alertas-config";
-import { Icono } from "../_components/iconos";
 import { AccesoDenegado } from "./_components/acceso-denegado";
 import { CriticidadBadge } from "./_components/insignias";
 import { EstadoVacio } from "./_components/estado";
@@ -50,18 +49,17 @@ export default async function Inicio() {
   return (
     <>
       <CabeceraSeccion
-        icono="inicio"
         titulo="Inicio"
         descripcion="Estado de solicitudes, tratamientos, incidentes y riesgos. Los datos se actualizan al recargar la página."
       />
 
       <div className="indicadores indicadores-seis">
-        <Indicador href="/panel/arco" etiqueta="Solicitudes ARCO+ pendientes" valor={d.arco.pendientes} detalle={`${d.arco.por_vencer} por vencer (≤ ${ventanaArco} días)`} icono="bandeja" tono="info" />
-        {puedeVerRat && <Indicador href="/panel/rat" etiqueta="RAT en revisión" valor={rat.en_revision} detalle={`de ${rat.total} registrados`} icono="documento" tono="info" />}
-        {puedeVerIncidentes && <Indicador href="/panel/incidentes" etiqueta="Incidentes abiertos" valor={d.incidentes.abiertos} detalle={plural(d.incidentes.criticos, "crítico")} icono="alerta" tono={d.incidentes.criticos > 0 ? "peligro" : "info"} />}
-        {puedeVerRiesgos && <Indicador href="/panel/riesgos" etiqueta="Riesgos críticos vigentes" valor={d.riesgos.criticos_vigentes} detalle={`Residual Alto o Crítico · ${plural(d.riesgos.acciones_vencidas, "acción vencida", "acciones vencidas")}`} icono="grafico" tono={d.riesgos.criticos_vigentes > 0 ? "peligro" : "info"} />}
-        <Indicador href="/panel/arco?plazo=vencida" etiqueta="Solicitudes ARCO+ vencidas" valor={d.arco.vencidas} detalle="Plazo legal vencido" icono="alerta" tono="peligro" />
-        <Indicador pronto etiqueta="Reportes pendientes de envío" icono="herramienta" />
+        <Indicador href="/panel/arco" etiqueta="Solicitudes ARCO+ pendientes" valor={d.arco.pendientes} detalle={`${d.arco.por_vencer} por vencer (≤ ${ventanaArco} días)`} tono="info" />
+        {puedeVerRat && <Indicador href="/panel/rat" etiqueta="RAT en revisión" valor={rat.en_revision} detalle={`de ${rat.total} registrados`} tono="info" />}
+        {puedeVerIncidentes && <Indicador href="/panel/incidentes" etiqueta="Incidentes abiertos" valor={d.incidentes.abiertos} detalle={plural(d.incidentes.criticos, "crítico")} tono={d.incidentes.criticos > 0 ? "peligro" : "info"} />}
+        {puedeVerRiesgos && <Indicador href="/panel/riesgos" etiqueta="Riesgos críticos vigentes" valor={d.riesgos.criticos_vigentes} detalle={`Residual Alto o Crítico · ${plural(d.riesgos.acciones_vencidas, "acción vencida", "acciones vencidas")}`} tono={d.riesgos.criticos_vigentes > 0 ? "peligro" : "info"} />}
+        <Indicador href="/panel/arco?plazo=vencida" etiqueta="Solicitudes ARCO+ vencidas" valor={d.arco.vencidas} detalle="Plazo legal vencido" tono="peligro" />
+        <Indicador pronto etiqueta="Reportes pendientes de envío" />
       </div>
 
       <div className="inicio-cuerpo">
@@ -70,7 +68,7 @@ export default async function Inicio() {
           <p className="muted">Ordenadas por criticidad y fecha límite</p>
           <div className="bloque-tarjeta">
             {d.alertas.length === 0 ? (
-              <EstadoVacio icono="check">No hay alertas prioritarias.</EstadoVacio>
+              <EstadoVacio>No hay alertas prioritarias.</EstadoVacio>
             ) : (
               <ul className="lista-alertas">
                 {d.alertas.map((a) => {
@@ -143,8 +141,8 @@ export default async function Inicio() {
             <section className="tarjeta">
               <h2>Accesos rápidos</h2>
               <div className="accesos-rapidos">
-                {puedeNuevoRat && <Link className="btn btn-primario btn-bloque" href="/panel/rat/nuevo"><Icono nombre="mas" /> Nuevo RAT</Link>}
-                {puedeCrearUsuario && <Link className="btn btn-bloque" href="/panel/usuarios/nuevo"><Icono nombre="usuarios" /> Crear usuario</Link>}
+                {puedeNuevoRat && <Link className="btn btn-primario btn-bloque" href="/panel/rat/nuevo">Nuevo RAT</Link>}
+                {puedeCrearUsuario && <Link className="btn btn-bloque" href="/panel/usuarios/nuevo">Crear usuario</Link>}
               </div>
             </section>
           )}

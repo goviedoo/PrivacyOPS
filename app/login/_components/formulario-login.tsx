@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icono, Logo } from "../../_components/iconos";
@@ -125,6 +126,7 @@ export function FormularioLogin({ motivo }: { motivo?: string }) {
                 {enviando ? "Verificando acceso…" : "Iniciar sesión"}
               </button>
             </form>
+            <p className="login-volver"><Link href="/">← Volver al sitio público</Link></p>
             {/* En celular la página lateral no se muestra: estos avisos van aquí. */}
             <div className="login-pie-movil">
               <div className="login-separador" />

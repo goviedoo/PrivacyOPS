@@ -26,7 +26,6 @@ export default async function ListaArco({ searchParams }: Props) {
   return (
     <>
       <CabeceraSeccion
-        icono="bandeja"
         titulo="Solicitudes ARCO+"
         descripcion="Solicitudes de derechos de los titulares, con su estado y plazo legal de respuesta."
       />

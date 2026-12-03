@@ -17,10 +17,9 @@ export default async function Reportes() {
   return (
     <>
       <CabeceraVistaPrevia
-        icono="herramienta"
         titulo="Reportes de mitigación"
         descripcion="Reportes PDF de mitigación y de incidentes de alto riesgo, con su historial de entrega."
-        acciones={<AccionPendiente clase="btn btn-primario" icono="documento">Generar reporte</AccionPendiente>}
+        acciones={<AccionPendiente clase="btn btn-primario">Generar reporte</AccionPendiente>}
       />
 
       <div className="rejilla-reportes">
@@ -94,7 +93,7 @@ export default async function Reportes() {
               <input id="asunto" type="text" defaultValue="Reporte de incidente · APDP" />
             </div>
             <Interruptor etiqueta="Modo simulación" inicial ayuda="No se envían correos reales: cada intento queda como Simulado y se audita." />
-            <AccionPendiente clase="btn btn-primario" icono="guardar">Guardar configuración</AccionPendiente>
+            <AccionPendiente clase="btn btn-primario">Guardar configuración</AccionPendiente>
           </form>
         </section>
       </div>

@@ -100,7 +100,6 @@ export default async function Auditoria({ searchParams }: Props) {
   return (
     <>
       <CabeceraSeccion
-        icono="historial"
         titulo="Auditoría"
         descripcion="Operaciones críticas registradas. Son inmutables: no se pueden editar ni eliminar desde la interfaz."
         cifras={[
@@ -174,7 +173,7 @@ export default async function Auditoria({ searchParams }: Props) {
         </form>
 
         {total === 0 ? (
-          <EstadoVacio icono="historial">
+          <EstadoVacio>
             {hayFiltros ? "No hay registros que coincidan con los filtros." : "Aún no hay operaciones registradas."}
           </EstadoVacio>
         ) : (

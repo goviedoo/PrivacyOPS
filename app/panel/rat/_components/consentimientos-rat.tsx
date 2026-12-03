@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { Fragment, useState, type FormEvent } from "react";
+import { Icono } from "../../../_components/iconos";
 import { atributosCampo, CampoFormulario, useFocoErrores } from "../../_components/campo";
 import { enviarJson, erroresDe } from "../../_components/api-cliente";
 import { fechaCorta } from "../../_components/fecha";
@@ -130,7 +131,6 @@ export function ConsentimientosRat({ ratId, consentimientos, habilitado, termino
         </div>
         {habilitado && (
           <button type="button" className="btn btn-primario" aria-expanded={invitando} aria-controls="form-invitar" onClick={() => { setInvitando((v) => !v); setErrores({}); }}>
-            <svg className="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
             Invitar titular
           </button>
         )}
@@ -201,7 +201,7 @@ export function ConsentimientosRat({ ratId, consentimientos, habilitado, termino
                       <td className="numero">{fechaCorta(lista[lista.length - 1][0])}</td>
                       <td className="chevron">
                         <button type="button" className={s.expandir} aria-expanded={abierto} aria-controls={`det-${c.id}`} aria-label={`Ver detalle de ${nombreCorto(c.nombre)}`} onClick={() => alternar(c.id)}>
-                          <svg className="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                          <Icono nombre="derecha" />
                         </button>
                       </td>
                     </tr>

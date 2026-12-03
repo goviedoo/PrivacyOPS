@@ -45,7 +45,6 @@ export default async function RiesgosKpis({ searchParams }: Props) {
   return (
     <>
       <CabeceraSeccion
-        icono="grafico"
         titulo="Riesgos y KPIs"
         descripcion="Solo los RAT validados se consideran vigentes para el riesgo consolidado. Los datos se actualizan al recargar la página."
       />
@@ -87,10 +86,10 @@ export default async function RiesgosKpis({ searchParams }: Props) {
       </section>
 
       <div className="indicadores">
-        <Indicador etiqueta="RAT validados (vigentes)" valor={p.vigentes} detalle={`de ${p.total} registrados`} icono="documento" tono="info" />
-        <Indicador etiqueta="Completitud promedio (%)" valor={p.completitud_promedio ?? 0} detalle={p.completitud_promedio === null ? "Sin RAT que coincidan" : "Campos clave del formulario RAT"} icono="check" tono="exito" />
-        <Indicador etiqueta="Riesgos altos o críticos" valor={p.altos_criticos} detalle="Residual en tratamientos vigentes" icono="grafico" tono={p.altos_criticos > 0 ? "peligro" : "info"} />
-        <Indicador etiqueta="Acciones de mitigación vencidas" valor={p.acciones.vencidas} detalle={`${plural(p.acciones.pendientes, "acción", "acciones")} sin completar`} icono="alerta" tono={p.acciones.vencidas > 0 ? "peligro" : "info"} />
+        <Indicador etiqueta="RAT validados (vigentes)" valor={p.vigentes} detalle={`de ${p.total} registrados`} tono="info" />
+        <Indicador etiqueta="Completitud promedio (%)" valor={p.completitud_promedio ?? 0} detalle={p.completitud_promedio === null ? "Sin RAT que coincidan" : "Campos clave del formulario RAT"} tono="exito" />
+        <Indicador etiqueta="Riesgos altos o críticos" valor={p.altos_criticos} detalle="Residual en tratamientos vigentes" tono={p.altos_criticos > 0 ? "peligro" : "info"} />
+        <Indicador etiqueta="Acciones de mitigación vencidas" valor={p.acciones.vencidas} detalle={`${plural(p.acciones.pendientes, "acción", "acciones")} sin completar`} tono={p.acciones.vencidas > 0 ? "peligro" : "info"} />
       </div>
 
       <div className="dos-columnas">
@@ -151,7 +150,7 @@ export default async function RiesgosKpis({ searchParams }: Props) {
           </div>
         </div>
         {p.consolidado.length === 0 ? (
-          <EstadoVacio icono="grafico">No hay tratamientos vigentes que coincidan con los filtros.</EstadoVacio>
+          <EstadoVacio>No hay tratamientos vigentes que coincidan con los filtros.</EstadoVacio>
         ) : (
           <div className="tabla-scroll">
             <table className="tabla tabla-apilable">
@@ -191,7 +190,7 @@ export default async function RiesgosKpis({ searchParams }: Props) {
           <p className="muted">RAT vigentes por vencer o vencidos según su última revisión</p>
           <div className="bloque-tarjeta">
             {p.vencimientos.length === 0 ? (
-              <EstadoVacio icono="check">No hay vencimientos próximos.</EstadoVacio>
+              <EstadoVacio>No hay vencimientos próximos.</EstadoVacio>
             ) : (
               <ul className="lista-alertas">
                 {p.vencimientos.map((r) => (
@@ -212,7 +211,7 @@ export default async function RiesgosKpis({ searchParams }: Props) {
           <p className="muted">{p.acciones.pendientes} sin completar · {plural(p.acciones.vencidas, "vencida")}</p>
           <div className="bloque-tarjeta">
             {p.acciones.lista.length === 0 ? (
-              <EstadoVacio icono="check">No hay acciones pendientes.</EstadoVacio>
+              <EstadoVacio>No hay acciones pendientes.</EstadoVacio>
             ) : (
               <ul className="lista-alertas">
                 {p.acciones.lista.map((a) => (

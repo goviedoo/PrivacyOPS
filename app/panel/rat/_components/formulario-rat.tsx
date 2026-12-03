@@ -517,7 +517,7 @@ export function FormularioRat({ catalogos, rat, evidencias = null }: { catalogos
               </div>
               {actual.sugerencia && (
                 <div className="bloque-licitud">
-                  <h3><Icono nombre="balanza" /> Base de licitud</h3>
+                  <h3>Base de licitud</h3>
                   {panel ? <BaseLicitudPanel rat={panel} /> : <SugerenciaVivo candidatos={candidatosVivos} />}
                 </div>
               )}
@@ -527,11 +527,11 @@ export function FormularioRat({ catalogos, rat, evidencias = null }: { catalogos
         </section>
 
         <div className="navegacion">
-          <button type="button" className="btn" disabled={paso === 0} onClick={() => irAPaso(paso - 1)}><Icono nombre="izquierda" /> Anterior</button>
+          <button type="button" className="btn" disabled={paso === 0} onClick={() => irAPaso(paso - 1)}><span aria-hidden="true">←</span> Anterior</button>
           <div className="derecha">
-            <button className="btn"><Icono nombre="guardar" /> {rat ? "Guardar cambios" : "Crear tratamiento"}</button>
+            <button className="btn">{rat ? "Guardar cambios" : "Crear tratamiento"}</button>
             {paso < lista.length - 1 ? (
-              <button type="button" className="btn btn-primario" onClick={() => irAPaso(paso + 1)}>Siguiente <Icono nombre="derecha" /></button>
+              <button type="button" className="btn btn-primario" onClick={() => irAPaso(paso + 1)}>Siguiente <span aria-hidden="true">→</span></button>
             ) : null}
           </div>
         </div>
