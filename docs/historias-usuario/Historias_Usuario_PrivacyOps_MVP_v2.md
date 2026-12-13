@@ -7,6 +7,7 @@
 **Fecha:** Octubre 2026
 **Basado en:** `Requerimientos_PrivacyOps_MVP_v2.md` e `Informe Primer Avance.pdf` (Sección V)
 **Reemplaza:** Historias de Usuario del Informe Primer Avance (Tablas 5 y 6)
+**Auditoría de implementación:** noviembre 2026. Ver `Historias_Usuario_PrivacyOps_MVP_v3.md`, sección 0.
 
 > **Nota de alcance:** estas historias actualizan la v1 al MVP v2: **monoempresa**, **tres roles internos (Superadministrador, Auditor y Operativo)**, **titular sin cuenta**, **acreditación implícita del titular**, **formulario público ARCO+**, **acuse por correo**, **RAT alineado a la hoja RAT del Excel (solo como referencia de campos)**, **incidentes a nivel de sistema**. La generación de reportes PDF, el envío de correos (acuses, decisiones y reportes) y la configuración de correo quedan **pendientes** en la iteración actual. El envío directo a la APDP también queda pendiente, porque la APDP aún no está operativa. Se eliminan las historias de consentimiento, del portal del titular y el cálculo automático del RAT (HU-17).
 
@@ -70,6 +71,8 @@
 
 > El usuario interno (Superadministrador, Auditor u Operativo) desea iniciar sesión con su correo y contraseña para acceder al backoffice de Privacy OPS.
 
+> **Estado (auditoría nov-2026):** PARCIAL (6/8). Falta expiración temprana del token (dura 8 h, sin expiración por inactividad). El 429 por bloqueo revela si la cuenta existe. Los intentos con correo inexistente no se auditan.
+
 **Criterios de aceptación**
 1. El formulario solicita correo electrónico y contraseña, ambos obligatorios.
 2. Se valida el formato del correo y la existencia de la cuenta activa.
@@ -85,6 +88,8 @@
 
 > El usuario interno (Superadministrador, Auditor u Operativo) desea cerrar sesión para proteger la confidencialidad de la información gestionada.
 
+> **Estado (auditoría nov-2026):** PARCIAL (3/5). El botón está en el pie de la barra lateral, no en el encabezado. El aviso de sesión expirada no aparece, porque la cookie caduca junto con el token.
+
 **Criterios de aceptación**
 1. La opción "Cerrar sesión" está disponible en el encabezado de la plataforma.
 2. Al cerrar sesión se invalida el token y la sesión en el servidor de forma inmediata.
@@ -96,6 +101,8 @@
 `RF-03` · `RAN-03` · **Talla M** · **Must**
 
 > El Superadministrador desea crear cuentas de usuario interno y asignarles el rol Auditor (1) u Operativo (2) para incorporar a las personas que operarán la plataforma.
+
+> **Estado (auditoría nov-2026):** CUMPLIDA (9/9). Nota: `scripts/seed-admin.ts` usa la contraseña por defecto `admin1234` si no se define `ADMIN_PASSWORD`, lo que no cumple la política.
 
 **Criterios de aceptación**
 1. El formulario solicita nombre completo, correo electrónico, teléfono (opcional), rol y contraseña con confirmación.
@@ -113,6 +120,8 @@
 
 > El Superadministrador desea editar o desactivar cuentas y actualizar el rol de los usuarios existentes entre Auditor (1) y Operativo (2) para mantener actualizado el equipo y retirar accesos.
 
+> **Estado (auditoría nov-2026):** CUMPLIDA (8/8). Nota: `ACTUALIZAR_USUARIO` guarda correo y teléfono en claro en la auditoría.
+
 **Criterios de aceptación**
 1. El listado muestra nombre, correo, rol, estado (activo/inactivo) y último acceso.
 2. Se pueden modificar nombre, correo y teléfono; el correo sigue siendo único.
@@ -127,6 +136,8 @@
 `RF-04` · `RAN-03` · **Talla S** · **Must**
 
 > El usuario interno desea que el sistema verifique su rol y le muestre solo las vistas y acciones permitidas para que el acceso sea controlado desde el inicio.
+
+> **Estado (auditoría nov-2026):** PARCIAL (5/6). Sin sesión responde 401 (no 403) y ese rechazo no se audita. Las vistas sin permiso responden HTTP 200 con pantalla de acceso denegado.
 
 **Criterios de aceptación**
 1. Cada endpoint y vista valida que exista una sesión autenticada y un rol asignado.
@@ -160,6 +171,8 @@
 
 > El titular de datos desea enviar una solicitud ARCO+ desde un formulario público para ejercer sus derechos sin crear una cuenta.
 
+> **Estado (auditoría nov-2026):** PARCIAL (9/13). Faltan: auditoría de la creación (criterio 13), límite de envíos solo en el cliente (el servidor no lo aplica), descripción sin mínimo y 'Bloqueo' en los dominios. La acreditación sí compara datos reales.
+
 **Criterios de aceptación**
 1. El formulario es accesible desde una URL pública, sin inicio de sesión ni registro.
 2. Solicita: tipo de solicitud (**Acceso, Rectificación, Supresión, Oposición o Portabilidad**), correo electrónico, nombre completo, descripción de la solicitud y aceptación de la política de privacidad.
@@ -182,6 +195,8 @@
 >
 > **Estado:** pendiente (envío de correo fuera de la iteración actual).
 
+> **Estado (auditoría nov-2026):** PENDIENTE (alcance). Sin proveedor de correo ni modelo de acuse.
+
 **Criterios de aceptación**
 1. Tras crear la solicitud, el sistema envía automáticamente un correo al titular.
 2. El correo incluye el número de caso, tipo de solicitud, fecha de recepción y un mensaje de que la solicitud será gestionada.
@@ -197,6 +212,8 @@
 > El Operativo desea reenviar el acuse de recibo de una solicitud para asegurar que el titular reciba su número de caso.
 >
 > **Estado:** pendiente (envío de correo fuera de la iteración actual).
+
+> **Estado (auditoría nov-2026):** PENDIENTE (alcance). Sin acción de reenvío.
 
 **Criterios de aceptación**
 1. Desde el detalle de la solicitud, el Operativo puede reenviar el acuse.
@@ -216,6 +233,8 @@
 
 > El Operativo desea ver la bandeja de solicitudes ARCO+ para conocer el estado y los plazos de todas las peticiones.
 
+> **Estado (auditoría nov-2026):** PARCIAL (4/7). La bandeja no muestra titular ni correo (PRODUCT.md lo excluye, contra la historia). El Superadministrador tiene gestión y no solo consulta.
+
 **Criterios de aceptación**
 1. La bandeja muestra: ID/número de caso, fecha de recepción, tipo de derecho, titular, correo, estado y fecha límite de respuesta.
 2. Los estados se distinguen visualmente por color.
@@ -230,6 +249,8 @@
 
 > El Operativo desea ver el detalle de una solicitud ARCO+ para evaluar su contenido y su historial.
 
+> **Estado (auditoría nov-2026):** PARCIAL (4/6). El detalle no muestra fechas en el flujo ni el historial de estados. El acuse queda pendiente.
+
 **Criterios de aceptación**
 1. El detalle muestra número de caso, tipo, titular, correo, fecha de recepción, fecha límite, estado y descripción completa.
 2. Muestra el historial de estados con fecha, hora y acción realizada.
@@ -242,6 +263,8 @@
 `RF-12` · **Talla M** · **Must**
 
 > El Operativo desea evaluar y responder una solicitud ARCO+ para dar cumplimiento al derecho ejercido por el titular.
+
+> **Estado (auditoría nov-2026):** PARCIAL (6/8). No hay campo de evaluación. RECIBIDA puede pasar a RECHAZADA sin revisión. El correo al titular queda pendiente.
 
 **Criterios de aceptación**
 1. El Operativo puede registrar la evaluación de la descripción y del derecho invocado. Al iniciar la evaluación, la solicitud pasa a **En revisión**.
@@ -258,6 +281,8 @@
 
 > El Operativo desea cerrar una solicitud ARCO+ para finalizar su gestión y dejar el caso resuelto.
 
+> **Estado (auditoría nov-2026):** PARCIAL (5/6). No existe reapertura de solicitudes cerradas (reconocido en `docs/pendientes-arco+.md`).
+
 **Criterios de aceptación**
 1. Solo se pueden cerrar solicitudes en estado **Respondida** o **Rechazada**.
 2. Al cerrar se registra fecha/hora, usuario Operativo y resumen de cierre.
@@ -270,6 +295,8 @@
 `RAN-01` · **Talla S** · **Should**
 
 > El usuario con rol Operativo o Auditor desea ver alertas de vencimiento de las solicitudes ARCO+ para responder dentro del plazo legal.
+
+> **Estado (auditoría nov-2026):** PARCIAL (6/7). La bandeja muestra los días restantes, pero el dashboard solo muestra conteos. Las alertas por umbral aparecen solo en el panel.
 
 **Criterios de aceptación**
 1. El sistema calcula la fecha límite a partir de la fecha de recepción y del parámetro legal configurado.
@@ -308,6 +335,8 @@
 | Riesgo y EIPD | Referencia de la EIPD o justificación, Puntaje de riesgo (calculado), Nivel de riesgo (calculado) |
 | Control y seguimiento | Fecha de última revisión, Validado por (cargo), Observaciones |
 
+> **Estado (auditoría nov-2026):** PARCIAL (7/9). No hay validación condicional (país y mecanismo, encargados, detalle de IA, EIPD). El formulario tiene 5 pasos y no las 11 secciones del backlog.
+
 **Criterios de aceptación**
 1. El formulario agrupa los campos en las secciones indicadas y respeta la estructura de la hoja RAT.
 2. Los campos marcados como **Ingresar** en el diccionario del Excel son editables; los campos `▸auto` son solo lectura.
@@ -323,6 +352,8 @@
 `RF-07` · **Talla M** · **Should**
 
 > El Auditor desea editar un RAT y cambiar su estado para mantener su trazabilidad durante todo el ciclo de vida.
+
+> **Estado (auditoría nov-2026):** CUMPLIDA (8/8). Los estados se llaman Validado y Dado de baja, y En revisión→Validado exige base de licitud revisada. Los registros de auditoría de RAT no llevan `entidad_id`.
 
 **Criterios de aceptación**
 1. Se puede editar un RAT en estado **Borrador**, **En revisión** o **Aprobado** (en este último caso aplica el criterio 4).
@@ -341,6 +372,8 @@
 
 > El Auditor desea consultar los RAT registrados y ver su detalle para supervisar el estado del tratamiento de datos.
 
+> **Estado (auditoría nov-2026):** PARCIAL (5/6). No hay historial de cambios en la ficha del RAT. La auditoría no permite filtrar por RAT.
+
 **Criterios de aceptación**
 1. La bandeja muestra ID, actividad de tratamiento, área propietaria, finalidad, estado, nivel de riesgo, completitud, última revisión y vencimiento.
 2. Se puede filtrar por estado, área, nivel de riesgo y vencimiento.
@@ -353,6 +386,8 @@
 `RAN-01` · **Talla S** · **Should**
 
 > El Auditor desea recibir alertas de vencimiento del RAT para revisar o actualizar los tratamientos a tiempo.
+
+> **Estado (auditoría nov-2026):** PARCIAL (4/6). Solo calcula desde la última revisión (+12 meses); el plazo de conservación no entra en el cálculo. Hay una sola alerta 'Por vencer', no alertas por umbral.
 
 **Criterios de aceptación**
 1. El sistema calcula el vencimiento a partir de la fecha de última revisión o del plazo de conservación registrado.
@@ -373,6 +408,8 @@
 
 > El Auditor desea registrar la probabilidad, el impacto y los controles de un RAT para conocer su nivel de riesgo y su riesgo residual.
 
+> **Estado (auditoría nov-2026):** PARCIAL (6/7). La regla de riesgo residual es provisional (baja un nivel si hay al menos dos tipos de control).
+
 **Criterios de aceptación**
 1. Se registran probabilidad e impacto en una matriz estándar con niveles **Bajo, Medio, Alto y Crítico**.
 2. El sistema calcula el nivel de riesgo inherente a partir de la matriz.
@@ -387,6 +424,8 @@
 
 > El Auditor desea registrar las acciones de mitigación de un riesgo para evidenciar responsables, fechas y estados de avance.
 
+> **Estado (auditoría nov-2026):** CUMPLIDA (6/6). Defecto: las acciones vencidas usan día UTC y el texto de la UI usa America/Santiago; desde las 21:00 aparecen vencidas el mismo día del término.
+
 **Criterios de aceptación**
 1. Se pueden crear una o más acciones de mitigación asociadas a un riesgo y a un RAT.
 2. Cada acción registra descripción, responsable, fecha de inicio, fecha de término y estado (**Pendiente, En curso, Completado**).
@@ -399,6 +438,8 @@
 `RF-06` · `RAN-01` · **Talla M** · **Should**
 
 > El Auditor desea visualizar los KPIs y el riesgo consolidado de los tratamientos para tomar decisiones sobre el programa de protección de datos.
+
+> **Estado (auditoría nov-2026):** CUMPLIDA (7/7). Nota: el panel de riesgo por nivel cuenta solo RAT validados. Un comentario de `kpis/panel.ts` contradice el código.
 
 **Criterios de aceptación**
 1. El panel muestra cantidad de RAT por estado, por nivel de riesgo y completitud promedio.
@@ -420,6 +461,8 @@
 
 > El Auditor desea registrar un incidente o ataque sufrido por el sistema para mantener el historial de vulnerabilidades.
 
+> **Estado (auditoría nov-2026):** CUMPLIDA (7/7).
+
 **Criterios de aceptación**
 1. El formulario solicita: tipo/naturaleza de la vulneración, origen, fecha y hora de detección, descripción, sistemas o componentes afectados, alcance y volumen estimado, punto de contacto, consecuencias estimadas y medidas inmediatas adoptadas.
 2. Se puede vincular el incidente a **uno o más RAT afectados**.
@@ -433,6 +476,8 @@
 `RF-16` · **Talla L** · **Should**
 
 > El Auditor desea evaluar el impacto de un incidente usando los datos de los RAT afectados para clasificar su riesgo y decidir si corresponde notificar a la APDP.
+
+> **Estado (auditoría nov-2026):** PARCIAL (7/8). Falta habilitar el reporte de alto riesgo (depende de HU-30, pendiente). La propuesta de nivel es provisional y no usa el dato de IA.
 
 **Criterios de aceptación**
 1. Al seleccionar un incidente, el sistema muestra los datos de los RAT vinculados: categorías de datos, categoría más sensible, tratamiento a gran escala, uso de IA, referencia de EIPD y nivel de riesgo.
@@ -449,6 +494,8 @@
 
 > El Auditor desea consultar el historial de incidentes y su detalle para supervisar las vulnerabilidades y sus reportes.
 
+> **Estado (auditoría nov-2026):** PARCIAL (5/7). Falta el estado del reporte y la sección de reportes generados (dependen de HU-28 a HU-30).
+
 **Criterios de aceptación**
 1. El listado muestra ID, tipo de incidente, fecha, sistemas afectados, RAT vinculados, severidad, estado y estado del reporte.
 2. Se puede filtrar por fecha, tipo, severidad, estado y RAT vinculado.
@@ -462,6 +509,8 @@
 `RF-15` · `RF-17` · **Talla S** · **Should**
 
 > El Auditor desea cerrar un incidente registrando el seguimiento de las medidas para dejar constancia de su resolución.
+
+> **Estado (auditoría nov-2026):** CUMPLIDA (6/6).
 
 **Criterios de aceptación**
 1. Solo se puede cerrar un incidente en estado **En mitigación**.
@@ -484,6 +533,8 @@
 >
 > **Estado:** pendiente (generación de PDF fuera de la iteración actual).
 
+> **Estado (auditoría nov-2026):** PENDIENTE (alcance). Existe el modelo de datos (tabla `reporte`) y una maqueta con datos de ejemplo.
+
 **Criterios de aceptación**
 1. El reporte se genera a partir de un incidente evaluado.
 2. Incluye: identificación del incidente, RAT afectados, acciones de contención, medidas correctivas, seguimiento, estado y responsable del plan.
@@ -499,6 +550,8 @@
 > El Auditor desea descargar el reporte de mitigación y registrar la evidencia de su entrega para conservar respaldo del cumplimiento mientras la APDP no esté operativa.
 >
 > **Estado:** pendiente (descarga, entrega y envío fuera de la iteración actual).
+
+> **Estado (auditoría nov-2026):** PENDIENTE (alcance). Existen solo los campos de entrega en la tabla `reporte`. Sin descarga, sin envío y sin auditoría.
 
 **Criterios de aceptación**
 1. El sistema permite descargar el PDF del reporte generado.
@@ -517,6 +570,8 @@
 >
 > **Estado:** pendiente (generación de PDF y envío fuera de la iteración actual; la notificación a la APDP también queda pendiente).
 
+> **Estado (auditoría nov-2026):** PENDIENTE (alcance). Existe solo la relación con la evaluación. El detalle del incidente indica que el reporte queda pendiente.
+
 **Criterios de aceptación**
 1. El reporte está disponible para incidentes de alto riesgo o cuando la evaluación justifica la notificación.
 2. Incluye: naturaleza de la vulneración, alcance y volumen, punto de contacto, consecuencias estimadas y medidas de mitigación.
@@ -534,6 +589,8 @@
 >
 > **Estado:** pendiente (depende de HU-28 a HU-30, fuera de la iteración actual).
 
+> **Estado (auditoría nov-2026):** PENDIENTE (alcance). Maqueta con datos de ejemplo. La página afirma inmutabilidad, pero no hay trigger sobre la tabla `reporte`.
+
 **Criterios de aceptación**
 1. El listado muestra ID, tipo de reporte (mitigación / alto riesgo), incidente asociado, fecha, destinatario, estado y hash.
 2. Se puede filtrar por tipo, fecha, estado e incidente.
@@ -548,6 +605,8 @@
 > El Superadministrador desea configurar el correo y las plantillas de envío de reportes para que las entregas se generen con los datos correctos.
 >
 > **Estado:** pendiente (configuración de correo fuera de la iteración actual).
+
+> **Estado (auditoría nov-2026):** PENDIENTE (alcance). Formulario de maqueta sin persistencia. El valor por defecto es una dirección de la APDP.
 
 **Criterios de aceptación**
 1. Se puede configurar una dirección de correo destinataria, validando su formato. La dirección de la APDP se usará cuando esta esté operativa.
@@ -566,6 +625,8 @@
 
 > El usuario con rol Auditor u Operativo desea ver un dashboard general para conocer el estado de las solicitudes, tratamientos, incidentes y riesgos.
 
+> **Estado (auditoría nov-2026):** PARCIAL (4/6). Los indicadores de ARCO+, RAT, incidentes y riesgos funcionan. El indicador de reportes pendientes de envío es un marcador 'Próximamente', sin dato ni enlace.
+
 **Criterios de aceptación**
 1. El dashboard muestra: solicitudes ARCO+ pendientes y vencidas, RAT en revisión, incidentes abiertos, riesgos vigentes, vencimientos próximos y reportes pendientes de envío.
 2. Cada indicador permite navegar al módulo correspondiente.
@@ -578,6 +639,8 @@
 `RNF-03` · `RNF-12` · **Talla M** · **Must**
 
 > El Auditor desea consultar el historial de operaciones críticas para demostrar trazabilidad y apoyar una fiscalización.
+
+> **Estado (auditoría nov-2026):** PARCIAL (4/8). Faltan: auditoría del envío público de ARCO+, `entidad_id` en RAT y ARCO+ (el filtro por módulo no devuelve sus registros), valores anterior/nuevo fuera de cuentas y configuración de retención. La inmutabilidad usa triggers que solo instalan los tests.
 
 **Criterios de aceptación**
 1. Se registran: inicio y cierre de sesión, CRUD de RAT, cambios de estado del RAT, envío de solicitudes ARCO+, gestión y cierre de ARCO+, CRUD y evaluación de incidentes, generación y envío de reportes, creación de cuentas y actualización de roles.
@@ -593,6 +656,8 @@
 `RF-14` · **Talla S** · **Could**
 
 > El usuario con rol Auditor u Operativo desea buscar y filtrar información en cada módulo para encontrar rápidamente los registros que necesita.
+
+> **Estado (auditoría nov-2026):** PARCIAL. ARCO+ cumple (6/6). Faltan: búsqueda de cuentas que deja el correo en la URL (criterio 5), orden en incidentes, riesgos y cuentas, y tests de filtros de incidentes y riesgos.
 
 **Criterios de aceptación**
 1. Cada módulo dispone de búsqueda por palabra clave y filtros pertinentes (fecha, estado, tipo, área, riesgo, etc.).
